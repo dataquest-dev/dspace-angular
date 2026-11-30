@@ -173,11 +173,16 @@ export class DsDynamicAutocompleteComponent extends DsDynamicTagComponent implem
   }
 
   /**
-   * Click outside.
+   * Click outside. Dispatch only a changed value: a change of some fields saves the section,
+   * and a save can rebuild the form while the user types in another field.
    * @param event
    */
   onBlur(event: Event) {
-    this.dispatchUpdate(this.normalizeValue(this.currentValue));
+    const newValue = this.normalizeValue(this.currentValue);
+    if (this.normalizeValue(this.model.value as any) !== newValue) {
+      this.dispatchUpdate(newValue);
+    }
+    this.blur.emit(event);
     this.cdr.detectChanges();
   }
 

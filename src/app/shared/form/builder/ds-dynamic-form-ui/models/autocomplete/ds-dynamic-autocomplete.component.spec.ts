@@ -205,6 +205,37 @@ describe('DsDynamicAutocompleteComponent test suite', () => {
       expect(autComp.change.emit).toHaveBeenCalledWith('aig');
     });
 
+    it('should not emit change on blur when the value did not change', () => {
+      spyOn(autComp.change, 'emit');
+      autComp.onBlur(new Event('blur'));
+
+      autComp.model.value = 'Smith, John';
+      autComp.currentValue = 'Smith, John';
+      autComp.onBlur(new Event('blur'));
+
+      expect(autComp.change.emit).not.toHaveBeenCalled();
+    });
+
+    it('should emit blur on blur, also when the value did not change', () => {
+      spyOn(autComp.blur, 'emit');
+      const event = new Event('blur');
+
+      autComp.onBlur(event);
+
+      expect(autComp.blur.emit).toHaveBeenCalledWith(event);
+    });
+
+    it('should emit change on blur when the typed value changed', () => {
+      spyOn(autComp.change, 'emit');
+      autComp.model.value = 'Smith, John';
+      autComp.currentValue = 'Smith, Jane';
+
+      autComp.onBlur(new Event('blur'));
+
+      expect(autComp.model.value).toEqual('Smith, Jane');
+      expect(autComp.change.emit).toHaveBeenCalledWith('Smith, Jane');
+    });
+
     it('should format string values as-is', () => {
       expect(autComp.formatter('aig')).toEqual('aig');
     });
