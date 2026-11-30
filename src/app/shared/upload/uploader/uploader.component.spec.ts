@@ -319,6 +319,7 @@ describe('Uploader component', () => {
   it('should queue a file within the limit', inject([UploaderComponent], (app: UploaderComponent) => {
     initWithMaxFileSize(app, of(maxFileSizeProperty('1KB')));
     spyOn(app.onUploadError, 'emit');
+    spyOn(app.uploader, 'uploadItem');
 
     app.uploader.addToQueue([new File([new Uint8Array(512)], 'small.zip')]);
 
