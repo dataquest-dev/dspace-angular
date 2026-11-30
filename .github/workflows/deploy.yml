@@ -104,8 +104,6 @@ jobs:
           docker exec dspace${INSTANCE} cat /dspace/handle-server/config.dct
           docker exec dspace${INSTANCE} /dspace/bin/start-handle-server
           echo "started handle server"
-          # this seems to be the easiest solution for now
-          docker restart dockerized-nginx-with-shibboleth-nginx-1
           /bin/bash -c 'while [[ "$(curl -s -o /dev/null -w ''%{http_code}'' http://dev-5.pc:8$INSTANCE/repository/server/api)" != "200" ]]; do sleep 5; done'
 
 
