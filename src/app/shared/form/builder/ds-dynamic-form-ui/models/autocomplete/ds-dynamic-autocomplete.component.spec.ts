@@ -201,6 +201,7 @@ describe('DsDynamicAutocompleteComponent test suite', () => {
       const event = { item: Object.assign(new VocabularyEntry(), { display: 'Name, Lastname', value: 1 }), preventDefault: () => undefined };
 
       autComp.onSelectItem(event);
+      autComp.currentValue = 'Typed, Name';
       autComp.onBlur(new Event('blur'));
 
       expect(pickedOnChange).toEqual([true, false]);
