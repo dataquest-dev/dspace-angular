@@ -477,6 +477,34 @@ describe('DsDynamicFormControlContainerComponent test suite', () => {
     expect(renderer.setAttribute).toHaveBeenCalledWith(inputEl, 'aria-label', 'Accessible Label');
   });
 
+  describe('when error messages start to show', () => {
+    beforeEach(() => {
+      spyOn(component as any, 'destroyFormControlComponent');
+      spyOn(component as any, 'createFormControlComponent');
+      spyOn(component, 'announceErrorMessages');
+      spyOnProperty(component, 'showErrorMessages').and.returnValue(true);
+      (component as any).showErrorMessagesPreviousStage = false;
+    });
+
+    it('should re-create the component of a single input', () => {
+      component.ngDoCheck();
+
+      expect((component as any).destroyFormControlComponent).toHaveBeenCalled();
+      expect((component as any).createFormControlComponent).toHaveBeenCalled();
+      expect(component.announceErrorMessages).toHaveBeenCalled();
+    });
+
+    it('should keep the component of a group, so the input the user is typing in survives', () => {
+      component.model = new DynamicFormGroupModel({ id: 'complexGroup', group: [] });
+
+      component.ngDoCheck();
+
+      expect((component as any).destroyFormControlComponent).not.toHaveBeenCalled();
+      expect((component as any).createFormControlComponent).not.toHaveBeenCalled();
+      expect(component.announceErrorMessages).toHaveBeenCalled();
+    });
+  });
+
   describe('unique id generation', () => {
     afterEach(() => {
       DsDynamicFormControlContainerComponent.resetIdCounters();

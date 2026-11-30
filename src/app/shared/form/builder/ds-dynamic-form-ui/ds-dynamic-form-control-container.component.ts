@@ -43,6 +43,7 @@ import {
 import {
   DYNAMIC_FORM_CONTROL_MAP_FN,
   DYNAMIC_FORM_CONTROL_TYPE_CHECKBOX,
+  DYNAMIC_FORM_CONTROL_TYPE_GROUP,
   DynamicFormArrayComponent,
   DynamicFormArrayGroupModel,
   DynamicFormArrayModel,
@@ -422,8 +423,11 @@ export class DsDynamicFormControlContainerComponent extends DynamicFormControlCo
    */
   protected forceShowErrorDetection() {
     if (this.showErrorMessages) {
-      this.destroyFormControlComponent();
-      this.createFormControlComponent();
+      // a group updates its own inputs; re-creating it would drop the input the user is typing in
+      if (this.model.type !== DYNAMIC_FORM_CONTROL_TYPE_GROUP) {
+        this.destroyFormControlComponent();
+        this.createFormControlComponent();
+      }
       this.announceErrorMessages();
     }
   }
