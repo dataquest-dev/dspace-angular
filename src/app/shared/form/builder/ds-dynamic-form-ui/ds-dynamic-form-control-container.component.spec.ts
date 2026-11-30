@@ -477,6 +477,21 @@ describe('DsDynamicFormControlContainerComponent test suite', () => {
     expect(renderer.setAttribute).toHaveBeenCalledWith(inputEl, 'aria-label', 'Accessible Label');
   });
 
+  it('should keep the aria-label of an input that is re-created to show errors', () => {
+    const inputModel = testModel as DynamicInputModel;
+    const additional = inputModel.additional;
+    inputModel.additional = { ariaLabel: 'Accessible Label' };
+    spyOnProperty(component, 'showErrorMessages').and.returnValue(true);
+    (component as any).showErrorMessagesPreviousStage = false;
+
+    fixture.detectChanges();
+    inputModel.additional = additional;
+
+    const input = debugElement.query(By.css('input')).nativeElement;
+    expect(input).not.toBe(testElement.nativeElement);
+    expect(input.getAttribute('aria-label')).toEqual('Accessible Label');
+  });
+
   describe('when error messages start to show', () => {
     beforeEach(() => {
       spyOn(component as any, 'destroyFormControlComponent');
