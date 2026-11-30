@@ -182,6 +182,7 @@ export class DsDynamicAutocompleteComponent extends DsDynamicTagComponent implem
     if (this.normalizeValue(this.model.value as any) !== newValue) {
       this.dispatchUpdate(newValue);
     }
+    this.blur.emit(event);
     this.cdr.detectChanges();
   }
 
