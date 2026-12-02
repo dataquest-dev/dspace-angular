@@ -33,7 +33,9 @@ export const redirectOn4xx = <T>(router: Router, authService: AuthService) =>
               router.navigateByUrl(getForbiddenRoute(), { skipLocationChange: true });
               return false;
             } else {
-              authService.setRedirectUrl(router.url);
+              // In a resolver `router.url` is still the previous page, use the URL being navigated to
+              const navigation = router.getCurrentNavigation();
+              authService.setRedirectUrl(navigation?.finalUrl ? router.serializeUrl(navigation.finalUrl) : router.url);
               router.navigateByUrl('login');
               return false;
             }
