@@ -16,9 +16,9 @@
 | Framework | Angular 15 + Angular Universal (SSR) |
 | Language | TypeScript 4.8 |
 | Package manager | **Yarn 1.x** — never use `npm` |
-| Node.js | **18.x** (`nvm use 18`) — Node 20+ breaks `eslint-plugin-jsdoc` |
+| Node.js | **22.x** or 20.x (`nvm use 22`). Cypress 15 requires Node 20.1+ |
 | Unit tests | Jasmine / Karma (~5 300 specs) |
-| E2E tests | Cypress 13, Chrome headless |
+| E2E tests | Cypress 15, Chrome headless |
 | Main branch | `dtq-dev` |
 | Repo | `dataquest-dev/dspace-angular` |
 
@@ -31,8 +31,8 @@
 1. Install **Docker Desktop** and start it.
 2. Install **nvm** (or nvm-windows):
    ```bash
-   nvm install 18
-   nvm use 18
+   nvm install 22
+   nvm use 22
    ```
 3. Install Yarn: `npm install -g yarn`
 4. Clone the repo:
@@ -51,7 +51,7 @@
    Verify: `curl http://localhost:8080/server/api/core/sites` returns JSON.
    > The frontend is NOT started here — it runs locally (see §3).
 
-2. **Node version**: `node --version` → must be `v18.x`
+2. **Node version**: `node --version` → must be `v20.x` or `v22.x`
 
 3. **Heap size** (prevents OOM):
    - PowerShell: `$env:NODE_OPTIONS='--max-old-space-size=4096'`
@@ -434,7 +434,7 @@ docker compose -p ci -f docker/docker-compose-ci.yml down
 
 | Error | Fix |
 |-------|-----|
-| `The engine "node" is incompatible` | `nvm use 18` |
+| `The engine "node" is incompatible` | `nvm use 22` |
 | `Cypress App could not be downloaded` | `CYPRESS_INSTALL_BINARY=0 yarn install --frozen-lockfile` |
 | Out of memory during build | `$env:NODE_OPTIONS='--max-old-space-size=4096'` |
 | `yarn.lock` merge conflicts | `git checkout --theirs yarn.lock; yarn install; git add yarn.lock` |
@@ -466,7 +466,7 @@ docker compose -p ci -f docker/docker-compose-ci.yml down
 
 ```bash
 # Setup
-nvm use 18
+nvm use 22
 yarn install --frozen-lockfile
 
 # CI validation (run in order)
