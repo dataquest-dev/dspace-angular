@@ -11,6 +11,7 @@ import { ActivatedRouteStub } from '../../shared/testing/active-router.stub';
 import { VarDirective } from '../../shared/utils/var.directive';
 import { RouterTestingModule } from '@angular/router/testing';
 import { Item } from '../../core/shared/item.model';
+import { MetadataValue } from '../../core/shared/metadata.models';
 import { BehaviorSubject, of, of as observableOf } from 'rxjs';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { By } from '@angular/platform-browser';
@@ -225,6 +226,18 @@ describe('FullItemPageComponent', () => {
     for (const metadatum of mockItem.allMetadata(Object.keys(mockItem.metadata))) {
       expect(table.nativeElement.innerHTML).toContain(metadatum.value);
     }
+  });
+
+  it('should show markup in metadata values as text and keep URLs as links', () => {
+    comp.metadata$ = of({
+      'dc.source': [Object.assign(new MetadataValue(), { value: 'https://example.org/?a=1&b=2 & <i>x</i>' })]
+    });
+    fixture.detectChanges();
+
+    const cell: HTMLElement = fixture.debugElement.queryAll(By.css('table td'))[1].nativeElement;
+    expect(cell.querySelector('i')).toBeNull();
+    expect(cell.textContent).toContain('https://example.org/?a=1&b=2 & <i>x</i>');
+    expect(cell.querySelector('a').getAttribute('href')).toEqual('https://example.org/?a=1&b=2');
   });
 
   it('should show simple view button when not originated from workflow item', () => {
