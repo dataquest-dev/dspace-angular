@@ -62,7 +62,10 @@ import {
 import { AuthRequestService } from './auth-request.service';
 import { AuthMethod } from './models/auth.method';
 import { AuthStatus } from './models/auth-status.model';
-import { AuthTokenInfo } from './models/auth-token-info.model';
+import {
+  AuthTokenInfo,
+  TOKENITEM,
+} from './models/auth-token-info.model';
 
 describe('AuthService test', () => {
 
@@ -395,6 +398,37 @@ describe('AuthService test', () => {
     it('should save token into storage', () => {
       authService.storeToken(token);
       expect(storage.set).toHaveBeenCalled();
+    });
+
+    describe('storeToken cookie attributes', () => {
+      // NativeWindowRef.nativeWindow is the browser window, or false during SSR.
+      function servedOver(nativeWindow: any) {
+        (authService as any)._window = { nativeWindow };
+      }
+
+      it('should write a Secure, SameSite=Lax cookie when served over https', () => {
+        servedOver({ location: { protocol: 'https:' } });
+        authService.storeToken(token);
+        expect(storage.set).toHaveBeenCalledWith(TOKENITEM, token, jasmine.objectContaining({
+          secure: true,
+          sameSite: 'lax',
+        }));
+      });
+
+      it('should write a SameSite=Lax cookie without Secure when served over http', () => {
+        servedOver({ location: { protocol: 'http:' } });
+        authService.storeToken(token);
+        expect(storage.set).toHaveBeenCalledWith(TOKENITEM, token, jasmine.objectContaining({
+          secure: false,
+          sameSite: 'lax',
+        }));
+      });
+
+      it('should not fail without a browser window (SSR)', () => {
+        servedOver(false);
+        expect(() => authService.storeToken(token)).not.toThrow();
+        expect(storage.set).toHaveBeenCalledWith(TOKENITEM, token, jasmine.objectContaining({ secure: false }));
+      });
     });
 
     it('should remove token from storage', () => {
