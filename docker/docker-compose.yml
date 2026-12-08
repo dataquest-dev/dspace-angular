@@ -23,6 +23,13 @@ services:
       DSPACE_UI_HOST: ${DSPACE_UI_HOST:-dspace-angular}
       DSPACE_UI_PORT: ${DSPACE_UI_PORT:-4000}
       DSPACE_UI_NAMESPACE: ${DSPACE_UI_NAMESPACE:-/}
+      # Public URL this UI answers on. `ui.baseUrl` is not derived from DSPACE_UI_HOST/PORT/SSL,
+      # so it has to be set explicitly - otherwise SSR renders only requests for localhost
+      # (allowedHosts), and the robots.txt Sitemap and the Google Scholar citation_* meta tags
+      # point at localhost, silently.
+      # Defaults to UI_URL, the variable the CLARIN env files use for the same value.
+      # If neither is set the stack refuses to start rather than serving wrong URLs.
+      DSPACE_UI_BASEURL: ${DSPACE_UI_BASEURL:-${UI_URL:?set UI_URL (or DSPACE_UI_BASEURL) in the env file to the public UI URL, e.g. https://lindat.example.org/repository}}
       DSPACE_REST_SSL: ${DSPACE_REST_SSL:-false}
       DSPACE_REST_HOST: ${DSPACE_REST_HOST:-localhost}
       DSPACE_REST_PORT: ${DSPACE_REST_PORT:-8080}
