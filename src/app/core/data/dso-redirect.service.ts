@@ -10,15 +10,23 @@ import {
   Inject,
   Injectable,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { Observable } from 'rxjs';
-import { tap } from 'rxjs/operators';
+import {
+  take,
+  tap,
+} from 'rxjs/operators';
 
 import {
   APP_CONFIG,
   AppConfig,
 } from '../../../config/app-config.interface';
-import { getDSORoute } from '../../app-routing-paths';
+import {
+  getDSORoute,
+  getForbiddenRoute,
+} from '../../app-routing-paths';
 import { hasValue } from '../../shared/empty.util';
+import { AuthService } from '../auth/auth.service';
 import { RemoteDataBuildService } from '../cache/builders/remote-data-build.service';
 import { ObjectCacheService } from '../cache/object-cache.service';
 import { HardRedirectService } from '../services/hard-redirect.service';
@@ -84,6 +92,8 @@ export class DsoRedirectService {
     protected objectCache: ObjectCacheService,
     protected halService: HALEndpointService,
     private hardRedirectService: HardRedirectService,
+    private router: Router,
+    private authService: AuthService,
   ) {
     this.dataService = new DsoByIdOrUUIDDataService(requestService, rdbService, objectCache, halService);
   }
@@ -111,7 +121,32 @@ export class DsoRedirectService {
             }
           }
         }
+        // Handle authentication errors: redirect unauthenticated users to login, authenticated users to forbidden page
+        if (response.hasFailed && (response.statusCode === 401 || response.statusCode === 403)) {
+          this.authService.isAuthenticated()
+            .pipe(take(1))
+            .subscribe((isAuthenticated) => {
+              if (!isAuthenticated) {
+                // Return to `handle/...` after login; getCurrentRoute() also works during SSR, unlike window.location
+                const redirectUrl = this.extractHandlePath(this.hardRedirectService.getCurrentRoute());
+                this.authService.setRedirectUrl(redirectUrl);
+                void this.router.navigateByUrl('login');
+              } else {
+                void this.router.navigateByUrl(getForbiddenRoute());
+              }
+            });
+        }
       }),
     );
+  }
+
+  /**
+   * Extract the handle path from the given URL. Return only `handle/{PREFIX}/{SUFFIX}`.
+   * @param url the URL to extract the handle path from
+   */
+  extractHandlePath(url: string): string | null {
+    const regex = /\/handle\/[\w.\/-]+$/;
+    const match = url.match(regex);
+    return match ? match[0].substring(1) : null;
   }
 }
