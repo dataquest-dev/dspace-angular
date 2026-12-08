@@ -86,11 +86,13 @@ const mockItemWithHtmlDescription: ItemSearchResult = Object.assign(new ItemSear
       }
     })
 });
-const htmlAuthor = 'Smith <img src="https://example.org/pixel.png">';
+// No '/' or "'" here: Solr's HTML encoder escapes those too, so the highlight would no longer match the value
+const htmlAuthor = 'Smith & <img src="pixel.png">';
 const mockItemWithHtmlAuthor: ItemSearchResult = Object.assign(new ItemSearchResult(), {
   hitHighlights: {
     'dc.contributor.author': [{
-      value: '<em>Smith</em> <img src="https://example.org/pixel.png">'
+      // The backend escapes hit highlights itself (discovery.highlights.escape-html)
+      value: '<em>Smith</em> &amp; &lt;img src=&quot;pixel.png&quot;&gt;'
     }],
   },
   indexableObject:

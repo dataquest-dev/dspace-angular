@@ -81,8 +81,9 @@ describe(`DSONameService`, () => {
       expect(service.getHitHighlights({}, item, true)).toBe('Title &lt;img src=&quot;x&quot;&gt;');
     });
 
-    it(`should escape a highlighted title but keep its <em> tags`, () => {
-      const hitHighlights = { 'dc.title': [{ value: '<em>Title</em> <img src="x">' }] };
+    it(`should keep a highlighted title from the backend as it is`, () => {
+      // The backend escapes hit highlights itself (discovery.highlights.escape-html)
+      const hitHighlights = { 'dc.title': [{ value: '<em>Title</em> &lt;img src=&quot;x&quot;&gt;' }] };
       expect(service.getHitHighlights({ hitHighlights }, item, true)).toBe('<em>Title</em> &lt;img src=&quot;x&quot;&gt;');
     });
   });
