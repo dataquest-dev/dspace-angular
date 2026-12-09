@@ -1,4 +1,5 @@
 import { DomSanitizer } from '@angular/platform-browser';
+import escape from 'lodash/escape';
 import { getFirstSucceededRemoteDataPayload } from '../core/shared/operators';
 import { ConfigurationDataService } from '../core/data/configuration-data.service';
 import { isEmpty, isNull, isUndefined } from './empty.util';
@@ -92,20 +93,20 @@ export function loadItemAuthors(item, itemAuthors, baseUrl, fields) {
 }
 
 export function makeLinks(text: string): string {
-  // Use a regular expression to find URLs and convert them into clickable links
-  const regex = /(?:https?|ftp):\/\/[^\s)]+|www\.[^\s)]+/g;
-  return text?.replace(regex, (match) => {
-    // Punctuation ending a sentence (e.g. "see http://hdl.handle.net/11234/1-5813.") is not part of the URL
-    let url = match.replace(/[.,;:!?'"]+$/, '');
-    let trailing = match.slice(url.length);
-    // The result is rendered through innerHTML, so a ';' closing a character reference (e.g. "&amp;") belongs to the URL
-    if (trailing.startsWith(';') && /&(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*)$/i.test(url)) {
-      url += ';';
-      trailing = trailing.slice(1);
-    }
-    const href = url.startsWith('www.') ? `http://${url}` : url;
-    return `<a href="${href}" target="_blank">${url}</a>${trailing}`;
-  });
+  if (!text) {
+    return text;
+  }
+  // Split the text into plain parts and URLs (the odd parts). Everything is escaped, so the links are the only HTML.
+  return text.split(/((?:https?|ftp):\/\/[^\s)"<>]+|www\.[^\s)"<>]+)/)
+    .map((part, i) => i % 2 === 0 ? escape(part) : makeLink(part))
+    .join('');
+}
+
+function makeLink(match: string): string {
+  // Punctuation ending a sentence (e.g. "see http://hdl.handle.net/11234/1-5813.") is not part of the URL
+  const url = match.replace(/[.,;:!?'"]+$/, '');
+  const href = url.startsWith('www.') ? `http://${url}` : url;
+  return `<a href="${escape(href)}" target="_blank" rel="noopener noreferrer">${escape(url)}</a>${escape(match.slice(url.length))}`;
 }
 
 /**

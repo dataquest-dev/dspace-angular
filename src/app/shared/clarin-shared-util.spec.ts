@@ -2,32 +2,41 @@ import { buildAuthoritySearchFilter, convertMetadataFieldIntoSearchType, makeLin
 
 describe('clarin-shared-util', () => {
   describe('makeLinks', () => {
+    it('turns URLs into links', () => {
+      expect(makeLinks('See https://example.org/a?b=1&c=2 now'))
+        .toBe('See <a href="https://example.org/a?b=1&amp;c=2" target="_blank" rel="noopener noreferrer">https://example.org/a?b=1&amp;c=2</a> now');
+    });
+
+    it('escapes markup in the text', () => {
+      expect(makeLinks('Read <a href="https://evil.example/">here</a><img src="x">'))
+        .toBe('Read &lt;a href=&quot;<a href="https://evil.example/" target="_blank" rel="noopener noreferrer">https://evil.example/</a>&quot;&gt;here&lt;/a&gt;&lt;img src=&quot;x&quot;&gt;');
+    });
+
+    it('keeps empty values', () => {
+      expect(makeLinks(undefined)).toBeUndefined();
+      expect(makeLinks('')).toBe('');
+    });
+
     it('does not include sentence-ending punctuation in the link', () => {
       expect(makeLinks('Consolidated 2.0 http://hdl.handle.net/11234/1-5813.')).toBe(
-        'Consolidated 2.0 <a href="http://hdl.handle.net/11234/1-5813" target="_blank">http://hdl.handle.net/11234/1-5813</a>.');
+        'Consolidated 2.0 <a href="http://hdl.handle.net/11234/1-5813" target="_blank" rel="noopener noreferrer">http://hdl.handle.net/11234/1-5813</a>.');
       expect(makeLinks('see https://github.com/ufal/perin, then')).toBe(
-        'see <a href="https://github.com/ufal/perin" target="_blank">https://github.com/ufal/perin</a>, then');
+        'see <a href="https://github.com/ufal/perin" target="_blank" rel="noopener noreferrer">https://github.com/ufal/perin</a>, then');
     });
 
     it('keeps punctuation inside the URL', () => {
       expect(makeLinks('https://example.org/a.b?x=1;y=2#c')).toBe(
-        '<a href="https://example.org/a.b?x=1;y=2#c" target="_blank">https://example.org/a.b?x=1;y=2#c</a>');
+        '<a href="https://example.org/a.b?x=1;y=2#c" target="_blank" rel="noopener noreferrer">https://example.org/a.b?x=1;y=2#c</a>');
     });
 
-    it('keeps the semicolon of a trailing HTML character reference in the link', () => {
-      const container = document.createElement('div');
-      container.innerHTML = makeLinks('see https://example.org/a&sol; and https://example.org/?a=1&amp;. Done');
-      const anchors = container.querySelectorAll('a');
-      expect(anchors[0].getAttribute('href')).toBe('https://example.org/a/');
-      expect(anchors[0].textContent).toBe('https://example.org/a/');
-      expect(anchors[1].getAttribute('href')).toBe('https://example.org/?a=1&');
-      expect(anchors[1].textContent).toBe('https://example.org/?a=1&');
-      expect(container.textContent).toBe('see https://example.org/a/ and https://example.org/?a=1&. Done');
+    it('trims the punctuation before escaping the URL', () => {
+      expect(makeLinks('https://example.org/?a=1&.')).toBe(
+        '<a href="https://example.org/?a=1&amp;" target="_blank" rel="noopener noreferrer">https://example.org/?a=1&amp;</a>.');
     });
 
     it('links www. addresses as absolute URLs', () => {
       expect(makeLinks('Visit www.example.org.')).toBe(
-        'Visit <a href="http://www.example.org" target="_blank">www.example.org</a>.');
+        'Visit <a href="http://www.example.org" target="_blank" rel="noopener noreferrer">www.example.org</a>.');
     });
   });
 

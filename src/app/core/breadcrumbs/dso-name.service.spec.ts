@@ -72,6 +72,22 @@ describe(`DSONameService`, () => {
     service = new DSONameService({ instant: (a) => a } as any);
   });
 
+  describe(`getHitHighlights with escapeHTML`, () => {
+    const item = Object.assign(new Item(), {
+      metadata: { 'dc.title': [{ value: 'Title <img src="x">' }] },
+    });
+
+    it(`should escape the title`, () => {
+      expect(service.getHitHighlights({}, item, true)).toBe('Title &lt;img src=&quot;x&quot;&gt;');
+    });
+
+    it(`should keep a highlighted title from the backend as it is`, () => {
+      // The backend escapes hit highlights itself (discovery.highlights.escape-html)
+      const hitHighlights = { 'dc.title': [{ value: '<em>Title</em> &lt;img src=&quot;x&quot;&gt;' }] };
+      expect(service.getHitHighlights({ hitHighlights }, item, true)).toBe('<em>Title</em> &lt;img src=&quot;x&quot;&gt;');
+    });
+  });
+
   describe(`getName`, () => {
     it(`should use the Person factory for Person entities`, () => {
       spyOn((service as any).factories, 'Person').and.returnValue('Bingo!');
