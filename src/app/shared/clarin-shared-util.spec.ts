@@ -16,6 +16,28 @@ describe('clarin-shared-util', () => {
       expect(makeLinks(undefined)).toBeUndefined();
       expect(makeLinks('')).toBe('');
     });
+
+    it('does not include sentence-ending punctuation in the link', () => {
+      expect(makeLinks('Consolidated 2.0 http://hdl.handle.net/11234/1-5813.')).toBe(
+        'Consolidated 2.0 <a href="http://hdl.handle.net/11234/1-5813" target="_blank" rel="noopener noreferrer">http://hdl.handle.net/11234/1-5813</a>.');
+      expect(makeLinks('see https://github.com/ufal/perin, then')).toBe(
+        'see <a href="https://github.com/ufal/perin" target="_blank" rel="noopener noreferrer">https://github.com/ufal/perin</a>, then');
+    });
+
+    it('keeps punctuation inside the URL', () => {
+      expect(makeLinks('https://example.org/a.b?x=1;y=2#c')).toBe(
+        '<a href="https://example.org/a.b?x=1;y=2#c" target="_blank" rel="noopener noreferrer">https://example.org/a.b?x=1;y=2#c</a>');
+    });
+
+    it('trims the punctuation before escaping the URL', () => {
+      expect(makeLinks('https://example.org/?a=1&.')).toBe(
+        '<a href="https://example.org/?a=1&amp;" target="_blank" rel="noopener noreferrer">https://example.org/?a=1&amp;</a>.');
+    });
+
+    it('links www. addresses as absolute URLs', () => {
+      expect(makeLinks('Visit www.example.org.')).toBe(
+        'Visit <a href="http://www.example.org" target="_blank" rel="noopener noreferrer">www.example.org</a>.');
+    });
   });
 
   describe('buildAuthoritySearchFilter', () => {
