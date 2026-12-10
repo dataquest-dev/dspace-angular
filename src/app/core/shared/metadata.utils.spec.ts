@@ -249,4 +249,27 @@ describe('Metadata', () => {
 
   });
 
+  describe('with escapeHTML', () => {
+    const htmlTitle = { 'dc.title': [mdValue('A & B <img src="x">')] };
+    // The backend escapes hit highlights itself (discovery.highlights.escape-html)
+    const htmlHighlight = { 'dc.title': [mdValue('<em>A</em> &amp; B &lt;img src=&quot;x&quot;&gt;')] };
+
+    it('should escape metadata values', () => {
+      expect(Metadata.firstValue(htmlTitle, 'dc.title', undefined, undefined, true))
+        .toEqual('A &amp; B &lt;img src=&quot;x&quot;&gt;');
+    });
+
+    it('should keep the hit highlights from the backend as they are', () => {
+      expect(Metadata.firstValue(htmlTitle, 'dc.title', htmlHighlight, undefined, true))
+        .toEqual('<em>A</em> &amp; B &lt;img src=&quot;x&quot;&gt;');
+      expect(Metadata.allValues(htmlTitle, 'dc.title', htmlHighlight, undefined, true))
+        .toEqual(['<em>A</em> &amp; B &lt;img src=&quot;x&quot;&gt;']);
+    });
+
+    it('should return the values unchanged without escapeHTML', () => {
+      expect(Metadata.firstValue(htmlTitle, 'dc.title')).toEqual('A & B <img src="x">');
+      expect(Metadata.firstValue(htmlTitle, 'dc.title', htmlHighlight)).toEqual(htmlHighlight['dc.title'][0].value);
+    });
+  });
+
 });
