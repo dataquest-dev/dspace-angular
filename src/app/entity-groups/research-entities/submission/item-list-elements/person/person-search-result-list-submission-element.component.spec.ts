@@ -194,6 +194,25 @@ describe('PersonSearchResultListElementSubmissionComponent', () => {
     });
   });
 
+  describe('When the item has an alternative name with special characters', () => {
+    beforeEach(() => {
+      personListElementComponent.object = Object.assign(new ItemSearchResult(), {
+        indexableObject: Object.assign(new Item(), {
+          bundles: createSuccessfulRemoteDataObject$(buildPaginatedList(undefined, [])),
+          metadata: {
+            'dc.title': [{ language: 'en_US', value: 'Doe, John' }],
+            'dc.title.alternative': [{ language: 'en_US', value: 'Doe & <b>J.</b>' }],
+          },
+        }),
+      });
+      fixture.detectChanges();
+    });
+
+    it('should suggest the alternative name as entered, not HTML-escaped', () => {
+      expect(personListElementComponent.allSuggestions).toContain('Doe & <b>J.</b>');
+    });
+  });
+
   describe('When the item has no job title', () => {
     beforeEach(() => {
       personListElementComponent.object = mockItemWithoutMetadata;
