@@ -104,8 +104,14 @@ jobs:
           docker exec dspace${INSTANCE} cat /dspace/handle-server/config.dct
           docker exec dspace${INSTANCE} /dspace/bin/start-handle-server
           echo "started handle server"
-          # this seems to be the easiest solution for now
-          docker restart dockerized-nginx-with-shibboleth-nginx-1
+          # The UFAL nginx resolves dspace8/dspace-angular8 once at start, so it needs a restart after the
+          # containers were recreated. The shib-gateway (/opt/shibboleth) re-resolves them itself and holds
+          # port 8443 while the UFAL stack is stopped, so restart the UFAL container only when it runs.
+          if docker ps -q -f name=^dockerized-nginx-with-shibboleth-nginx-1$ | grep -q .; then
+            docker restart dockerized-nginx-with-shibboleth-nginx-1
+          else
+            echo "dockerized-nginx-with-shibboleth-nginx-1 is not running (shib-gateway in use), no restart"
+          fi
           /bin/bash -c 'while [[ "$(curl -s -o /dev/null -w ''%{http_code}'' http://dev-5.pc:8$INSTANCE/repository/server/api)" != "200" ]]; do sleep 5; done'
 
 
