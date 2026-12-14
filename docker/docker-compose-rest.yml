@@ -86,6 +86,7 @@ services:
     - handle_server:/dspace/handle-server
     # Keep DSpace assetstore directory between reboots
     - assetstore:/dspace/assetstore
+    #- /opt/DATA/assetstore:/dspace/assetstore
     - sitemaps:/dspace/sitemaps
     # Ensure that the database is ready BEFORE starting tomcat
     # 1. While a TCP connection to dspacedb port 5432 is not available, continue to sleep
