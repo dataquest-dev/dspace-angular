@@ -10244,6 +10244,9 @@
   // "submission.workflow.share-submission.email.error": "Cannot send the email with share link",
   "submission.workflow.share-submission.email.error": "Nelze odeslat e-mail s odkazem na sdílení",
 
+  // "submission.workflow.share-submission.email.not-sent": "The share link was created, but the email with the link could not be sent",
+  "submission.workflow.share-submission.email.not-sent": "Odkaz na sdílení byl vytvořen, ale e-mail s odkazem nebylo možné odeslat",
+
   // "submission.workflow.share-submission.email.successful": "The email with the share link has been sent successfully",
   "submission.workflow.share-submission.email.successful": "E-mail s odkazem na sdílení byl úspěšně odeslán",
 
@@ -11566,6 +11569,9 @@
 
   // "share.submission.page.share-link.message.end": ". You will also receive an email with this link.",
   "share.submission.page.share-link.message.end": ". Odkaz vám také přijde e-mailem (v angličtině).",
+
+  // "share.submission.page.share-link.message.end.not-sent": ". This link could not be sent to you by email.",
+  "share.submission.page.share-link.message.end.not-sent": ". Odkaz nebylo možné zaslat e-mailem.",
 
   // "share.submission.page.share-link.message.start": "To pass your submission to another user give them the following link: ",
   "share.submission.page.share-link.message.start": "Chcete-li tento záznam předat někomu jinému, předejte tento odkaz: ",
