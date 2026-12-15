@@ -57,6 +57,12 @@ A default/demo version of this image is built *automatically*.
 - cli.assetstore.yml
   - Docker compose file that will download and install data into a DSpace REST assetstore.  This script points to a default dataset that will be utilized for CI testing.
 
+> **Required:** every recipe below that uses `docker/docker-compose.yml` needs the public UI URL.
+> Set `UI_URL` (or `DSPACE_UI_BASEURL`) in your env file or shell, e.g. `UI_URL=http://localhost:4000`.
+> Without it compose refuses to start, because `ui.baseUrl` is not derived from
+> `DSPACE_UI_HOST`/`PORT`/`SSL`. Left at its `http://localhost:4000` default, server-side rendering only
+> serves requests for `localhost`, and `robots.txt` and the Google Scholar citation meta tags point at localhost.
+
 
 ## To refresh / pull DSpace images from Dockerhub
 ```
