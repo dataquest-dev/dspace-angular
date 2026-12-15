@@ -1,7 +1,10 @@
 import { CommonModule } from '@angular/common';
+import { NgZone } from '@angular/core';
 import {
+  fakeAsync,
   inject,
   TestBed,
+  tick,
   waitForAsync,
 } from '@angular/core/testing';
 import {
@@ -48,6 +51,7 @@ import {
   NativeWindowService,
 } from '../services/window.service';
 import {
+  RefreshTokenAction,
   SetUserAsIdleAction,
   UnsetUserAsIdleAction,
 } from './auth.actions';
@@ -291,7 +295,7 @@ describe('AuthService test', () => {
           (state as any).core = Object.create({});
           (state as any).core.auth = authenticatedState;
         });
-      authService = new AuthService(window, authReqService, mockEpersonDataService, router, routeService, cookieService, store, hardRedirectService, notificationsService, translateService);
+      authService = new AuthService(window, authReqService, mockEpersonDataService, router, routeService, cookieService, store, hardRedirectService, notificationsService, translateService, TestBed.inject(NgZone));
     }));
 
     it('should return true when user is logged in', () => {
@@ -332,6 +336,26 @@ describe('AuthService test', () => {
       authService.isUserIdle().subscribe((status: boolean) => {
         expect(status).toBe(false);
       });
+    });
+
+    describe('trackTokenExpiration', () => {
+      it('should wait for the token refresh outside the Angular zone and dispatch it inside', fakeAsync(() => {
+        const zone = TestBed.inject(NgZone);
+        const store = TestBed.inject(Store);
+        const dispatchedInZone: boolean[] = [];
+        // Typed as any: the dispatch overloads do not fit callFake.
+        const dispatchSpy = spyOn(store as any, 'dispatch').and.callFake(() => {
+          dispatchedInZone.push(NgZone.isInAngularZone());
+        });
+
+        zone.run(() => authService.trackTokenExpiration());
+
+        // A pending timer in the Angular zone would keep the app from becoming stable.
+        expect(zone.hasPendingMacrotasks).toBeFalse();
+        tick(token.expires - Date.now());
+        expect(dispatchSpy).toHaveBeenCalledWith(new RefreshTokenAction(token));
+        expect(dispatchedInZone).toEqual([true]);
+      }));
     });
 
   });
@@ -376,7 +400,7 @@ describe('AuthService test', () => {
           (state as any).core = Object.create({});
           (state as any).core.auth = authenticatedState;
         });
-      authService = new AuthService(window, authReqService, mockEpersonDataService, router, routeService, cookieService, store, hardRedirectService, notificationsService, translateService);
+      authService = new AuthService(window, authReqService, mockEpersonDataService, router, routeService, cookieService, store, hardRedirectService, notificationsService, translateService, TestBed.inject(NgZone));
       storage = (authService as any).storage;
       routeServiceMock = TestBed.inject(RouteService);
       routerStub = TestBed.inject(Router);
@@ -627,7 +651,7 @@ describe('AuthService test', () => {
           (state as any).core = Object.create({});
           (state as any).core.auth = unAuthenticatedState;
         });
-      authService = new AuthService(window, authReqService, mockEpersonDataService, router, routeService, cookieService, store, hardRedirectService, notificationsService, translateService);
+      authService = new AuthService(window, authReqService, mockEpersonDataService, router, routeService, cookieService, store, hardRedirectService, notificationsService, translateService, TestBed.inject(NgZone));
     }));
 
     it('should return null for the shortlived token', () => {
@@ -667,7 +691,7 @@ describe('AuthService test', () => {
           (state as any).core = Object.create({});
           (state as any).core.auth = idleState;
         });
-      authService = new AuthService(window, authReqService, mockEpersonDataService, router, routeService, cookieService, store, hardRedirectService, notificationsService, translateService);
+      authService = new AuthService(window, authReqService, mockEpersonDataService, router, routeService, cookieService, store, hardRedirectService, notificationsService, translateService, TestBed.inject(NgZone));
     }));
 
     it('isUserIdle should return true when user is not idle', () => {

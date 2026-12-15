@@ -2,6 +2,7 @@ import { HttpHeaders } from '@angular/common/http';
 import {
   Inject,
   Injectable,
+  NgZone,
   Optional,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -57,6 +58,7 @@ export class ServerAuthService extends AuthService {
     protected hardRedirectService: HardRedirectService,
     protected notificationService: NotificationsService,
     protected translateService: TranslateService,
+    protected zone: NgZone,
   ) {
     super(
       _window,
@@ -69,6 +71,7 @@ export class ServerAuthService extends AuthService {
       hardRedirectService,
       notificationService,
       translateService,
+      zone,
     );
   }
 

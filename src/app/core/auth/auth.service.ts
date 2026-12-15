@@ -2,6 +2,7 @@ import { HttpHeaders } from '@angular/common/http';
 import {
   Inject,
   Injectable,
+  NgZone,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import {
@@ -119,6 +120,7 @@ export class AuthService {
     protected hardRedirectService: HardRedirectService,
     protected notificationService: NotificationsService,
     protected translateService: TranslateService,
+    protected zone: NgZone,
   ) {
     this.store.pipe(
       // when this service is constructed the store is not fully initialized yet
@@ -443,10 +445,14 @@ export class AuthService {
           if (hasValue(this.tokenRefreshTimer)) {
             clearTimeout(this.tokenRefreshTimer);
           }
-          this.tokenRefreshTimer = setTimeout(() => {
-            this.store.dispatch(new RefreshTokenAction(token));
-            currentlyRefreshingToken = true;
-          }, timeLeftBeforeRefresh);
+          // Wait outside the Angular zone: a pending zone timer keeps the app from becoming stable,
+          // and hydration finishes only once it is stable.
+          this.tokenRefreshTimer = this.zone.runOutsideAngular(() => setTimeout(() => {
+            this.zone.run(() => {
+              this.store.dispatch(new RefreshTokenAction(token));
+              currentlyRefreshingToken = true;
+            });
+          }, timeLeftBeforeRefresh));
         }
       }
     });
