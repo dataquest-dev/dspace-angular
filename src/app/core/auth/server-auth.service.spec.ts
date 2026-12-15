@@ -11,7 +11,7 @@ describe('ServerAuthService', () => {
     const appConfig = { ui: { nameSpace } } as AppConfig;
     // On the server there is no browser location, so the expired-session redirect is a 302.
     const nativeWindowRef = { nativeWindow: {} } as any;
-    return new ServerAuthService({}, response, nativeWindowRef, null, null, null, null, null, of({}) as any, null, null, null, appConfig);
+    return new ServerAuthService({}, response, nativeWindowRef, null, null, null, null, null, of({}) as any, null, null, null, null, appConfig);
   };
 
   it('should send an expired session to the login page under the UI namespace', () => {

@@ -190,7 +190,7 @@ describe('Core Module - RxJS Operators', () => {
       testScheduler = new TestScheduler((actual, expected) => {
         expect(actual).toEqual(expected);
       });
-      router = jasmine.createSpyObj('router', ['navigateByUrl']);
+      router = jasmine.createSpyObj('router', ['navigateByUrl', 'currentNavigation', 'serializeUrl']);
       authService = jasmine.createSpyObj('authService', {
         isAuthenticated: of(true),
         setRedirectUrl: {},
@@ -291,6 +291,23 @@ describe('Core Module - RxJS Operators', () => {
           expectObservable(source.pipe(redirectOn4xx(router, authService))).toBe(expected, values);
           flush();
           expect(authService.setRedirectUrl).toHaveBeenCalled();
+          expect(router.navigateByUrl).toHaveBeenCalledWith('login');
+        });
+      });
+
+      it('should set the redirect url to the url being navigated to when called during a navigation', () => {
+        const finalUrl = {};
+        router.url = '/';
+        router.currentNavigation.and.returnValue({ finalUrl });
+        router.serializeUrl.and.returnValue('/items/restricted-item');
+        testScheduler.run(({ cold, expectObservable, flush }) => {
+          const testRD = createFailedRemoteDataObject('The current user is unauthorized', 401);
+          const source = cold('a', { a: testRD });
+
+          expectObservable(source.pipe(redirectOn4xx(router, authService))).toBe('-', {});
+          flush();
+          expect(router.serializeUrl).toHaveBeenCalledWith(finalUrl);
+          expect(authService.setRedirectUrl).toHaveBeenCalledWith('/items/restricted-item');
           expect(router.navigateByUrl).toHaveBeenCalledWith('login');
         });
       });

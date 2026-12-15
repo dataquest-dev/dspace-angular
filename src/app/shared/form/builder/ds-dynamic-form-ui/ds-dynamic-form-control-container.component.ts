@@ -5,6 +5,7 @@ import {
   NgTemplateOutlet,
 } from '@angular/common';
 import {
+  AfterViewChecked,
   AfterViewInit,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -43,6 +44,7 @@ import {
 import {
   DYNAMIC_FORM_CONTROL_MAP_FN,
   DYNAMIC_FORM_CONTROL_TYPE_CHECKBOX,
+  DYNAMIC_FORM_CONTROL_TYPE_GROUP,
   DynamicFormArrayComponent,
   DynamicFormArrayGroupModel,
   DynamicFormArrayModel,
@@ -156,7 +158,7 @@ import { DsDynamicLookupRelationModalComponent } from './relation-lookup-modal/d
   ],
 })
 export class DsDynamicFormControlContainerComponent extends DynamicFormControlContainerComponent
-  implements OnInit, OnChanges, OnDestroy, AfterViewInit, DoCheck {
+  implements OnInit, OnChanges, OnDestroy, AfterViewInit, AfterViewChecked, DoCheck {
 
   private static _idState = new Map<string, { nextSuffix: number; activeCount: number }>();
 
@@ -200,6 +202,8 @@ export class DsDynamicFormControlContainerComponent extends DynamicFormControlCo
   @ViewChild('componentViewContainer', { read: ViewContainerRef, static: true }) componentViewContainerRef: ViewContainerRef;
 
   private showErrorMessagesPreviousStage: boolean;
+
+  private ariaLabelPending = false;
 
   /**
    * Determines whether to request embedded thumbnail.
@@ -391,6 +395,14 @@ export class DsDynamicFormControlContainerComponent extends DynamicFormControlCo
     this.handleAriaLabelForLibraryComponents();
   }
 
+  ngAfterViewChecked() {
+    // a re-created input is rendered only now, so it needs its aria-label again
+    if (this.ariaLabelPending) {
+      this.ariaLabelPending = false;
+      this.handleAriaLabelForLibraryComponents();
+    }
+  }
+
   protected createFormControlComponent(): void {
     super.createFormControlComponent();
     if (this.componentType !== null) {
@@ -422,8 +434,12 @@ export class DsDynamicFormControlContainerComponent extends DynamicFormControlCo
    */
   protected forceShowErrorDetection() {
     if (this.showErrorMessages) {
-      this.destroyFormControlComponent();
-      this.createFormControlComponent();
+      // a group updates its own inputs; re-creating it would drop the input the user is typing in
+      if (this.model.type !== DYNAMIC_FORM_CONTROL_TYPE_GROUP) {
+        this.destroyFormControlComponent();
+        this.createFormControlComponent();
+        this.ariaLabelPending = true;
+      }
       this.announceErrorMessages();
     }
   }

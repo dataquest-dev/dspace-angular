@@ -5099,6 +5099,9 @@
   // "item.file.description.description": "Description",
   "item.file.description.description": "Popis",
 
+  // "item.file.description.na": "N/A",
+  "item.file.description.na": "Neuvedeno",
+
   // "item.file.description.download.file": "Download file",
   "item.file.description.download.file": "Stáhnout soubor",
 
@@ -10000,8 +10003,8 @@
   // "submission.sections.upload.header.policy.default.withlist": "Please note that uploaded files in the {{collectionName}} collection will be accessible, in addition to what is explicitly decided for the single file, with the following group(s):",
   "submission.sections.upload.header.policy.default.withlist": "Vezměte prosím na vědomí, že nahrané soubory v kolekci {{collectionName}} budou kromě toho, co je explicitně rozhodnuto pro jednotlivý soubor, přístupné podle následujících skupin:",
 
-  // "submission.sections.upload.info": "Here you will find all the files currently in the item. You can update the file metadata and access conditions or <strong>upload additional files by dragging & dropping them anywhere on the page.</strong>",
-  "submission.sections.upload.info": "Zde najdete všechny soubory, které jsou aktuálně v záznamu. Můžete aktualizovat metadata souborů a podmínky přístupu nebo <strong>nahrát další soubory pouhým přetažením kdekoli na stránku</strong>.",
+  // "submission.sections.upload.info": "Here you will find all the files currently in the item. You can update the file metadata and access conditions or <strong>upload additional files by dragging & dropping them anywhere on the page.</strong><br/>When uploading language resources, please try to use one of the recommended formats mentioned in the <a class=\"link-contrast\" href=\"https://standards.clarin.eu/sis/views/view-centre.xq?id=LINDAT\" target=\"_blank\" rel=\"noopener noreferrer\">CLARIN Standards Information System</a>.",
+  "submission.sections.upload.info": "Zde najdete všechny soubory, které jsou aktuálně v záznamu. Můžete aktualizovat metadata souborů a podmínky přístupu nebo <strong>nahrát další soubory pouhým přetažením kdekoli na stránku</strong>.<br/>Při nahrávání jazykových zdrojů zkuste prosím použít některý z doporučených formátů, uvedených v <a class=\"link-contrast\" href=\"https://standards.clarin.eu/sis/views/view-centre.xq?id=LINDAT\" target=\"_blank\" rel=\"noopener noreferrer\">CLARIN Standards Information System</a>.",
 
   // "submission.sections.upload.no-entry": "No",
   "submission.sections.upload.no-entry": "Ne",
@@ -10240,6 +10243,9 @@
 
   // "submission.workflow.share-submission.email.error": "Cannot send the email with share link",
   "submission.workflow.share-submission.email.error": "Nelze odeslat e-mail s odkazem na sdílení",
+
+  // "submission.workflow.share-submission.email.not-sent": "The share link was created, but the email with the link could not be sent",
+  "submission.workflow.share-submission.email.not-sent": "Odkaz na sdílení byl vytvořen, ale e-mail s odkazem nebylo možné odeslat",
 
   // "submission.workflow.share-submission.email.successful": "The email with the share link has been sent successfully",
   "submission.workflow.share-submission.email.successful": "E-mail s odkazem na sdílení byl úspěšně odeslán",
@@ -11563,6 +11569,9 @@
 
   // "share.submission.page.share-link.message.end": ". You will also receive an email with this link.",
   "share.submission.page.share-link.message.end": ". Odkaz vám také přijde e-mailem (v angličtině).",
+
+  // "share.submission.page.share-link.message.end.not-sent": ". This link could not be sent to you by email.",
+  "share.submission.page.share-link.message.end.not-sent": ". Odkaz nebylo možné zaslat e-mailem.",
 
   // "share.submission.page.share-link.message.start": "To pass your submission to another user give them the following link: ",
   "share.submission.page.share-link.message.start": "Chcete-li tento záznam předat někomu jinému, předejte tento odkaz: ",

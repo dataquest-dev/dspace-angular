@@ -2,12 +2,19 @@ import {
   cold,
   getTestScheduler,
 } from 'jasmine-marbles';
+import { of } from 'rxjs';
 import { TestScheduler } from 'rxjs/testing';
 
 import { AppConfig } from '../../../config/app-config.interface';
 import { environment } from '../../../environments/environment.test';
-import { createSuccessfulRemoteDataObject } from '../../shared/remote-data.utils';
+import { getForbiddenRoute } from '../../app-routing-paths';
+import {
+  createFailedRemoteDataObject,
+  createSuccessfulRemoteDataObject,
+} from '../../shared/remote-data.utils';
+import { RouterStub } from '../../shared/testing/router.stub';
 import { followLink } from '../../shared/utils/follow-link-config.model';
+import { AuthService } from '../auth/auth.service';
 import { RemoteDataBuildService } from '../cache/builders/remote-data-build.service';
 import { ObjectCacheService } from '../cache/object-cache.service';
 import { HardRedirectService } from '../services/hard-redirect.service';
@@ -28,6 +35,8 @@ describe('DsoRedirectService', () => {
   let requestService: RequestService;
   let rdbService: RemoteDataBuildService;
   let redirectService: HardRedirectService;
+  let router: RouterStub;
+  let authService: AuthService;
   let remoteData;
   const dsoUUID = '9b4f22f4-164a-49db-8817-3316b6ee5746';
   const dsoHandle = '1234567789/22';
@@ -62,6 +71,15 @@ describe('DsoRedirectService', () => {
 
     redirectService = jasmine.createSpyObj('redirectService', {
       redirect: {},
+      getCurrentRoute: `/namespace/handle/${dsoHandle}`,
+    });
+
+    router = new RouterStub();
+    spyOn(router, 'navigateByUrl');
+
+    authService = jasmine.createSpyObj('authService', {
+      isAuthenticated: of(false),
+      setRedirectUrl: {},
     });
 
     service = new DsoRedirectService(
@@ -71,6 +89,8 @@ describe('DsoRedirectService', () => {
       objectCache,
       halService,
       redirectService,
+      router as any,
+      authService,
     );
   });
 
@@ -153,6 +173,48 @@ describe('DsoRedirectService', () => {
       scheduler.schedule(() => redir);
       scheduler.flush();
       expect(redirectService.redirect).toHaveBeenCalledWith(`${environment.ui.nameSpace}/communities/${remoteData.payload.uuid}`, 301);
+    });
+
+    describe('when the object cannot be read', () => {
+      const lookUp = (statusCode: number) => {
+        (rdbService.buildSingle as jasmine.Spy).and.returnValue(cold('a', {
+          a: createFailedRemoteDataObject('no access', statusCode),
+        }));
+        const redir = service.findByIdAndIDType(dsoHandle, IdentifierType.HANDLE);
+        redir.subscribe();
+        scheduler.schedule(() => redir);
+        scheduler.flush();
+      };
+
+      it('should send an anonymous user to login and back to the handle afterwards', () => {
+        lookUp(401);
+        expect(authService.setRedirectUrl).toHaveBeenCalledWith(`handle/${dsoHandle}`);
+        expect(router.navigateByUrl).toHaveBeenCalledWith('login');
+        expect(redirectService.redirect).not.toHaveBeenCalled();
+      });
+
+      it('should send a logged-in user without access to the forbidden page', () => {
+        (authService.isAuthenticated as jasmine.Spy).and.returnValue(of(true));
+        lookUp(403);
+        expect(router.navigateByUrl).toHaveBeenCalledWith(getForbiddenRoute());
+        expect(authService.setRedirectUrl).not.toHaveBeenCalled();
+      });
+
+      it('should not navigate for other errors', () => {
+        lookUp(404);
+        expect(router.navigateByUrl).not.toHaveBeenCalled();
+        expect(authService.setRedirectUrl).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  describe('extractHandlePath', () => {
+    it('should keep only handle/{prefix}/{suffix}', () => {
+      expect(service.extractHandlePath('https://ui.example.org/repository/xmlui/handle/11234/1-5067')).toEqual('handle/11234/1-5067');
+    });
+
+    it('should return null when the URL is not a handle URL', () => {
+      expect(service.extractHandlePath('/items/9b4f22f4-164a-49db-8817-3316b6ee5746')).toBeNull();
     });
   });
 

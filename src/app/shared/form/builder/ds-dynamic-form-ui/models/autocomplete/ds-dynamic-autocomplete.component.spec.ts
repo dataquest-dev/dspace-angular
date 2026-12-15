@@ -195,6 +195,19 @@ describe('DsDynamicAutocompleteComponent test suite', () => {
       expect(autComp.change.emit).toHaveBeenCalled();
     }));
 
+    it('should mark only the change of a picked suggestion as picked', () => {
+      const pickedOnChange = [];
+      autComp.change.subscribe(() => pickedOnChange.push(autComp.model.suggestionPicked));
+      const event = { item: Object.assign(new VocabularyEntry(), { display: 'Name, Lastname', value: 1 }), preventDefault: () => undefined };
+
+      autComp.onSelectItem(event);
+      autComp.currentValue = 'Typed, Name';
+      autComp.onBlur(new Event('blur'));
+
+      expect(pickedOnChange).toEqual([true, false]);
+      expect(autComp.model.suggestionPicked).toBeFalse();
+    });
+
     it('should normalize object value to string on blur', () => {
       spyOn(autComp.change, 'emit');
       autComp.currentValue = { value: 'aig', display: 'Alumu-Tesu' };
@@ -203,6 +216,37 @@ describe('DsDynamicAutocompleteComponent test suite', () => {
 
       expect(autComp.model.value).toEqual('aig');
       expect(autComp.change.emit).toHaveBeenCalledWith('aig');
+    });
+
+    it('should not emit change on blur when the value did not change', () => {
+      spyOn(autComp.change, 'emit');
+      autComp.onBlur(new Event('blur'));
+
+      autComp.model.value = 'Smith, John';
+      autComp.currentValue = 'Smith, John';
+      autComp.onBlur(new Event('blur'));
+
+      expect(autComp.change.emit).not.toHaveBeenCalled();
+    });
+
+    it('should emit blur on blur, also when the value did not change', () => {
+      spyOn(autComp.blur, 'emit');
+      const event = new Event('blur');
+
+      autComp.onBlur(event);
+
+      expect(autComp.blur.emit).toHaveBeenCalledWith(event);
+    });
+
+    it('should emit change on blur when the typed value changed', () => {
+      spyOn(autComp.change, 'emit');
+      autComp.model.value = 'Smith, John';
+      autComp.currentValue = 'Smith, Jane';
+
+      autComp.onBlur(new Event('blur'));
+
+      expect(autComp.model.value).toEqual('Smith, Jane');
+      expect(autComp.change.emit).toHaveBeenCalledWith('Smith, Jane');
     });
 
     it('should format string values as-is', () => {
@@ -215,6 +259,11 @@ describe('DsDynamicAutocompleteComponent test suite', () => {
 
     it('should format object values using display fallback', () => {
       expect(autComp.formatter({ display: 'Alumu-Tesu' })).toEqual('Alumu-Tesu');
+    });
+
+    it('should escape markup in the suggestions', () => {
+      const suggestion: any = Object.assign(new VocabularyEntry(), { display: 'A & B <img src="x">', value: 1 });
+      expect(autComp.suggestionFormatter(suggestion)).toEqual('A &amp; B &lt;img src=&quot;x&quot;&gt;');
     });
   });
 });

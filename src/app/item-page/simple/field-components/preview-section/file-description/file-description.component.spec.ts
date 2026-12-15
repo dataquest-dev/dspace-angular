@@ -169,6 +169,29 @@ describe('FileDescriptionComponent', () => {
     expect(fileNameElement.textContent).toContain('testFile');
   });
 
+  describe('the file description', () => {
+    const descriptionValue = (): HTMLElement => {
+      const descDt = fixture.debugElement.queryAll(By.css('.file-content dt'))
+        .find((de) => (de.nativeElement as HTMLElement).textContent?.includes('item.file.description.description'));
+      expect(descDt).toBeTruthy();
+      return (descDt.nativeElement as HTMLElement).nextElementSibling as HTMLElement;
+    };
+
+    it('shows the fallback translation key when the description is empty', () => {
+      component.fileInput.description = '';
+      fixture.detectChanges();
+
+      expect(descriptionValue().textContent).toContain('item.file.description.na');
+    });
+
+    it('shows the description text when the description is present', () => {
+      component.fileInput.description = 'This is a test description';
+      fixture.detectChanges();
+
+      expect(descriptionValue().textContent).toContain('This is a test description');
+    });
+  });
+
   describe('the download control', () => {
     const downloadButton = (): HTMLElement => fixture.nativeElement.querySelector('a.download-btn');
     const downloadRoute = (): string[] => ['bitstreams', component.fileInput.id, 'download'];
@@ -425,6 +448,23 @@ describe('FileDescriptionComponent', () => {
         .withContext('panel stayed visible after clicking the close control')
         .toBeFalse();
       expect(previewButton().getAttribute('aria-expanded')).toEqual('false');
+    });
+
+    it('moves focus back to Preview when the close control closes the panel', () => {
+      ['Enter', ' '].forEach((key: string) => {
+        previewButton().click();
+        fixture.detectChanges();
+        closeButton().focus();
+        expect(document.activeElement).withContext('the close control cannot take focus').toBe(closeButton());
+
+        closeButton().dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
+        fixture.detectChanges();
+
+        expect(isVisible(panel())).toBeFalse();
+        expect(document.activeElement)
+          .withContext(`after closing with "${key}" focus is on ${document.activeElement?.tagName}, not on Preview`)
+          .toBe(previewButton());
+      });
     });
 
     it('does not scroll the page when Space is pressed on Preview', () => {

@@ -39,6 +39,7 @@ import { HeadTagService } from '../../core/metadata/head-tag.service';
 import { LinkHeadService } from '../../core/services/link-head.service';
 import { ServerResponseService } from '../../core/services/server-response.service';
 import { Item } from '../../core/shared/item.model';
+import { MetadataValue } from '../../core/shared/metadata.models';
 import { WorkflowItem } from '../../core/submission/models/workflowitem.model';
 import { ClaimedTaskDataService } from '../../core/tasks/claimed-task-data.service';
 import { ClaimedTask } from '../../core/tasks/models/claimed-task-object.model';
@@ -256,6 +257,18 @@ describe('FullItemPageComponent', () => {
     for (const metadatum of mockItem.allMetadata(Object.keys(mockItem.metadata))) {
       expect(table.nativeElement.innerHTML).toContain(metadatum.value);
     }
+  });
+
+  it('should show markup in metadata values as text and keep URLs as links', () => {
+    comp.metadata$ = of({
+      'dc.source': [Object.assign(new MetadataValue(), { value: 'https://example.org/?a=1&b=2 & <i>x</i>' })],
+    });
+    fixture.detectChanges();
+
+    const cell: HTMLElement = fixture.debugElement.queryAll(By.css('table td'))[1].nativeElement;
+    expect(cell.querySelector('i')).toBeNull();
+    expect(cell.textContent).toContain('https://example.org/?a=1&b=2 & <i>x</i>');
+    expect(cell.querySelector('a').getAttribute('href')).toEqual('https://example.org/?a=1&b=2');
   });
 
   it('should show simple view button when not originated from workflow item', () => {
