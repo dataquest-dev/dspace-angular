@@ -51,7 +51,10 @@ import { Site } from '../core/shared/site.model';
 import { UsageReport } from '../core/statistics/models/usage-report.model';
 import { UsageReportDataService } from '../core/statistics/usage-report-data.service';
 import { ClarinItemBoxViewComponent } from '../shared/clarin-item-box-view/clarin-item-box-view.component';
-import { isUndefined } from '../shared/empty.util';
+import {
+  isEmpty,
+  isUndefined,
+} from '../shared/empty.util';
 import { PaginationComponentOptions } from '../shared/pagination/pagination-component-options.model';
 import { RSSComponent } from '../shared/rss-feed/rss.component';
 import { FacetValue } from '../shared/search/models/facet-value.model';
@@ -268,6 +271,11 @@ export class HomePageComponent implements OnInit {
    */
   async getFastSearchLinks(facetName: string, behaviorSubject: BehaviorSubject<FastSearchLink[]>) {
     await this.assignBaseUrl();
+    if (isEmpty(this.baseUrl)) {
+      // The links are built from the UI url; without it the box has nothing to show.
+      this.loading.delete(facetName);
+      return;
+    }
     const searchFilter: SearchFilterConfig = Object.assign(new SearchFilterConfig(), {
       name: facetName,
       filterType: FilterType.text,
@@ -308,7 +316,10 @@ export class HomePageComponent implements OnInit {
    */
   getBaseUrl(): Promise<ConfigurationProperty> {
     return firstValueFrom(this.configurationService.findByPropertyName('dspace.ui.url')
-      .pipe(getFirstSucceededRemoteDataPayload()));
+      .pipe(
+        getFirstCompletedRemoteData(),
+        map((rd: RemoteData<ConfigurationProperty>) => rd.hasSucceeded ? rd.payload : undefined),
+      ));
   }
 
   async assignBaseUrl() {

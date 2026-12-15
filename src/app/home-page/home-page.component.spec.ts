@@ -100,4 +100,28 @@ describe('HomePageComponent', () => {
       expect(minHeight('.new-items')).toBe(0);
     });
   });
+
+  describe('in the browser, when the UI url cannot be loaded', () => {
+    beforeEach(async () => {
+      await setup('browser', [
+        {
+          provide: SearchService, useValue: {
+            getSearchLink: () => '/search',
+            search: () => createFailedRemoteDataObject$(),
+            getFacetValuesFor: () => createFailedRemoteDataObject$(),
+          },
+        },
+        { provide: HALEndpointService, useValue: { getRootHref: () => 'http://rest' } },
+        { provide: ConfigurationDataService, useValue: { findByPropertyName: () => createFailedRemoteDataObject$() } },
+        { provide: UsageReportDataService, useValue: { searchStatistics: () => of([]) } },
+      ]);
+    });
+
+    it('should drop the space of the fast search boxes', async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(component.loading.size).toBe(0);
+      expect(minHeight('.fast-search-links')).toBe(0);
+    });
+  });
 });
