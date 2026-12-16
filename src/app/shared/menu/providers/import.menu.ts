@@ -9,10 +9,10 @@
 import { Injectable } from '@angular/core';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import {
-  combineLatest as observableCombineLatest,
   map,
   Observable,
   of,
+  switchMap,
 } from 'rxjs';
 
 import { AuthorizationDataService } from '../../../core/data/feature-authorization/authorization-data.service';
@@ -53,14 +53,14 @@ export class ImportMenuProvider extends AbstractExpandableMenuProvider {
   }
 
   public getSubSections(): Observable<PartialMenuSection[]> {
-    return observableCombineLatest([
-      this.authorizationService.isAuthorized(FeatureID.AdministratorOf),
-      this.scriptDataService.scriptWithNameExistsAndCanExecute(METADATA_IMPORT_SCRIPT_NAME),
-    ]).pipe(
-      map(([authorized, metadataImportScriptExists]) => {
+    return this.authorizationService.isAuthorized(FeatureID.AdministratorOf).pipe(
+      switchMap((authorized: boolean) => authorized
+        ? this.scriptDataService.scriptWithNameExistsAndCanExecute(METADATA_IMPORT_SCRIPT_NAME)
+        : of(false)),
+      map((metadataImportScriptExists: boolean) => {
         return [
           {
-            visible: authorized && metadataImportScriptExists,
+            visible: metadataImportScriptExists,
             model: {
               type: MenuItemType.LINK,
               text: 'menu.section.import_metadata',
@@ -68,7 +68,7 @@ export class ImportMenuProvider extends AbstractExpandableMenuProvider {
             },
           },
           {
-            visible: authorized && metadataImportScriptExists,
+            visible: metadataImportScriptExists,
             model: {
               type: MenuItemType.LINK,
               text: 'menu.section.import_batch',

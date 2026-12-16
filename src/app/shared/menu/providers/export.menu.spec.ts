@@ -7,7 +7,10 @@
  */
 
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import {
+  BehaviorSubject,
+  of,
+} from 'rxjs';
 
 import { AuthorizationDataService } from '../../../core/data/feature-authorization/authorization-data.service';
 import { ScriptDataService } from '../../../core/data/processes/script-data.service';
@@ -81,5 +84,25 @@ describe('ExportMenuProvider', () => {
       expect(sections).toEqual(expectedSubSections);
       done();
     });
+  });
+
+  it('should not request protected scripts before authorization or after logout', () => {
+    const authorized$ = new BehaviorSubject(false);
+    (authorizationServiceStub.isAuthorized as jasmine.Spy).and.returnValue(authorized$);
+    const scripts = TestBed.inject(ScriptDataService);
+    const scriptCheck = spyOn(scripts, 'scriptWithNameExistsAndCanExecute').and.returnValue(of(true));
+    let visible: boolean[];
+    const subscription = provider.getSubSections().subscribe(sections => {
+      visible = sections.map(section => section.visible as boolean);
+    });
+    expect(scriptCheck).not.toHaveBeenCalled();
+    expect(visible).toEqual([false, false]);
+    authorized$.next(true);
+    expect(scriptCheck).toHaveBeenCalledTimes(1);
+    expect(visible).toEqual([true, true]);
+    authorized$.next(false);
+    expect(scriptCheck).toHaveBeenCalledTimes(1);
+    expect(visible).toEqual([false, false]);
+    subscription.unsubscribe();
   });
 });
