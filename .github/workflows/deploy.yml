@@ -100,10 +100,12 @@ jobs:
 
       - name: resolved compose ports for this instance
         run: |
+          EXTRA=""
+          if [ -f "$CONFIG_PATH/extra.yml" ]; then EXTRA="-f $CONFIG_PATH/extra.yml"; fi
           echo "===== resolved ports for this instance (this is what deploy uses)"
           docker compose --env-file "$ENVFILE" -p dspace-$INSTANCE \
             -f docker/docker-compose.yml -f docker/docker-compose-rest.yml \
-            -f "$CONFIG_PATH/docker-compose-rest.yml" -f "$CONFIG_PATH/docker-compose.yml" \
+            -f "$CONFIG_PATH/docker-compose-rest.yml" -f "$CONFIG_PATH/docker-compose.yml" $EXTRA \
             config 2>&1 | grep -nE '^  [a-z-]+:|container_name:|published:|^\s+ports:' | head -40 \
             || echo "compose config failed"
           # The overlay must REPLACE the fixed ports the vanilla files publish, not add to
@@ -118,7 +120,7 @@ jobs:
           echo "===== verdict"
           if docker compose --env-file "$ENVFILE" -p dspace-$INSTANCE \
                -f docker/docker-compose.yml -f docker/docker-compose-rest.yml \
-               -f "$CONFIG_PATH/docker-compose-rest.yml" -f "$CONFIG_PATH/docker-compose.yml" \
+               -f "$CONFIG_PATH/docker-compose-rest.yml" -f "$CONFIG_PATH/docker-compose.yml" $EXTRA \
                config 2>/dev/null | grep -qE 'published: "(5432|8080|8983|4000|9876|2641|8010)"'; then
             echo "  WARNING: overlay still inherits vanilla fixed ports."
             echo "  Add 'ports: !override' to $CONFIG_PATH/docker-compose.yml and docker-compose-rest.yml,"
@@ -193,7 +195,9 @@ jobs:
         run: |
           ./start.sh dspace-$INSTANCE
           cd ../..
-          docker compose --env-file $ENVFILE -p dspace-$INSTANCE -f docker/docker-compose.yml -f docker/docker-compose-rest.yml -f $CONFIG_PATH/docker-compose-rest.yml -f $CONFIG_PATH/docker-compose.yml up -d --no-build --remove-orphans
+          EXTRA=""
+          if [ -f "$CONFIG_PATH/extra.yml" ]; then EXTRA="-f $CONFIG_PATH/extra.yml"; fi
+          docker compose --env-file $ENVFILE -p dspace-$INSTANCE -f docker/docker-compose.yml -f docker/docker-compose-rest.yml -f $CONFIG_PATH/docker-compose-rest.yml -f $CONFIG_PATH/docker-compose.yml $EXTRA up -d --no-build --remove-orphans
           # Volumes made by the older root image hold root-owned files, and DSpace now runs as `dspace`.
           # Restart, because the webapp has already started without write access to its logs.
           # Empty on an image without the dspace user. A failed `docker exec` fails the step, so it never reads as clean.
@@ -209,10 +213,10 @@ jobs:
       - name: wait until the instance answers
         timeout-minutes: 15
         run: |
-          BASE_URL="http://${{ inputs.DEV_MACHINE }}.pc:$INSTANCE/repository"
+          BASE_URL="https://${{ inputs.DEV_MACHINE }}.pc:8443/repository"
           for url in "$BASE_URL/server/api" "$BASE_URL/"; do
             echo "Waiting for $url"
-            until [ "$(curl -sL -o /dev/null -w '%{http_code}' --max-time 30 "$url")" = "200" ]; do
+            until [ "$(curl -skL -o /dev/null -w '%{http_code}' --max-time 30 "$url")" = "200" ]; do
               sleep 10
             done
             echo "$url -> 200"
@@ -263,6 +267,8 @@ jobs:
           export DNAME=dspace${INSTANCE}
           export ENVFILE=$CONFIG_PATH/.env
           export OVERLAY=$CONFIG_PATH
+          EXTRA=""
+          if [ -f "$CONFIG_PATH/extra.yml" ]; then EXTRA="-f $CONFIG_PATH/extra.yml"; fi
 
           # ---------------------------------------------------------------
           # Why a one-off `docker compose run` instead of `docker exec $DNAME migrate`:
@@ -288,7 +294,7 @@ jobs:
           docker compose --env-file $ENVFILE -p dspace-${INSTANCE} \
             -f docker/docker-compose.yml -f docker/docker-compose-rest.yml \
             \
-            -f $OVERLAY/docker-compose-rest.yml -f $OVERLAY/docker-compose.yml \
+            -f $OVERLAY/docker-compose-rest.yml -f $OVERLAY/docker-compose.yml $EXTRA \
             run --rm --no-deps --entrypoint /bin/bash dspace \
             -c "while (!</dev/tcp/dspacedb/5432) >/dev/null 2>&1; do sleep 1; done; cd /dspace/bin && ./dspace database migrate ignored && ./dspace database info"
 
