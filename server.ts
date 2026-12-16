@@ -58,6 +58,7 @@ import {
   REQUEST,
   RESPONSE,
 } from './src/express.tokens';
+import { createSsrRefreshContext } from './src/backend/ssr-response-context';
 import { SsrExcludePatterns } from "./src/config/ssr-config.interface";
 import {
   createSsrCacheStatsHandler,
@@ -532,7 +533,8 @@ function checkCacheForRequest(cacheName: 'bot' | 'anonymous', cache: LRUCache<st
       // Update cached copy by rerendering server-side
       // NOTE: In this scenario the currently cached copy will be returned to the current user.
       // This re-render is performed behind the scenes to update cached copy for next user.
-      serverSideRender(req, res, next, false);
+      const background = createSsrRefreshContext(req, res);
+      serverSideRender(background.request, background.response, () => undefined, false);
     }
   } else {
     cacheCounters[cacheName].misses++;

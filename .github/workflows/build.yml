@@ -93,6 +93,9 @@ jobs:
       - name: Run SSR cache stats tests
         run: npm run test:ssr-cache-stats
 
+      - name: Run SSR response lifecycle tests
+        run: npm run test:ssr-response-lifecycle
+
       - name: Check for circular dependencies
         run: npm run check-circ-deps
 
