@@ -17,6 +17,10 @@ source $ENVFILE
 COMPOSE_FILES="-f docker/docker-compose.yml -f docker/docker-compose-rest.yml"
 if [[ -n "$INSTANCE_OVERLAY" ]]; then
     COMPOSE_FILES="$COMPOSE_FILES -f $INSTANCE_OVERLAY/docker-compose-rest.yml -f $INSTANCE_OVERLAY/docker-compose.yml"
+    # Optional settings of this instance only, e.g. https behind a gateway. Last, so its values win.
+    if [[ -f "$INSTANCE_OVERLAY/extra.yml" ]]; then
+        COMPOSE_FILES="$COMPOSE_FILES -f $INSTANCE_OVERLAY/extra.yml"
+    fi
     echo "Using instance overlay: [$INSTANCE_OVERLAY]"
 fi
 echo "Compose files: [$COMPOSE_FILES]"
