@@ -5,11 +5,13 @@ import {
 } from '@angular/common';
 import {
   Component,
+  DestroyRef,
   Inject,
   inject,
   OnInit,
   PLATFORM_ID,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   ActivatedRoute,
   Params,
@@ -22,10 +24,14 @@ import {
   of,
 } from 'rxjs';
 import {
+  catchError,
   filter,
   map,
+  startWith,
   switchMap,
   take,
+  tap,
+  withLatestFrom,
 } from 'rxjs/operators';
 
 import { getForbiddenRoute } from '../../app-routing-paths';
@@ -67,6 +73,8 @@ export class BitstreamDownloadPageComponent implements OnInit {
 
   configService = inject(ConfigurationDataService);
 
+  private readonly destroyRef = inject(DestroyRef);
+
   constructor(
     private route: ActivatedRoute,
     protected router: Router,
@@ -81,7 +89,6 @@ export class BitstreamDownloadPageComponent implements OnInit {
     private matomoService: MatomoService,
     @Inject(PLATFORM_ID) protected platformId: string,
   ) {
-    this.initPageLinks();
   }
 
   back(): void {
@@ -102,7 +109,7 @@ export class BitstreamDownloadPageComponent implements OnInit {
       getRemoteDataPayload(),
     );
 
-    this.bitstream$.pipe(
+    const download$ = this.bitstream$.pipe(
       switchMap((bitstream: Bitstream) => {
         const isAuthorized$ = this.authorizationService.isAuthorized(FeatureID.CanDownload, isNotEmpty(bitstream) ? bitstream.self : undefined);
         const isLoggedIn$ = this.auth.isAuthenticated();
@@ -134,6 +141,13 @@ export class BitstreamDownloadPageComponent implements OnInit {
         }
         return of([isAuthorized, isLoggedIn, bitstream, fileLink, accessToken]);
       }),
+    );
+
+    download$.pipe(
+      withLatestFrom(this.initPageLinks().pipe(startWith(undefined))),
+      take(1),
+      map(([download]) => download),
+      takeUntilDestroyed(this.destroyRef),
     ).subscribe(([isAuthorized, isLoggedIn, bitstream, fileLink, accessToken]: [boolean, boolean, Bitstream, string, string]) => {
       if (isAuthorized && isLoggedIn && isNotEmpty(fileLink)) {
         this.hardRedirectService.redirect(fileLink);
@@ -159,19 +173,27 @@ export class BitstreamDownloadPageComponent implements OnInit {
    *
    * @private
    */
-  private initPageLinks(): void {
-    if (isPlatformServer(this.platformId)) {
-      this.route.params.subscribe(params => {
-        this.signpostingDataService.getLinks(params.id).pipe(take(1)).subscribe((signpostingLinks: SignpostingLink[]) => {
-          let links = '';
-
-          signpostingLinks.forEach((link: SignpostingLink) => {
-            links = links + (isNotEmpty(links) ? ', ' : '') + `<${link.href}> ; rel="${link.rel}"` + (isNotEmpty(link.type) ? ` ; type="${link.type}" ` : ' ');
-          });
-
-          this.responseService.setHeader('Link', links);
-        });
-      });
+  private initPageLinks(): Observable<void> {
+    if (!isPlatformServer(this.platformId)) {
+      return of(undefined);
     }
+
+    return this.route.params.pipe(
+      take(1),
+      switchMap(params => this.signpostingDataService.getLinks(params.id).pipe(take(1))),
+      tap((signpostingLinks: SignpostingLink[]) => {
+        const links = (Array.isArray(signpostingLinks) ? signpostingLinks : []).map((link: SignpostingLink) =>
+          `<${link.href}> ; rel="${link.rel}"` + (isNotEmpty(link.type) ? ` ; type="${link.type}" ` : ' '),
+        ).join(', ');
+        if (isNotEmpty(links)) {
+          this.responseService.setHeader('Link', links);
+        }
+      }),
+      map(() => undefined),
+      catchError(() => {
+        console.warn('Unable to load signposting links for the download response.');
+        return of(undefined);
+      }),
+    );
   }
 }
