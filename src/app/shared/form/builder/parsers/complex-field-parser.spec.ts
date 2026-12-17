@@ -9,6 +9,7 @@ import { DynamicComplexModel } from '../ds-dynamic-form-ui/models/ds-dynamic-com
 import { DsDynamicInputModel } from '../ds-dynamic-form-ui/models/ds-dynamic-input.model';
 import { DynamicRowArrayModel } from '../ds-dynamic-form-ui/models/ds-dynamic-row-array-model';
 import { FormFieldModel } from '../models/form-field.model';
+import { FormFieldMetadataValueObject } from '../models/form-field-metadata-value.model';
 import { ComplexFieldParser } from './complex-field-parser';
 import { ParserOptions } from './parser-options';
 
@@ -73,6 +74,33 @@ describe('ComplexFieldParser test suite', () => {
 
     expect(fieldModel instanceof DynamicRowArrayModel).toBe(true);
     expect(fieldModel.label).toBe(expectedValue);
+  });
+
+  it('should check the whole part against its regex, as the server does', () => {
+    const parser = new ComplexFieldParser(submissionId, field, initFormValues, parserOptions, separator, [],
+      translateService);
+
+    const email = (parser.modelFactory() as DynamicComplexModel).group[2] as DsDynamicInputModel;
+    const pattern = email.validators.pattern as RegExp;
+
+    expect(pattern.test('jan@example.org')).toBeTrue();
+    expect(pattern.test('jan@example.org@x')).toBeFalse();
+  });
+
+  it('should accept a long value of a part that is filled from a lookup', () => {
+    field.complexDefinition = '[{"code":{"name":"code","input-type":"autocomplete","label":"Grant no."}},' +
+      '{"id":{"name":"openaire_id","input-type":"text","label":"EU identifier","readonly":"true"}},' +
+      '{"orgname":{"name":"orgname","input-type":"text","label":"Organization"}}]';
+    const parser = new ComplexFieldParser(submissionId, field, initFormValues, parserOptions, separator, [],
+      translateService);
+    const complexModel = parser.modelFactory() as DynamicComplexModel;
+    const long = 'C'.repeat(215);
+    complexModel.value = new FormFieldMetadataValueObject(`${long};${long};${long}`);
+
+    const formGroup = TestBed.inject(DynamicFormService).createFormGroup([complexModel]);
+    const hasPatternError = complexModel.group.map((input) => formGroup.get([complexModel.id, input.id]).hasError('pattern'));
+
+    expect(hasPatternError).toEqual([false, false, true]);
   });
 
   it('should keep the mandatory message of a mandatory field on its required inputs', () => {

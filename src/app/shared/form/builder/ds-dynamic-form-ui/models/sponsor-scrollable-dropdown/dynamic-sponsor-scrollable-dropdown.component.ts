@@ -15,10 +15,7 @@ import {
   DynamicFormLayoutService,
   DynamicFormValidationService,
 } from '@ng-dynamic-forms/core';
-import {
-  TranslateModule,
-  TranslateService,
-} from '@ngx-translate/core';
+import { TranslateModule } from '@ngx-translate/core';
 import isEqual from 'lodash/isEqual';
 import { InfiniteScrollModule } from 'ngx-infinite-scroll';
 import {
@@ -51,10 +48,16 @@ import {
 } from '../scrollable-dropdown/dynamic-scrollable-dropdown.model';
 import {
   DEFAULT_EU_DISPLAY_VALUE,
+  DEFAULT_EU_FUNDING_TYPES,
   DsDynamicSponsorAutocompleteModel,
 } from '../sponsor-autocomplete/ds-dynamic-sponsor-autocomplete.model';
 
 const DYNAMIC_INPUT_TYPE = 'INPUT';
+
+/**
+ * The submission form has this value in every language
+ */
+const NOT_APPLICABLE_FUNDING_TYPE = 'N/A';
 
 /**
  * Component representing a dropdown input field
@@ -84,15 +87,24 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
   public pageInfo: PageInfo;
   public optionsList: any;
 
+  /**
+   * The funding type the other inputs belong to. The form sets the same type again after every save.
+   */
+  private fundingType: string;
+
   constructor(protected vocabularyService: VocabularyService,
               protected cdr: ChangeDetectorRef,
               protected layoutService: DynamicFormLayoutService,
               protected validationService: DynamicFormValidationService,
-              protected translateService: TranslateService,
               parentInjector: Injector,
               @Inject(APP_DATA_SERVICES_MAP) dataServiceMap: LazyDataServicesMap,
   ) {
     super(vocabularyService, cdr, layoutService, validationService, parentInjector, dataServiceMap);
+  }
+
+  ngOnInit() {
+    this.setFundingType(this.normalizeFundingType(this.model.value));
+    super.ngOnInit();
   }
 
   /**
@@ -118,13 +130,30 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
     }
 
     result.pipe(take(1)).subscribe(resultValue => {
-      if (!this.shouldCleanInputs(resultValue, this.model?.parent)) {
+      const fundingType = this.normalizeFundingType(resultValue);
+      if (init || fundingType === this.fundingType) {
         return;
       }
-      this.cleanSponsorInputs(resultValue, this.model?.parent);
+      this.setFundingType(fundingType);
+      this.cleanSponsorInputs(fundingType, this.model?.parent);
     });
 
     this.currentValue = result;
+  }
+
+  /**
+   * `N/A` is the same as no funding type
+   */
+  private setFundingType(fundingType: string) {
+    this.fundingType = this.fundingTypeIsNotApplicable(fundingType) ? '' : fundingType;
+  }
+
+  /**
+   * The form uses both the stored and the displayed value of the EU funding type
+   */
+  private normalizeFundingType(value: any): string {
+    const fundingType = value?.display ?? value?.value ?? value;
+    return DEFAULT_EU_FUNDING_TYPES.includes(fundingType) ? DEFAULT_EU_DISPLAY_VALUE : fundingType;
   }
 
   /**
@@ -196,6 +225,6 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
    * Check if the funding type is `N/A`
    */
   fundingTypeIsNotApplicable(fundingTypeValue) {
-    return isEqual(fundingTypeValue, this.translateService.instant('autocomplete.suggestion.sponsor.empty'));
+    return isEqual(fundingTypeValue, NOT_APPLICABLE_FUNDING_TYPE);
   }
 }

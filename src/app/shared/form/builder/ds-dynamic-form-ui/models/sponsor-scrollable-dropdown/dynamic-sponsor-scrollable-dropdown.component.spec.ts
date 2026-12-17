@@ -38,6 +38,8 @@ import {
 } from '../../../../../testing/dynamic-form-mock-services';
 import { createTestComponent } from '../../../../../testing/utils.test';
 import { VocabularyServiceStub } from '../../../../../testing/vocabulary-service.stub';
+import { DynamicComplexModel } from '../ds-dynamic-complex.model';
+import { DsDynamicInputModel } from '../ds-dynamic-input.model';
 import { DynamicScrollableDropdownModel } from '../scrollable-dropdown/dynamic-scrollable-dropdown.model';
 import {
   DEFAULT_EU_DISPLAY_VALUE,
@@ -169,6 +171,79 @@ describe('Dynamic Dynamic Sponsor Scrollable Dropdown component', () => {
       scrollableDropdownComp.setCurrentValue(OWN_FUNDS_VALUE);
 
       expect(loadCurrentValueAsString(scrollableDropdownComp.currentValue)).toEqual(OWN_FUNDS_VALUE);
+    });
+  });
+
+  describe('in a funding field with a project code typed by hand', () => {
+    let code: DsDynamicInputModel;
+
+    const initWithFundingType = (option: VocabularyEntry) => {
+      const type = new DynamicScrollableDropdownModel({ ...SD_TEST_MODEL_CONFIG, value: option });
+      const inputs = ['code', 'organization', 'project', 'euIdentifier']
+        .map((id: string) => new DsDynamicInputModel({ ...SD_TEST_MODEL_CONFIG, id, name: id } as any));
+      code = inputs[0];
+      code.value = '12345';
+      type.parent = new DynamicComplexModel({
+        ...SD_TEST_MODEL_CONFIG, id: 'funding', separator: ';', group: [type, ...inputs],
+      } as any);
+
+      scrollableDropdownFixture = TestBed.createComponent(DsDynamicSponsorScrollableDropdownComponent);
+      scrollableDropdownComp = scrollableDropdownFixture.componentInstance;
+      scrollableDropdownComp.group = new UntypedFormGroup({ dropdown: new UntypedFormControl() });
+      scrollableDropdownComp.model = type;
+      scrollableDropdownFixture.detectChanges();
+    };
+
+    afterEach(() => {
+      scrollableDropdownFixture.destroy();
+    });
+
+    it('should keep the code when the form opens', () => {
+      initWithFundingType(FUNDING_TYPE_OPTIONS[1]);
+
+      expect(code.value).toEqual('12345');
+    });
+
+    it('should keep the code when the form sets the same funding type again', () => {
+      initWithFundingType(FUNDING_TYPE_OPTIONS[1]);
+
+      scrollableDropdownComp.group.get('dropdown').setValue(Object.assign(new VocabularyEntry(), FUNDING_TYPE_OPTIONS[1]));
+      scrollableDropdownComp.group.get('dropdown').setValue(DEFAULT_EU_STORAGE_VALUE);
+
+      expect(code.value).toEqual('12345');
+    });
+
+    it('should clear the code when the funding type changes to EU', () => {
+      initWithFundingType(FUNDING_TYPE_OPTIONS[2]);
+      expect(code.value).toEqual('12345');
+
+      scrollableDropdownComp.onSelect(FUNDING_TYPE_OPTIONS[1]);
+
+      expect(code.value).toEqual('');
+    });
+
+    it('should clear a stored N/A when N/A is selected', () => {
+      initWithFundingType(FUNDING_TYPE_OPTIONS[0]);
+      expect(code.value).toEqual('12345');
+
+      scrollableDropdownComp.onSelect(FUNDING_TYPE_OPTIONS[0]);
+
+      expect(code.value).toEqual('');
+      expect(scrollableDropdownComp.model.value).toEqual('');
+    });
+
+    it('should clear the code and the type every time N/A is selected', () => {
+      initWithFundingType(FUNDING_TYPE_OPTIONS[2]);
+
+      scrollableDropdownComp.onSelect(FUNDING_TYPE_OPTIONS[0]);
+      expect(code.value).toEqual('');
+      expect(scrollableDropdownComp.model.value).toEqual('');
+
+      code.value = '67890';
+      scrollableDropdownComp.model.value = FUNDING_TYPE_OPTIONS[0] as any;
+      scrollableDropdownComp.onSelect(FUNDING_TYPE_OPTIONS[0]);
+      expect(code.value).toEqual('');
+      expect(scrollableDropdownComp.model.value).toEqual('');
     });
   });
 
