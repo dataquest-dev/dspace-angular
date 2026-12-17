@@ -7,6 +7,7 @@ import {
 import { TranslateModule } from '@ngx-translate/core';
 import { of } from 'rxjs';
 
+import { APP_CONFIG } from '../../../config/app-config.interface';
 import { HardRedirectService } from '../../core/services/hard-redirect.service';
 import { Bitstream } from '../../core/shared/bitstream.model';
 import { ClarinBitstreamTokenExpiredComponent } from './clarin-bitstream-token-expired.component';
@@ -28,6 +29,7 @@ describe('ClarinBitstreamTokenExpiredComponent', () => {
       ],
       providers: [
         { provide: HardRedirectService, useValue: hardRedirectService },
+        { provide: APP_CONFIG, useValue: { ui: { nameSpace: '/repository/' } } },
       ],
     }).compileComponents();
 
@@ -53,7 +55,7 @@ describe('ClarinBitstreamTokenExpiredComponent', () => {
     fixture.detectChanges();
 
     tick(5000);
-    expect(hardRedirectService.redirect).toHaveBeenCalledWith('/bitstreams/bitstream-uuid/download');
+    expect(hardRedirectService.redirect).toHaveBeenCalledWith('/repository/bitstreams/bitstream-uuid/download');
   }));
 
   it('should keep the request-a-copy access token in the redirect', fakeAsync(() => {
@@ -61,6 +63,14 @@ describe('ClarinBitstreamTokenExpiredComponent', () => {
     fixture.detectChanges();
 
     tick(5000);
-    expect(hardRedirectService.redirect).toHaveBeenCalledWith('/bitstreams/bitstream-uuid/download?accessToken=a%2Bb');
+    expect(hardRedirectService.redirect).toHaveBeenCalledWith('/repository/bitstreams/bitstream-uuid/download?accessToken=a%2Bb');
+  }));
+
+  it('should leave the redirect to the browser, so the message is shown first', fakeAsync(() => {
+    (component as any).platformId = 'server';
+    fixture.detectChanges();
+
+    tick(5000);
+    expect(hardRedirectService.redirect).not.toHaveBeenCalled();
   }));
 });

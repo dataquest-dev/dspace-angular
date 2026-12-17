@@ -10,7 +10,10 @@ import {
   TestBed,
 } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import {
+  TranslateModule,
+  TranslateService,
+} from '@ngx-translate/core';
 import { of } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -25,6 +28,7 @@ import { buildPaginatedList } from '../../core/data/paginated-list.model';
 import { RequestService } from '../../core/data/request.service';
 import { HardRedirectService } from '../../core/services/hard-redirect.service';
 import { Bitstream } from '../../core/shared/bitstream.model';
+import { ClarinLicense } from '../../core/shared/clarin/clarin-license.model';
 import { ClarinLicenseRequiredInfo } from '../../core/shared/clarin/clarin-license.resource-type';
 import { ClarinUserMetadata } from '../../core/shared/clarin/clarin-user-metadata.model';
 import { FileService } from '../../core/shared/file.service';
@@ -35,6 +39,7 @@ import { getMockRemoteDataBuildService } from '../../shared/mocks/remote-data-bu
 import { getMockRequestService } from '../../shared/mocks/request.service.mock';
 import { NotificationsService } from '../../shared/notifications/notifications.service';
 import {
+  createFailedRemoteDataObject,
   createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
 } from '../../shared/remote-data.utils';
@@ -232,6 +237,32 @@ describe('ClarinLicenseAgreementPageComponent', () => {
       flushMicrotasks();
       expect(requestService.send).not.toHaveBeenCalled();
     }));
+
+    describe('when the request fails', () => {
+      function failWith(statusCode: number, ...requiredInfoNames: string[]) {
+        (TestBed.inject(RemoteDataBuildService).buildFromRequestUUID as jasmine.Spy)
+          .and.returnValue(of(createFailedRemoteDataObject('error', statusCode)));
+        component.clarinLicense$.next(Object.assign(new ClarinLicense(), { requiredInfo: requiredInfo(...requiredInfoNames) }));
+        spyOn(TestBed.inject(TranslateService), 'instant').and.callFake((key: string) => key);
+
+        component.accept();
+        flushMicrotasks();
+
+        return TestBed.inject(NotificationsService).error as jasmine.Spy;
+      }
+
+      it('should say that the e-mail was not sent when the licence mails the link', fakeAsync(() => {
+        expect(failWith(500, 'SEND_TOKEN')).toHaveBeenCalledOnceWith('clarin.license.agreement.notification.cannot.send.email');
+      }));
+
+      it('should not mention an e-mail when the server refuses the data', fakeAsync(() => {
+        expect(failWith(400, 'SEND_TOKEN')).toHaveBeenCalledOnceWith('clarin-license-agreement-page.download-error');
+      }));
+
+      it('should not mention an e-mail when the licence mails nothing', fakeAsync(() => {
+        expect(failWith(500, 'NAME')).toHaveBeenCalledOnceWith('clarin-license-agreement-page.download-error');
+      }));
+    });
 
     describe('when the download link goes by e-mail', () => {
       let router;

@@ -1,12 +1,19 @@
+import { isPlatformBrowser } from '@angular/common';
 import {
   Component,
+  Inject,
   Input,
   OnInit,
+  PLATFORM_ID,
 } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { take } from 'rxjs/operators';
 
+import {
+  APP_CONFIG,
+  AppConfig,
+} from '../../../config/app-config.interface';
 import { getBitstreamDownloadRoute } from '../../app-routing-paths';
 import { HardRedirectService } from '../../core/services/hard-redirect.service';
 import { Bitstream } from '../../core/shared/bitstream.model';
@@ -37,13 +44,19 @@ export class ClarinBitstreamTokenExpiredComponent implements OnInit {
 
   constructor(
     private hardRedirectService: HardRedirectService,
+    @Inject(APP_CONFIG) private appConfig: AppConfig,
+    @Inject(PLATFORM_ID) private platformId: any,
   ) { }
 
   ngOnInit(): void {
+    // on the server the redirect would replace the page before anyone reads the message
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
     setTimeout(() => {
       this.bitstream$.pipe(take(1))
         .subscribe(bitstream => {
-          let bitstreamDownloadPath = getBitstreamDownloadRoute(bitstream);
+          let bitstreamDownloadPath = this.appConfig.ui.nameSpace.replace(/\/$/, '') + getBitstreamDownloadRoute(bitstream);
           if (isNotEmpty(this.accessToken)) {
             bitstreamDownloadPath += '?accessToken=' + encodeURIComponent(this.accessToken);
           }

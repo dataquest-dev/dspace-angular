@@ -1,10 +1,10 @@
 <div class="container">
   <div class="card">
     <h5 class="card-header">{{ 'clarin.license.all-page.title' | translate }}</h5>
-    @if (isLoading) {
+    @if (isLoading$ | async) {
       <ds-loading class="text-center"></ds-loading>
     }
-    @if (hasLoadError) {
+    @if (hasLoadError$ | async) {
       <ds-error message="{{ 'clarin.license.all-page.load-error' | translate }}"></ds-error>
     }
     @for (clarinLicense of (licensesRD$ | async); track clarinLicense) {

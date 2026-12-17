@@ -290,8 +290,11 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
       .pipe(getFirstCompletedRemoteData(), finalize(() => this.isLoading.next(false)))
       .subscribe(responseRD$ => {
         if (hasFailed(responseRD$.state)) {
-          this.notificationService.error(
-            this.translateService.instant('clarin.license.agreement.notification.cannot.send.email'));
+          // Only a licence with SEND_TOKEN sends an e-mail, and a failed mail server answers with 500
+          const mailFailed = responseRD$.statusCode === 500
+            && this.clarinLicense$.value?.requiredInfo?.some((info) => info.name === 'SEND_TOKEN');
+          this.notificationService.error(this.translateService.instant(mailFailed ?
+            'clarin.license.agreement.notification.cannot.send.email' : 'clarin-license-agreement-page.download-error'));
         }
         if (isEmpty(responseRD$?.payload)) {
           return;

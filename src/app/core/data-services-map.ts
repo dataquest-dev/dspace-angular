@@ -42,6 +42,10 @@ import { BITSTREAM } from './shared/bitstream.resource-type';
 import { BITSTREAM_FORMAT } from './shared/bitstream-format.resource-type';
 import { BROWSE_DEFINITION } from './shared/browse-definition.resource-type';
 import { BUNDLE } from './shared/bundle.resource-type';
+import { CLARIN_LICENSE } from './shared/clarin/clarin-license.resource-type';
+import { CLARIN_LICENSE_RESOURCE_MAPPING } from './shared/clarin/clarin-license-resource-mapping.resource-type';
+import { CLARIN_USER_METADATA } from './shared/clarin/clarin-user-metadata.resource-type';
+import { CLARIN_USER_REGISTRATION } from './shared/clarin/clarin-user-registration.resource-type';
 import { COLLECTION } from './shared/collection.resource-type';
 import { COMMUNITY } from './shared/community.resource-type';
 import { CONFIG_PROPERTY } from './shared/config-property.resource-type';
@@ -136,4 +140,8 @@ export const LAZY_DATA_SERVICES: LazyDataServicesMap = new Map([
   [SUGGESTION_TARGET.value, () => import('./notifications/suggestions/target/suggestion-target-data.service').then(m => m.SuggestionTargetDataService)],
   [DUPLICATE.value, () => import('./submission/submission-duplicate-data.service').then(m => m.SubmissionDuplicateDataService)],
   [CorrectionType.type.value, () => import('./submission/correctiontype-data.service').then(m => m.CorrectionTypeDataService)],
+  [CLARIN_LICENSE.value, () => import('./data/clarin/clarin-license-data.service').then(m => m.ClarinLicenseDataService)],
+  [CLARIN_LICENSE_RESOURCE_MAPPING.value, () => import('./data/clarin/clarin-license-resource-mapping-data.service').then(m => m.ClarinLicenseResourceMappingService)],
+  [CLARIN_USER_METADATA.value, () => import('./data/clarin/clarin-user-metadata.service').then(m => m.ClarinUserMetadataDataService)],
+  [CLARIN_USER_REGISTRATION.value, () => import('./data/clarin/clarin-user-registration.service').then(m => m.ClarinUserRegistrationDataService)],
 ]);
