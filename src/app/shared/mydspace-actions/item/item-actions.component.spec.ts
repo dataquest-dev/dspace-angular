@@ -13,6 +13,7 @@ import {
   Router,
   RouterLink,
 } from '@angular/router';
+import { NgbTooltip } from '@ng-bootstrap/ng-bootstrap';
 import {
   TranslateLoader,
   TranslateModule,
@@ -202,6 +203,14 @@ describe('ItemActionsComponent', () => {
     expect(tooltipKey).toBe('item.page.version.hasDraft');
     expect(dsoVersioningModalService.getVersioningTooltipMessage)
       .toHaveBeenCalledWith(mockObject, 'item.page.version.hasDraft', 'item.page.version.create');
+  });
+
+  it('should have the tooltip outside the New version button, which gets no mouse events when disabled', () => {
+    fixture.detectChanges();
+
+    const wrapper = fixture.debugElement.query(By.css('button.btn-outline-primary')).parent;
+
+    expect(wrapper.injector.get(NgbTooltip).ngbTooltip).toBe('item.page.version.create');
   });
 
   it('should open the create version modal when the New version button is clicked', () => {

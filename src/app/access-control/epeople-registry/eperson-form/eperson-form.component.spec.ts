@@ -1,5 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import {
+  Component,
+  CUSTOM_ELEMENTS_SCHEMA,
+} from '@angular/core';
 import {
   ComponentFixture,
   TestBed,
@@ -77,6 +80,13 @@ import { HasNoValuePipe } from '../../../shared/utils/has-no-value.pipe';
 import { EPeopleRegistryComponent } from '../epeople-registry.component';
 import { EPersonFormComponent } from './eperson-form.component';
 import { ValidateEmailNotTaken } from './validators/email-taken.validator';
+
+// Shows only what the real ds-form shows: elements with a slot attribute
+@Component({
+  selector: 'ds-form',
+  template: '<ng-content select="[before]" /><ng-content select="[between]" /><ng-content select="[after]" />',
+})
+class FormStubComponent {}
 
 describe('EPersonFormComponent', () => {
   let component: EPersonFormComponent;
@@ -291,6 +301,7 @@ describe('EPersonFormComponent', () => {
     })
       .overrideComponent(EPersonFormComponent, {
         remove: { imports: [    ThemedLoadingComponent, PaginationComponent,FormComponent] },
+        add: { imports: [FormStubComponent] },
       })
       .compileComponents();
   }));
@@ -555,6 +566,14 @@ describe('EPersonFormComponent', () => {
     it('the delete button should be visible if the ePerson can be deleted', () => {
       const deleteButton = fixture.debugElement.query(By.css('.delete-button'));
       expect(deleteButton).not.toBeNull();
+    });
+
+    it('the delete button should be visible but disabled for the own account', () => {
+      component.currentAuthenticatedUserId = eperson.id;
+      fixture.detectChanges();
+
+      const deleteButton = fixture.debugElement.query(By.css('.delete-button'));
+      expect(deleteButton.nativeElement.getAttribute('aria-disabled')).toBe('true');
     });
 
     it('the delete button should be hidden if the ePerson cannot be deleted', () => {

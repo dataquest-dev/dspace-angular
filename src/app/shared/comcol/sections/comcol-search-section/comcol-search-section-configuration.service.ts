@@ -10,11 +10,14 @@ import {
 } from '../../../../../config/app-config.interface';
 import { LinkService } from '../../../../core/cache/builders/link.service';
 import { RemoteDataBuildService } from '../../../../core/cache/builders/remote-data-build.service';
+import { SortOptions } from '../../../../core/cache/models/sort-options.model';
 import { RequestService } from '../../../../core/data/request.service';
 import { PaginationService } from '../../../../core/pagination/pagination.service';
 import { RouteService } from '../../../../core/services/route.service';
 import { HALEndpointService } from '../../../../core/shared/hal-endpoint.service';
 import { SearchConfigurationService } from '../../../../core/shared/search/search-configuration.service';
+import { SearchConfig } from '../../../../core/shared/search/search-filters/search-config.model';
+import { isEmpty } from '../../../empty.util';
 import { PaginationComponentOptions } from '../../../pagination/pagination-component-options.model';
 
 /**
@@ -44,5 +47,20 @@ export class ComcolSearchSectionConfigurationService extends SearchConfiguration
     });
     this._defaults = null;
     this.initDefaults();
+  }
+
+  /**
+   * The plain list starts with the default sort of the server (the newest items first). The search
+   * page keeps the best match first.
+   */
+  getConfigurationSortOptions(searchConfig: SearchConfig): SortOptions[] {
+    const sortOptions = super.getConfigurationSortOptions(searchConfig);
+    if (this.route.snapshot.data.searchEnabled || isEmpty(searchConfig.defaultSortOption)) {
+      return sortOptions;
+    }
+    const [defaultSort] = super.getConfigurationSortOptions(
+      Object.assign(new SearchConfig(), { sortOptions: [searchConfig.defaultSortOption] }));
+    return [defaultSort, ...sortOptions.filter((sort: SortOptions) =>
+      sort.field !== defaultSort.field || sort.direction !== defaultSort.direction)];
   }
 }

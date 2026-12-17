@@ -56,16 +56,17 @@ export abstract class StartsWithAbstractComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.formData = new UntypedFormGroup({
+      startsWith: new UntypedFormControl(),
+    });
     this.subs.push(
       this.route.queryParams.subscribe((params) => {
         if (hasValue(params.startsWith)) {
           this.setStartsWith(params.startsWith);
+          this.formData.patchValue({ startsWith: params.startsWith });
         }
       }),
     );
-    this.formData = new UntypedFormGroup({
-      startsWith: new UntypedFormControl(),
-    });
   }
 
   /**

@@ -66,7 +66,7 @@ export class AdminSidebarSectionComponent extends AbstractMenuSectionComponent i
   navigate(event: any): void {
     event.preventDefault();
     if (!this.isDisabled) {
-      this.router.navigate(this.itemModel.link);
+      void this.router.navigate([this.itemModel.link]);
     }
   }
 

@@ -6,6 +6,7 @@ import {
 } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -59,6 +60,15 @@ describe('AdminSidebarSectionComponent', () => {
       const control = fixture.debugElement.query(By.css('a.sidebar-section-wrapper')).nativeElement;
 
       expect(dispatchSpaceKey(control, 'keydown').defaultPrevented).toBeTrue();
+    });
+
+    it('should open the link when space is released', () => {
+      const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl');
+      const control = fixture.debugElement.query(By.css('a.sidebar-section-wrapper')).nativeElement;
+
+      dispatchSpaceKey(control, 'keyup');
+
+      expect(navigate.calls.mostRecent().args[0].toString()).toBe('/google.com');
     });
 
   });
