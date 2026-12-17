@@ -5190,13 +5190,13 @@
   "item.page.license.message": ["Tento záznam je", "a je licencován pod licencí:"],
 
   // "item.page.license.type.academic": "Academic Use",
-  "item.page.license.type.academic": "Akademické užití",
+  "item.page.license.type.academic": "Jen pro akademické užití",
 
   // "item.page.license.type.public": "Publicly Available",
   "item.page.license.type.public": "Veřejně dostupný",
 
   // "item.page.license.type.restricted": "Restricted Use",
-  "item.page.license.type.restricted": "Omezené užití",
+  "item.page.license.type.restricted": "Dostupný s omezením",
 
   // "item.page.journal-issue": "Journal Issue",
   "item.page.journal-issue": "Číslo časopisu",
