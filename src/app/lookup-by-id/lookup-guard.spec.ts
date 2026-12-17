@@ -1,5 +1,7 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
+  provideRouter,
   Router,
   UrlTree,
 } from '@angular/router';
@@ -10,15 +12,27 @@ import {
 } from 'rxjs';
 import { take } from 'rxjs/operators';
 
+import { APP_CONFIG } from '../../config/app-config.interface';
+import { environment } from '../../environments/environment.test';
 import { AuthService } from '../core/auth/auth.service';
+import { RemoteDataBuildService } from '../core/cache/builders/remote-data-build.service';
+import { ObjectCacheService } from '../core/cache/object-cache.service';
 import { DsoRedirectService } from '../core/data/dso-redirect.service';
 import { IdentifierType } from '../core/data/request.models';
+import { RequestService } from '../core/data/request.service';
+import { HardRedirectService } from '../core/services/hard-redirect.service';
 import { ServerResponseService } from '../core/services/server-response.service';
+import { HALEndpointService } from '../core/shared/hal-endpoint.service';
+import { getMockRequestService } from '../shared/mocks/request.service.mock';
 import {
   createFailedRemoteDataObject,
   createSuccessfulRemoteDataObject,
 } from '../shared/remote-data.utils';
+import { HALEndpointServiceStub } from '../shared/testing/hal-endpoint-service.stub';
 import { lookupGuard } from './lookup-guard';
+
+@Component({ template: '' })
+class BlankComponent {}
 
 describe('lookupGuard', () => {
   let dsoService: any;
@@ -55,6 +69,35 @@ describe('lookupGuard', () => {
     serverResponseService = jasmine.createSpyObj('serverResponseService', ['setStatus']);
     guard = (route: any, routerState: any): Observable<boolean | UrlTree> =>
       (lookupGuard as any)(route, routerState, dsoService, authService, router, serverResponseService);
+  });
+
+  describe('in the router, with the real DsoRedirectService', () => {
+    beforeEach(() => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            { path: 'login', component: BlankComponent },
+            { path: ':idType/:id', component: BlankComponent, canActivate: [lookupGuard] },
+          ]),
+          { provide: APP_CONFIG, useValue: environment },
+          { provide: AuthService, useValue: authService },
+          { provide: ServerResponseService, useValue: serverResponseService },
+          { provide: RequestService, useValue: getMockRequestService() },
+          { provide: RemoteDataBuildService, useValue: { buildSingle: () => of(createFailedRemoteDataObject('Unauthorized', 401)) } },
+          { provide: ObjectCacheService, useValue: {} },
+          { provide: HALEndpointService, useValue: new HALEndpointServiceStub('https://rest.test/server/api') },
+          { provide: HardRedirectService, useValue: { getCurrentRoute: () => '/handle/123456789/1234' } },
+        ],
+      });
+    });
+
+    it('should show the login page with the status 401 for a restricted object', async () => {
+      await TestBed.inject(Router).navigateByUrl('/123456789/1234');
+
+      expect(TestBed.inject(Router).url).toBe('/login');
+      expect(serverResponseService.setStatus).toHaveBeenCalledOnceWith(401);
+      expect(authService.setRedirectUrl).toHaveBeenCalledOnceWith('/123456789/1234');
+    });
   });
 
   it('should call findByIdAndIDType with handle params', () => {
