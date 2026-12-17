@@ -44,20 +44,21 @@
           </div>
         }
         @if ((canDelete$ | async) && (activeEPerson$ | async); as activeEPerson) {
-          <!-- ds-form projects [after] only when it is the single root node of the @if -->
-          <div after class="btn-group">
+          <span after>
             @if (isCurrentUser(activeEPerson)) {
               <span tabindex="0" [ngbTooltip]="selfDeleteWarningLabel | translate" container="body">
                 <button class="btn btn-danger delete-button" [dsBtnDisabled]="true" tabindex="-1" type="button">
                   <i class="fas fa-trash"></i> {{'admin.access-control.epeople.actions.delete' | translate}}
                 </button>
               </span>
-            } @else if (currentAuthenticatedUserId) {
-              <button class="btn btn-danger delete-button" type="button" (click)="delete()">
-                <i class="fas fa-trash"></i> {{'admin.access-control.epeople.actions.delete' | translate}}
-              </button>
+            } @else {
+              @if (currentAuthenticatedUserId) {
+                <button class="btn btn-danger delete-button" type="button" (click)="delete()">
+                  <i class="fas fa-trash"></i> {{'admin.access-control.epeople.actions.delete' | translate}}
+                </button>
+              }
             }
-          </div>
+          </span>
         }
       </ds-form>
 
