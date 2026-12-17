@@ -106,12 +106,18 @@ export class PreviewSectionComponent implements OnInit, OnChanges, OnDestroy {
       .getMetadataBitstream(this.currentItemHandle, 'ORIGINAL', { currentPage: page, elementsPerPage: FILES_PER_PAGE })
       .pipe(getAllCompletedRemoteData())
       .subscribe((filesRD: RemoteData<PaginatedList<MetadataBitstream>>) => {
+        const files = filesRD.payload?.page ?? [];
+        if (filesRD.hasSucceeded && files.length === 0 && page > 1) {
+          // the files of this page were removed in the meantime
+          this.loadPage(1);
+          return;
+        }
         this.loadFailed = filesRD.hasFailed;
         if (filesRD.hasSucceeded) {
           this.filesCount = filesRD.payload?.totalElements ?? 0;
         }
-        this.hasNoFiles.next(filesRD.hasSucceeded && this.filesCount === 0);
-        this.listOfFiles.next(filesRD.payload?.page ?? []);
+        this.hasNoFiles.next(filesRD.hasSucceeded && files.length === 0);
+        this.listOfFiles.next(files);
       });
   }
 }

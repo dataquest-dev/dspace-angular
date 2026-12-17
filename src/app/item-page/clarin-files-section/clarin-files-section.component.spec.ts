@@ -158,6 +158,15 @@ describe('ClarinFilesSectionComponent', () => {
       expect(component.command).toContain('-o "second.txt"');
     });
 
+    it('should report an error instead of a command without any file', () => {
+      bitstreamDataService.findAllByItemAndBundleName.and.returnValue(createSuccessfulRemoteDataObject$(createPaginatedList([])));
+
+      component.openCommandModal('content');
+
+      expect(component.command).toBeUndefined();
+      expect(component.commandFailed).toBeTrue();
+    });
+
     it('should report an error instead of a command without some files', () => {
       const firstPage = createSuccessfulRemoteDataObject$(buildPaginatedList(
         new PageInfo({ elementsPerPage: 1, totalElements: 2, totalPages: 2, currentPage: 1 }),

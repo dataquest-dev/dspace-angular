@@ -164,6 +164,19 @@ describe('PreviewSectionComponent', () => {
     expect(fixture.debugElement.query(By.directive(NgbPagination))).not.toBeNull();
   });
 
+  it('should go back to the first page when the files of the page were removed', () => {
+    changeItem();
+    const removed = createSuccessfulRemoteDataObject$(
+      buildPaginatedList(new PageInfo({ elementsPerPage: 20, totalElements: 20, totalPages: 1, currentPage: 2 }), []));
+    mockRegistryService.getMetadataBitstream.and.returnValues(removed, createSuccessfulRemoteDataObject$(getFiles(20)));
+
+    fixture.debugElement.query(By.directive(NgbPagination)).triggerEventHandler('pageChange', 2);
+    fixture.detectChanges();
+
+    expect(component.currentPage).toBe(1);
+    expect(component.listOfFiles.value).toEqual([metadatabitstream]);
+  });
+
   it('should say that the item has no files only when there are none', () => {
     mockRegistryService.getMetadataBitstream.and.returnValue(createSuccessfulRemoteDataObject$(
       buildPaginatedList(new PageInfo({ elementsPerPage: 20, totalElements: 0, totalPages: 0, currentPage: 1 }), [])));

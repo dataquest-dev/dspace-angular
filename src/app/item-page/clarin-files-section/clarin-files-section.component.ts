@@ -156,7 +156,7 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
     this.commandFailed = false;
     const modal = this.modalService.open(content, { size: 'lg', centered: true, ariaLabelledBy: 'commandModalTitle' });
     this.getAllFileNames().pipe(takeUntil(modal.hidden)).subscribe({
-      next: (fileNames) => this.generateCurlCommand(fileNames),
+      next: (fileNames) => fileNames.length > 0 ? this.generateCurlCommand(fileNames) : this.commandFailed = true,
       error: () => this.commandFailed = true,
     });
   }
