@@ -190,8 +190,10 @@ export class FormService {
 
     // if the field in question is a concat or complex group, pass down the error to its fields
     if (field instanceof UntypedFormGroup && model instanceof DynamicFormGroupModel && (this.formBuilderService.isConcatGroup(model) || this.formBuilderService.isComplexGroup(model))) {
-      // a removed error leaves its key behind with an empty value
-      const wrongFields = Object.values(field.controls).filter((subField) => Object.values(subField.errors ?? {}).some(Boolean));
+      const subFields = Object.values(field.controls);
+      // a removed error leaves its key behind with an empty value, so validate again
+      subFields.forEach((subField) => subField.updateValueAndValidity({ onlySelf: true, emitEvent: false }));
+      const wrongFields = subFields.filter((subField) => subField.invalid);
       if (this.formBuilderService.isComplexGroup(model) && isNotEmpty(wrongFields)) {
         // the fields know themselves which of them are wrong
         wrongFields.forEach((subField) => subField.markAsTouched());

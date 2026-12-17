@@ -258,13 +258,16 @@ describe('FormService test suite', () => {
     const control = controls.addressLocation;
     const model = formModel.find((mdl: DynamicFormControlModel) => mdl.id === 'addressLocation');
     const { zipCode, state, city } = control.controls;
-    zipCode.setErrors({ required: true });
+    zipCode.setValidators(Validators.required);
+    zipCode.setValue(null);
     // a removed error leaves the key behind
+    zipCode.setErrors({ required: null });
     city.setErrors({ required: null });
 
     service.addErrorToField(control, model, 'error.validation.required');
 
     expect(control.hasError('required')).toBeTrue();
+    expect(zipCode.hasError('required')).toBeTrue();
     expect(zipCode.touched).toBeTrue();
     expect(state.errors).toBeNull();
     expect(state.touched).toBeFalse();

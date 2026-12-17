@@ -221,6 +221,20 @@ describe('Dynamic Dynamic Sponsor Scrollable Dropdown component', () => {
 
       expect(code.value).toEqual('');
     });
+
+    it('should clear the code and the type every time N/A is selected', () => {
+      initWithFundingType(FUNDING_TYPE_OPTIONS[2]);
+
+      scrollableDropdownComp.onSelect(FUNDING_TYPE_OPTIONS[0]);
+      expect(code.value).toEqual('');
+      expect(scrollableDropdownComp.model.value).toEqual('');
+
+      code.value = '67890';
+      scrollableDropdownComp.model.value = FUNDING_TYPE_OPTIONS[0] as any;
+      scrollableDropdownComp.onSelect(FUNDING_TYPE_OPTIONS[0]);
+      expect(code.value).toEqual('');
+      expect(scrollableDropdownComp.model.value).toEqual('');
+    });
   });
 
 });

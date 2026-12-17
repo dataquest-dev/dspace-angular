@@ -15,10 +15,7 @@ import {
   DynamicFormLayoutService,
   DynamicFormValidationService,
 } from '@ng-dynamic-forms/core';
-import {
-  TranslateModule,
-  TranslateService,
-} from '@ngx-translate/core';
+import { TranslateModule } from '@ngx-translate/core';
 import isEqual from 'lodash/isEqual';
 import { InfiniteScrollModule } from 'ngx-infinite-scroll';
 import {
@@ -58,6 +55,11 @@ import {
 const DYNAMIC_INPUT_TYPE = 'INPUT';
 
 /**
+ * The submission form has this value in every language
+ */
+const NOT_APPLICABLE_FUNDING_TYPE = 'N/A';
+
+/**
  * Component representing a dropdown input field
  */
 @Component({
@@ -94,7 +96,6 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
               protected cdr: ChangeDetectorRef,
               protected layoutService: DynamicFormLayoutService,
               protected validationService: DynamicFormValidationService,
-              protected translateService: TranslateService,
               parentInjector: Injector,
               @Inject(APP_DATA_SERVICES_MAP) dataServiceMap: LazyDataServicesMap,
   ) {
@@ -133,7 +134,8 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
       if (init || fundingType === this.fundingType) {
         return;
       }
-      this.fundingType = fundingType;
+      // `N/A` clears the funding type too
+      this.fundingType = this.fundingTypeIsNotApplicable(fundingType) ? '' : fundingType;
       this.cleanSponsorInputs(fundingType, this.model?.parent);
     });
 
@@ -217,6 +219,6 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
    * Check if the funding type is `N/A`
    */
   fundingTypeIsNotApplicable(fundingTypeValue) {
-    return isEqual(fundingTypeValue, this.translateService.instant('autocomplete.suggestion.sponsor.empty'));
+    return isEqual(fundingTypeValue, NOT_APPLICABLE_FUNDING_TYPE);
   }
 }
