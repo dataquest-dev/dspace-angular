@@ -176,18 +176,20 @@ describe('ClarinLicenseAgreementPageComponent', () => {
       expect(hardRedirectService.redirect).toHaveBeenCalledWith('file-link?dtoken=download-token');
     }));
 
-    it('should download all files of the item after signing on the ZIP page', fakeAsync(() => {
-      (TestBed.inject(Router) as any).routerState = { snapshot: { url: '/items/item-uuid/download/zip' } };
-      (hardRedirectService.getCurrentRoute as jasmine.Spy).and.returnValue('/repository/items/item-uuid/download/zip');
-      component.item$.next(Object.assign(new Item(), { uuid: 'item-uuid', metadata: {} }));
+    // the second address is the one in the e-mail with the link
+    ['/items/item-uuid/download/zip', '/items/item-uuid/download'].forEach((url) => {
+      it(`should download all files of the item after signing on ${url}`, fakeAsync(() => {
+        (TestBed.inject(Router) as any).routerState = { snapshot: { url } };
+        (hardRedirectService.getCurrentRoute as jasmine.Spy).and.returnValue('/repository' + url);
+        component.item$.next(Object.assign(new Item(), { uuid: 'item-uuid', metadata: {} }));
 
-      component.accept();
-      flushMicrotasks();
+        component.accept();
+        flushMicrotasks();
 
-      expect(manageUrl()).toEqual('root-url/core/clarinusermetadata/manage/zip?itemUUID=item-uuid');
-      expect(hardRedirectService.redirect)
-        .toHaveBeenCalledOnceWith('/repository/items/item-uuid/download/zip?dtoken=download-token');
-    }));
+        expect(manageUrl()).toEqual('root-url/core/clarinusermetadata/manage/zip?itemUUID=item-uuid');
+        expect(hardRedirectService.redirect).toHaveBeenCalledOnceWith(`/repository${url}?dtoken=download-token`);
+      }));
+    });
 
     /**
      * The body of the request that stored the user metadata.
@@ -233,6 +235,16 @@ describe('ClarinLicenseAgreementPageComponent', () => {
 
       expect(sentMetadata().map(entry => [entry.metadataKey, entry.metadataValue]))
         .toEqual([['NAME', 'Jane Tester'], ['IP', '127.0.0.1']]);
+    }));
+
+    it('should take a value of only spaces as empty', fakeAsync(() => {
+      component.userMetadata$.next(userMetadata([{ metadataKey: 'NAME', metadataValue: '  ' }]));
+      component.requiredInfo$.next(requiredInfo('NAME'));
+
+      component.accept();
+      flushMicrotasks();
+
+      expect(requestService.send).not.toHaveBeenCalled();
     }));
 
     it('should allow an empty ORGANIZATION but block an empty REQUIRED_ORGANIZATION', fakeAsync(() => {

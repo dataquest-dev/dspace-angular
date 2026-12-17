@@ -319,7 +319,8 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
   }
 
   private isDownloadingZIP() {
-    return this.router.routerState.snapshot.url.endsWith('/zip');
+    // a single file is always under `/bitstreams`, the pages of an item download all its files
+    return !this.router.routerState.snapshot.url.startsWith('/bitstreams/');
   }
 
   /**
@@ -497,7 +498,7 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
       } else {
         this.userMetadata$?.value?.page?.forEach(userMetadata => {
           if (userMetadata.metadataKey === requiredInfo.name) {
-            if (isNotEmpty(userMetadata.metadataValue)) {
+            if (isNotEmpty(userMetadata.metadataValue?.trim())) {
               hasMetadataValue = true;
             }
           }
