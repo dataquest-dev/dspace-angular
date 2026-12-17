@@ -31,7 +31,7 @@ docker pull $DSPACE_UI_IMAGE
 
 pushd ../..
 echo "====="
-docker compose --env-file $ENVFILE $COMPOSE_FILES pull
+docker compose --env-file $ENVFILE -f docker/cli.yml $COMPOSE_FILES pull
 docker compose --env-file $ENVFILE -p $PROJECT $COMPOSE_FILES up -d --no-build --remove-orphans
 popd
 
@@ -45,7 +45,8 @@ echo "====="
 # Ensure CLI container uses the same project network
 export COMPOSE_PROJECT_NAME=$PROJECT
 
-# docker-compose-rest.yml must be last, since it specifies network in more detail. If it is not last, there is "root must be a mapping" error.
+# Use the same files as `up` above. Otherwise compose tries to recreate the network and the command never runs.
+# cli.yml must be first, because the later files specify the network in more detail.
 if [[ -z "$ADMIN_PASSWORD" ]]; then
     echo "ERROR: ADMIN_PASSWORD is required but not set." >&2
     exit 1
@@ -55,13 +56,13 @@ if [[ -z "$USER_PASSWORD" ]]; then
     exit 1
 fi
 echo "Creating administrator user..."
-docker compose --env-file $ENVFILE -p $PROJECT -f docker/docker-compose.yml -f docker/cli.yml -f docker/docker-compose-rest.yml run --rm dspace-cli create-administrator -e dspace.admin.dev@dataquest.sk -f admin -l user -p "${ADMIN_PASSWORD}" -c en
+docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli create-administrator -e dspace.admin.dev@dataquest.sk -f admin -l user -p "${ADMIN_PASSWORD}" -c en
 
 echo "Creating regular user..."
-docker compose --env-file $ENVFILE -p $PROJECT -f docker/docker-compose.yml -f docker/cli.yml -f docker/docker-compose-rest.yml run --rm dspace-cli user --add -m dspace.user.dev@dataquest.sk -g meno -s priezvisko -l en -p "${USER_PASSWORD}"
+docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli user --add -m dspace.user.dev@dataquest.sk -g meno -s priezvisko -l en -p "${USER_PASSWORD}"
 
 echo "Checking DSpace version..."
-docker compose --env-file $ENVFILE -p $PROJECT -f docker/docker-compose.yml -f docker/cli.yml -f docker/docker-compose-rest.yml run --rm dspace-cli version
+docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli version
 
 echo "====="
 echo "Logs"
