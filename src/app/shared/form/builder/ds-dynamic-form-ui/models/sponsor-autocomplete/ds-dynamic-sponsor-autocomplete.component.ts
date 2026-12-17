@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
+  OnDestroy,
   OnInit,
   TemplateRef,
 } from '@angular/core';
@@ -15,11 +16,13 @@ import { TranslateService } from '@ngx-translate/core';
 import {
   Observable,
   of,
+  Subscription,
 } from 'rxjs';
 import {
   catchError,
   debounceTime,
   distinctUntilChanged,
+  filter,
   map,
   merge,
   switchMap,
@@ -72,7 +75,9 @@ import { DEFAULT_EU_FUNDING_TYPES } from './ds-dynamic-sponsor-autocomplete.mode
     NgbTypeaheadModule,
   ],
 })
-export class DsDynamicSponsorAutocompleteComponent extends DsDynamicAutocompleteComponent implements OnInit {
+export class DsDynamicSponsorAutocompleteComponent extends DsDynamicAutocompleteComponent implements OnInit, OnDestroy {
+
+  private clearedSub: Subscription;
 
   constructor(protected vocabularyService: VocabularyService,
     cdr: ChangeDetectorRef,
@@ -88,6 +93,17 @@ export class DsDynamicSponsorAutocompleteComponent extends DsDynamicAutocomplete
   ) {
     super(vocabularyService, cdr, layoutService, validationService, metadataValueService,
       lookupRelationService, requestService, rdbService, halService, configurationService, translateService);
+  }
+
+  ngOnInit(): void {
+    super.ngOnInit();
+    // a change of the funding type clears the model, the text must go too
+    this.clearedSub = this.model.valueChanges.pipe(filter((value) => isEmpty(value)))
+      .subscribe(() => this.setCurrentValue(''));
+  }
+
+  ngOnDestroy(): void {
+    this.clearedSub?.unsubscribe();
   }
 
   /**
