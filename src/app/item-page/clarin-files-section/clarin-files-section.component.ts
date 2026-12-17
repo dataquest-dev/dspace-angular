@@ -166,6 +166,10 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
     this.filesSubscription?.unsubscribe();
   }
 
+  /**
+   * Open the window with the curl command and load the file names for it.
+   * @param content the template of the window
+   */
   openCommandModal(content: any) {
     this.commandCopied = false;
     this.command = undefined;
@@ -210,6 +214,10 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
     );
   }
 
+  /**
+   * Create the curl command that downloads the given files of this item.
+   * @param fileNames names of the files
+   */
   generateCurlCommand(fileNames: string[]) {
     // Generate curl command with -o "filename" "url" pairs for each file.
     // Each file needs its own -o + URL pair because curl URL globbing ({})
