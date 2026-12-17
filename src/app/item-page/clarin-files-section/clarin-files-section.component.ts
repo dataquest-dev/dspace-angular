@@ -12,31 +12,66 @@ import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   BehaviorSubject,
+  concatMap,
+  EMPTY,
+  expand,
+  map,
+  Observable,
+  reduce,
   Subscription,
+  takeUntil,
 } from 'rxjs';
 
+import { BitstreamDataService } from '../../core/data/bitstream-data.service';
+import { BundleDataService } from '../../core/data/bundle-data.service';
 import { ConfigurationDataService } from '../../core/data/configuration-data.service';
+import { MAX_PAGE_SIZE } from '../../core/data/find-list-options.model';
+import { PaginatedList } from '../../core/data/paginated-list.model';
+import { RemoteData } from '../../core/data/remote-data';
 import { MetadataBitstream } from '../../core/metadata/metadata-bitstream.model';
 import { RegistryService } from '../../core/registry/registry.service';
+import { Bitstream } from '../../core/shared/bitstream.model';
+import { Bundle } from '../../core/shared/bundle.model';
 import { HALEndpointService } from '../../core/shared/hal-endpoint.service';
 import { Item } from '../../core/shared/item.model';
 import {
-  getAllSucceededRemoteListPayload,
+  getAllSucceededRemoteDataPayload,
+  getFirstCompletedRemoteData,
   getFirstSucceededRemoteDataPayload,
 } from '../../core/shared/operators';
+import { BtnDisabledDirective } from '../../shared/btn-disabled.directive';
+import { ErrorComponent } from '../../shared/error/error.component';
+import { ThemedLoadingComponent } from '../../shared/loading/themed-loading.component';
 import { FileSizePipe } from '../../shared/utils/file-size-pipe';
 import { ClarinLicenseInfoComponent } from '../clarin-license-info/clarin-license-info.component';
 import { getItemPageRoute } from '../item-page-routing-paths';
-import { PreviewSectionComponent } from '../simple/field-components/preview-section/preview-section.component';
+import {
+  FILES_PER_PAGE,
+  PreviewSectionComponent,
+} from '../simple/field-components/preview-section/preview-section.component';
+
+/** Payload of the first completed response, or an error when the request failed. */
+const getPayloadOrFail = <T>() => (source: Observable<RemoteData<T>>): Observable<T> => source.pipe(
+  getFirstCompletedRemoteData(),
+  map((rd: RemoteData<T>) => {
+    if (rd.hasFailed) {
+      throw new Error(rd.errorMessage);
+    }
+    return rd.payload;
+  }),
+);
 
 @Component({
   selector: 'ds-clarin-files-section',
 
   imports: [
+    BtnDisabledDirective,
     ClarinLicenseInfoComponent,
     CommonModule,
+    ErrorComponent,
     FileSizePipe,
     PreviewSectionComponent,
+    ThemedLoadingComponent,
     TranslateModule,
   ],
   templateUrl: './clarin-files-section.component.html',
@@ -67,6 +102,11 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
   command: string;
 
   /**
+   * Whether the file names for the command could not be loaded
+   */
+  commandFailed = false;
+
+  /**
    * determine to show download all zip button or not
    */
   canDownloadAllFiles = false;
@@ -77,9 +117,9 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
   totalFileSizes: BehaviorSubject<number> = new BehaviorSubject<number>(-1);
 
   /**
-   * list of files uploaded by users to this item
+   * number of files uploaded by users to this item
    */
-  listOfFiles: BehaviorSubject<MetadataBitstream[]> = new BehaviorSubject<MetadataBitstream[]>([]);
+  filesCount: BehaviorSubject<number> = new BehaviorSubject<number>(0);
 
   /**
    * min file size to show `Download all ZIP` button, this value is loaded from the configuration property
@@ -107,7 +147,9 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
               protected router: Router,
               protected halService: HALEndpointService,
               protected configurationService: ConfigurationDataService,
-              protected modalService: NgbModal) {
+              protected modalService: NgbModal,
+              protected bitstreamDataService: BitstreamDataService,
+              protected bundleDataService: BundleDataService) {
   }
 
   ngOnInit(): void {
@@ -124,9 +166,19 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
     this.filesSubscription?.unsubscribe();
   }
 
+  /**
+   * Open the window with the curl command and load the file names for it.
+   * @param content the template of the window
+   */
   openCommandModal(content: any) {
     this.commandCopied = false;
-    this.modalService.open(content, { size: 'lg', centered: true, ariaLabelledBy: 'commandModalTitle' });
+    this.command = undefined;
+    this.commandFailed = false;
+    const modal = this.modalService.open(content, { size: 'lg', centered: true, ariaLabelledBy: 'commandModalTitle' });
+    this.getAllFileNames().pipe(takeUntil(modal.hidden)).subscribe({
+      next: (fileNames) => fileNames.length > 0 ? this.generateCurlCommand(fileNames) : this.commandFailed = true,
+      error: () => this.commandFailed = true,
+    });
   }
 
   copyCommand() {
@@ -143,16 +195,30 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
     void this.router.navigate([getItemPageRoute(this.item), 'download', 'zip']);
   }
 
-  generateCurlCommand() {
-    this.canShowCurlDownload = false;
-    const fileNames = this.listOfFiles.value.map((file: MetadataBitstream) => {
-      if (file.canPreview) {
-        this.canShowCurlDownload = true;
-      }
+  /**
+   * Names of the files in all ORIGINAL bundles. They are loaded without the previews, and only when the command is opened,
+   * because an item can have hundreds of files. Fails when any page fails, a command without some files is wrong.
+   */
+  private getAllFileNames(): Observable<string[]> {
+    const getPage = (bundle: Bundle, currentPage: number): Observable<PaginatedList<Bitstream>> => this.bitstreamDataService
+      .findAllByBundle(bundle, { currentPage, elementsPerPage: MAX_PAGE_SIZE })
+      .pipe(getPayloadOrFail());
 
-      return file.name;
-    });
+    return this.bundleDataService.findAllByItem(this.item, { elementsPerPage: MAX_PAGE_SIZE }).pipe(
+      getPayloadOrFail(),
+      concatMap((bundles) => bundles.page.filter((bundle) => bundle.name === 'ORIGINAL')),
+      concatMap((bundle) => getPage(bundle, 1).pipe(
+        expand((files) => files.currentPage < files.totalPages ? getPage(bundle, files.currentPage + 1) : EMPTY),
+      )),
+      reduce((names, files) => [...names, ...files.page.map((file) => file.name)], []),
+    );
+  }
 
+  /**
+   * Create the curl command that downloads the given files of this item.
+   * @param fileNames names of the files
+   */
+  generateCurlCommand(fileNames: string[]) {
     // Generate curl command with -o "filename" "url" pairs for each file.
     // Each file needs its own -o + URL pair because curl URL globbing ({})
     // does NOT support per-file -o flags (multiple -o with {} results in
@@ -209,13 +275,15 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
     }
 
     this.currentItemHandle = handle;
+    this.filesCount.next(0);
+    this.canShowCurlDownload = false;
     this.filesSubscription?.unsubscribe();
     this.filesSubscription = this.registryService
-      .getMetadataBitstream(handle, 'ORIGINAL')
-      .pipe(getAllSucceededRemoteListPayload())
-      .subscribe((data: MetadataBitstream[]) => {
-        this.listOfFiles.next(data);
-        this.generateCurlCommand();
+      .getMetadataBitstream(handle, 'ORIGINAL', { currentPage: 1, elementsPerPage: FILES_PER_PAGE })
+      .pipe(getAllSucceededRemoteDataPayload())
+      .subscribe((files: PaginatedList<MetadataBitstream>) => {
+        this.filesCount.next(files.totalElements);
+        this.canShowCurlDownload = files.page.some((file) => file.canPreview);
       });
   }
 }
