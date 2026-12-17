@@ -184,8 +184,8 @@ export class ComplexFieldParser extends FieldParser {
       // default max length 200 chars
       regex = new RegExp('^.{1,200}$');
     } else {
-      // take regex from definition e.g., email
-      regex = new RegExp(complexDefinitionInput.regex);
+      // take regex from definition e.g., email. It must match the whole value, as on the server
+      regex = new RegExp(`^(?:${complexDefinitionInput.regex})$`);
     }
 
     inputConfig.validators = Object.assign({}, inputConfig.validators, { pattern: regex });

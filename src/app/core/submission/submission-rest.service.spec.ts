@@ -1,13 +1,18 @@
 import { getTestScheduler } from 'jasmine-marbles';
-import { of } from 'rxjs';
+import {
+  BehaviorSubject,
+  of,
+} from 'rxjs';
 import { TestScheduler } from 'rxjs/testing';
 
 import { FormFieldMetadataValueObject } from '../../shared/form/builder/models/form-field-metadata-value.model';
 import { getMockRemoteDataBuildService } from '../../shared/mocks/remote-data-build.service.mock';
 import { getMockRequestService } from '../../shared/mocks/request.service.mock';
+import { createSuccessfulRemoteDataObject$ } from '../../shared/remote-data.utils';
 import { HALEndpointServiceStub } from '../../shared/testing/hal-endpoint-service.stub';
 import { RemoteDataBuildService } from '../cache/builders/remote-data-build.service';
 import {
+  GetRequest,
   SubmissionDeleteRequest,
   SubmissionPatchRequest,
   SubmissionPostRequest,
@@ -15,6 +20,7 @@ import {
 } from '../data/request.models';
 import { RequestService } from '../data/request.service';
 import { RequestEntry } from '../data/request-entry.model';
+import { RequestEntryState } from '../data/request-entry-state.model';
 import { SubmissionRestService } from './submission-rest.service';
 
 describe('SubmissionRestService test suite', () => {
@@ -67,6 +73,49 @@ describe('SubmissionRestService test suite', () => {
       scheduler.flush();
 
       expect(requestService.send).toHaveBeenCalledWith(expected, false);
+    });
+
+    describe('while another GET of the item is running', () => {
+      const runningGet = (href: string) => {
+        const entry$ = new BehaviorSubject(Object.assign(new RequestEntry(), {
+          request: new GetRequest('running-request-uuid', href),
+          state: RequestEntryState.ResponsePending,
+        }));
+        (requestService.getByHref as jasmine.Spy).and.returnValue(entry$);
+        return entry$;
+      };
+
+      it('should wait for it when it has other embeds, because its response has no sections', () => {
+        const entry$ = runningGet(resourceHref.replace('?embed=item,sections,collection', '?embed=item&embed=collection'));
+        service.getDataById(resourceEndpoint, resourceScope).subscribe();
+        expect(requestService.send).not.toHaveBeenCalled();
+
+        entry$.next(Object.assign(new RequestEntry(), entry$.value, { state: RequestEntryState.Success }));
+        expect(requestService.send).toHaveBeenCalledTimes(1);
+      });
+
+      it('should not return its response, even when it has just arrived', () => {
+        const now = Date.now();
+        spyOn(Date.prototype, 'getTime').and.returnValue(now);
+        const response = [{ sections: {} }];
+        spyOn(rdbService, 'buildFromRequestUUID').and.callFake((uuid: string) => uuid === 'own-request-uuid' ?
+          createSuccessfulRemoteDataObject$({ dataDefinition: response } as any, now + 1) :
+          createSuccessfulRemoteDataObject$({ dataDefinition: [{}] } as any, now));
+        const entry$ = runningGet(resourceHref.replace('?embed=item,sections,collection', '?embed=item&embed=collection'));
+        const results = [];
+        service.getDataById(resourceEndpoint, resourceScope).subscribe((result) => results.push(result));
+
+        entry$.next(Object.assign(new RequestEntry(), entry$.value, { state: RequestEntryState.Success }));
+        entry$.next(Object.assign(new RequestEntry(), { request: new SubmissionRequest('own-request-uuid', resourceHref) }));
+
+        expect(results).toEqual([response]);
+      });
+
+      it('should not wait for the same request', () => {
+        runningGet(resourceHref);
+        service.getDataById(resourceEndpoint, resourceScope).subscribe();
+        expect(requestService.send).toHaveBeenCalledTimes(1);
+      });
     });
   });
 

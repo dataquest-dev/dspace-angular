@@ -6,6 +6,7 @@ import {
 import {
   distinctUntilChanged,
   filter,
+  find,
   map,
   mergeMap,
   switchMap,
@@ -13,6 +14,7 @@ import {
 } from 'rxjs/operators';
 
 import {
+  hasNoValue,
   hasValue,
   hasValueOperator,
   isNotEmpty,
@@ -29,6 +31,8 @@ import {
   SubmissionRequest,
 } from '../data/request.models';
 import { RequestService } from '../data/request.service';
+import { RequestEntry } from '../data/request-entry.model';
+import { isLoading } from '../data/request-entry-state.model';
 import { RequestError } from '../data/request-error.model';
 import { HttpOptions } from '../dspace-rest/dspace-rest.service';
 import { HALEndpointService } from '../shared/hal-endpoint.service';
@@ -140,6 +144,11 @@ export class SubmissionRestService {
       map((endpointURL: string) => this.getEndpointByIDHref(endpointURL, id)),
       filter((href: string) => isNotEmpty(href)),
       distinctUntilChanged(),
+      // A running GET of this object with other embeds blocks our request, and its response has no sections
+      mergeMap((endpointURL: string) => this.requestService.getByHref(endpointURL).pipe(
+        find((entry: RequestEntry) => hasNoValue(entry) || !isLoading(entry.state) || entry.request.href === endpointURL),
+        map(() => endpointURL),
+      )),
       mergeMap((endpointURL: string) => {
         this.sendGetDataRequest(endpointURL, useCachedVersionIfAvailable);
         const startTime: number = new Date().getTime();
@@ -151,8 +160,8 @@ export class SubmissionRestService {
           // This skip ensures that if a stale object is present in the cache when you do a
           // call it isn't immediately returned, but we wait until the remote data for the new request
           // is created. If useCachedVersionIfAvailable is false it also ensures you don't get a
-          // cached completed object
-          skipWhile((rd: RemoteData<SubmissionResponse>) => rd.isStale || (!useCachedVersionIfAvailable && rd.lastUpdated < startTime)),
+          // cached completed object, not even one that has arrived right now
+          skipWhile((rd: RemoteData<SubmissionResponse>) => rd.isStale || (!useCachedVersionIfAvailable && rd.lastUpdated <= startTime)),
           tap((rd: RemoteData<SubmissionResponse>) => {
             if (hasValue(rd) && rd.isStale) {
               this.sendGetDataRequest(endpointURL, useCachedVersionIfAvailable);

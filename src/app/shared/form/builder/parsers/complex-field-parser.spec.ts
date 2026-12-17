@@ -75,6 +75,17 @@ describe('ComplexFieldParser test suite', () => {
     expect(fieldModel.label).toBe(expectedValue);
   });
 
+  it('should check the whole part against its regex, as the server does', () => {
+    const parser = new ComplexFieldParser(submissionId, field, initFormValues, parserOptions, separator, [],
+      translateService);
+
+    const email = (parser.modelFactory() as DynamicComplexModel).group[2] as DsDynamicInputModel;
+    const pattern = email.validators.pattern as RegExp;
+
+    expect(pattern.test('jan@example.org')).toBeTrue();
+    expect(pattern.test('jan@example.org@x')).toBeFalse();
+  });
+
   it('should keep the mandatory message of a mandatory field on its required inputs', () => {
     field.mandatory = 'true';
     field.mandatoryMessage = 'Please fill all the fields for the contact person.';

@@ -23,7 +23,10 @@ import {
   TranslateService,
 } from '@ngx-translate/core';
 import { cold } from 'jasmine-marbles';
-import { of } from 'rxjs';
+import {
+  BehaviorSubject,
+  of,
+} from 'rxjs';
 
 import { ObjectCacheService } from '../../../core/cache/object-cache.service';
 import { FormRowModel } from '../../../core/config/models/config-submission-form.model';
@@ -478,6 +481,24 @@ describe('SubmissionSectionFormComponent test suite', () => {
       expect(comp.checksForErrors).toHaveBeenCalled();
       expect(comp.sectionData.data).toEqual(sectionData);
 
+    });
+
+    it('should show the same errors again in a rebuilt form', () => {
+      spyOn(comp, 'initForm');
+      const isFormInitialized$ = new BehaviorSubject(true);
+      formService.isFormInitialized.and.returnValue(isFormInitialized$);
+      comp.formId = 'test';
+      comp.sectionData.data = {};
+      comp.sectionData.errorsToShow = parsedSectionErrors;
+      sectionsServiceStub.checkSectionErrors.calls.reset();
+      compAsAny.formData = {};
+      compAsAny.sectionMetadata = ['dc.title'];
+
+      comp.updateForm({ data: { 'dc.title': [new FormFieldMetadataValueObject('test')] }, errorsToShow: parsedSectionErrors } as any);
+      isFormInitialized$.next(true);
+
+      expect(comp.initForm).toHaveBeenCalled();
+      expect(sectionsServiceStub.checkSectionErrors).toHaveBeenCalledWith(submissionId, sectionObject.id, 'test', parsedSectionErrors, []);
     });
 
     it('should update form error properly', () => {

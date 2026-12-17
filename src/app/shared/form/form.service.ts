@@ -26,6 +26,7 @@ import { environment } from '../../../environments/environment';
 import { AppState } from '../../app.reducer';
 import {
   isEmpty,
+  isNotEmpty,
   isNotUndefined,
 } from '../empty.util';
 import { FormBuilderService } from './builder/form-builder.service';
@@ -189,11 +190,18 @@ export class FormService {
 
     // if the field in question is a concat or complex group, pass down the error to its fields
     if (field instanceof UntypedFormGroup && model instanceof DynamicFormGroupModel && (this.formBuilderService.isConcatGroup(model) || this.formBuilderService.isComplexGroup(model))) {
-      model.group.forEach((subModel) => {
-        const subField = field.controls[subModel.id];
+      // a removed error leaves its key behind with an empty value
+      const wrongFields = Object.values(field.controls).filter((subField) => Object.values(subField.errors ?? {}).some(Boolean));
+      if (this.formBuilderService.isComplexGroup(model) && isNotEmpty(wrongFields)) {
+        // the fields know themselves which of them are wrong
+        wrongFields.forEach((subField) => subField.markAsTouched());
+      } else {
+        model.group.forEach((subModel) => {
+          const subField = field.controls[subModel.id];
 
-        this.addErrorToField(subField, subModel, message);
-      });
+          this.addErrorToField(subField, subModel, message);
+        });
+      }
     }
 
     field.markAsTouched();

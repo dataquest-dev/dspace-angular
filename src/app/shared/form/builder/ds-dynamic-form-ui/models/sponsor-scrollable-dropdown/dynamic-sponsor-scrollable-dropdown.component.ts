@@ -51,6 +51,7 @@ import {
 } from '../scrollable-dropdown/dynamic-scrollable-dropdown.model';
 import {
   DEFAULT_EU_DISPLAY_VALUE,
+  DEFAULT_EU_FUNDING_TYPES,
   DsDynamicSponsorAutocompleteModel,
 } from '../sponsor-autocomplete/ds-dynamic-sponsor-autocomplete.model';
 
@@ -84,6 +85,11 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
   public pageInfo: PageInfo;
   public optionsList: any;
 
+  /**
+   * The funding type the other inputs belong to. The form sets the same type again after every save.
+   */
+  private fundingType: string;
+
   constructor(protected vocabularyService: VocabularyService,
               protected cdr: ChangeDetectorRef,
               protected layoutService: DynamicFormLayoutService,
@@ -93,6 +99,11 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
               @Inject(APP_DATA_SERVICES_MAP) dataServiceMap: LazyDataServicesMap,
   ) {
     super(vocabularyService, cdr, layoutService, validationService, parentInjector, dataServiceMap);
+  }
+
+  ngOnInit() {
+    this.fundingType = this.normalizeFundingType(this.model.value);
+    super.ngOnInit();
   }
 
   /**
@@ -118,13 +129,23 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
     }
 
     result.pipe(take(1)).subscribe(resultValue => {
-      if (!this.shouldCleanInputs(resultValue, this.model?.parent)) {
+      const fundingType = this.normalizeFundingType(resultValue);
+      if (init || fundingType === this.fundingType) {
         return;
       }
-      this.cleanSponsorInputs(resultValue, this.model?.parent);
+      this.fundingType = fundingType;
+      this.cleanSponsorInputs(fundingType, this.model?.parent);
     });
 
     this.currentValue = result;
+  }
+
+  /**
+   * The form uses both the stored and the displayed value of the EU funding type
+   */
+  private normalizeFundingType(value: any): string {
+    const fundingType = value?.display ?? value?.value ?? value;
+    return DEFAULT_EU_FUNDING_TYPES.includes(fundingType) ? DEFAULT_EU_DISPLAY_VALUE : fundingType;
   }
 
   /**
