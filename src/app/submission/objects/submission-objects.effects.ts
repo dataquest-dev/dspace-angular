@@ -227,7 +227,10 @@ export class SubmissionObjectEffects {
           action.payload.sectionId)),
         // An older save may have sent the changes of this one too. Then this one has no answer of its own
         map((response: SubmissionObject[]) => response ?? this.skippedAnswer),
-        tap((response: SubmissionObject[]) => this.skippedAnswer = action === this.lastSectionSave ? null : response),
+        tap((response: SubmissionObject[]) => {
+          const last = this.lastSectionSave;
+          this.skippedAnswer = action !== last && action.payload.submissionId === last.payload.submissionId ? response : null;
+        }),
         // The answer of an older save would put back values that the user changed in the meantime
         filter(() => action === this.lastSectionSave),
         map((response: SubmissionObject[]) => new SaveSubmissionSectionFormSuccessAction(action.payload.submissionId, response)),

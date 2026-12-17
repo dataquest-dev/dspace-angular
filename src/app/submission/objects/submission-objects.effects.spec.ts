@@ -924,6 +924,19 @@ describe('SubmissionObjectEffects test suite', () => {
       expect(submissionObjectEffects.saveSection$).toBeObservable(cold('---s---', { s: success }));
     });
 
+    it('should not use the answer of another submission', () => {
+      const save = (id: string) => ({
+        type: SubmissionObjectActionTypes.SAVE_SUBMISSION_SECTION_FORM,
+        payload: { submissionId: id, sectionId: 'traditionalpageone' },
+      });
+      actions = hot('-ab----', { a: save('another'), b: save(submissionId) });
+      submissionJsonPatchOperationsServiceStub.jsonPatchByResourceID.and.returnValues(
+        cold('--(r|)', { r: mockSubmissionRestResponse }), cold('(n|)', { n: null }));
+
+      const success = new SaveSubmissionSectionFormSuccessAction(submissionId, null);
+      expect(submissionObjectEffects.saveSection$).toBeObservable(cold('---s---', { s: success }));
+    });
+
     it('should wait until the patch that is already running is done', () => {
       const patches = (transactionStartTime: number) =>
         ({ core: { 'json/patch': { sections: { children: {}, transactionStartTime, commitPending: false } } } } as any);
