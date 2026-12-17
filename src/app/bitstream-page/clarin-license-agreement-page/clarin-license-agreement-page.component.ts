@@ -319,8 +319,8 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
   }
 
   private isDownloadingZIP() {
-    // a single file is always under `/bitstreams`, the pages of an item download all its files
-    return !this.router.routerState.snapshot.url.startsWith('/bitstreams/');
+    // a single file is under `/bitstreams` or `/bitstream`, the pages of an item download all its files
+    return !this.router.routerState.snapshot.url.startsWith('/bitstream');
   }
 
   /**
@@ -331,20 +331,11 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
    * @private
    */
   private async redirectToDownload(downloadToken?: string): Promise<void> {
-    if (this.isDownloadingZIP()) {
-      // this page downloads all files when it gets the token
-      this.hardRedirectService.redirect(`${this.hardRedirectService.getCurrentRoute()}?dtoken=${downloadToken}`);
-      return;
-    }
     try {
-      const bitstream = await firstValueFrom(this.bitstream$.pipe(take(1)));
-
-      const fileLink = await firstValueFrom(
-        this.fileService.retrieveFileDownloadLink(bitstream._links.content.href).pipe(
-          filter(hasValue),
-          take(1),
-        ),
-      );
+      // the page of an item downloads all files when it gets the token
+      const fileLink = this.isDownloadingZIP()
+        ? this.hardRedirectService.getCurrentRoute().split('?')[0]
+        : await this.getFileLink();
 
       const params: string[] = [];
       if (downloadToken) {
@@ -360,6 +351,16 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
     } catch (error) {
       this.notificationsService.error(this.translateService.instant('clarin-license-agreement-page.download-error'));
     }
+  }
+
+  private async getFileLink(): Promise<string> {
+    const bitstream = await firstValueFrom(this.bitstream$.pipe(take(1)));
+    return firstValueFrom(
+      this.fileService.retrieveFileDownloadLink(bitstream._links.content.href).pipe(
+        filter(hasValue),
+        take(1),
+      ),
+    );
   }
 
   public getMetadataValueByKey(metadataKey: string) {

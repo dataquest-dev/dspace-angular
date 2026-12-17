@@ -191,6 +191,30 @@ describe('ClarinLicenseAgreementPageComponent', () => {
       }));
     });
 
+    it('should keep the access token on the page for all files', fakeAsync(() => {
+      const url = '/items/item-uuid/download/zip?accessToken=a%2Bb';
+      (TestBed.inject(Router) as any).routerState = { snapshot: { url } };
+      (hardRedirectService.getCurrentRoute as jasmine.Spy).and.returnValue('/repository' + url);
+      component.item$.next(Object.assign(new Item(), { uuid: 'item-uuid', metadata: {} }));
+      component.accessToken = 'a+b';
+
+      component.accept();
+      flushMicrotasks();
+
+      expect(hardRedirectService.redirect)
+        .toHaveBeenCalledOnceWith('/repository/items/item-uuid/download/zip?dtoken=download-token&accessToken=a%2Bb');
+    }));
+
+    it('should download one file on the old `/bitstream` address too', fakeAsync(() => {
+      (TestBed.inject(Router) as any).routerState = { snapshot: { url: '/bitstream/bitstream-uuid/download' } };
+
+      component.accept();
+      flushMicrotasks();
+
+      expect(manageUrl()).toEqual('root-url/core/clarinusermetadata/manage?bitstreamUUID=bitstream-uuid');
+      expect(hardRedirectService.redirect).toHaveBeenCalledOnceWith('file-link?dtoken=download-token');
+    }));
+
     /**
      * The body of the request that stored the user metadata.
      */
