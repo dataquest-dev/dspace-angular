@@ -120,6 +120,14 @@ describe('SubmissionImportExternalPreviewComponent test suite', () => {
       expect(comp.metadataList).toEqual(expected);
     });
 
+    it('Should have a title when no entity type was chosen', () => {
+      comp.externalSourceEntry = externalEntry;
+      comp.labelPrefix = null;
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('h2').textContent).toBe('submission.import-external.preview.title.none');
+    });
+
     it('Should close the modal calling \'activeModal.dismiss\'', () => {
       comp.modalRef = jasmine.createSpyObj('modal', ['close', 'dismiss']);
       comp.closeMetadataModal();
