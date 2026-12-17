@@ -14,7 +14,6 @@ import {
 } from 'rxjs/operators';
 
 import {
-  hasNoValue,
   hasValue,
   hasValueOperator,
   isNotEmpty,
@@ -32,7 +31,10 @@ import {
 } from '../data/request.models';
 import { RequestService } from '../data/request.service';
 import { RequestEntry } from '../data/request-entry.model';
-import { isLoading } from '../data/request-entry-state.model';
+import {
+  isLoading,
+  isStale,
+} from '../data/request-entry-state.model';
 import { RequestError } from '../data/request-error.model';
 import { HttpOptions } from '../dspace-rest/dspace-rest.service';
 import { HALEndpointService } from '../shared/hal-endpoint.service';
@@ -146,22 +148,23 @@ export class SubmissionRestService {
       distinctUntilChanged(),
       // A running GET of this object with other embeds blocks our request, and its response has no sections
       mergeMap((endpointURL: string) => this.requestService.getByHref(endpointURL).pipe(
-        find((entry: RequestEntry) => hasNoValue(entry) || !isLoading(entry.state) || entry.request.href === endpointURL),
-        map(() => endpointURL),
+        find((entry: RequestEntry) => !this.isRunning(entry) || entry.request.href === endpointURL),
+        map((entry: RequestEntry) => ({ endpointURL, finishedRequestId: this.isRunning(entry) ? undefined : entry?.request?.uuid })),
       )),
-      mergeMap((endpointURL: string) => {
+      mergeMap(({ endpointURL, finishedRequestId }) => {
         this.sendGetDataRequest(endpointURL, useCachedVersionIfAvailable);
         const startTime: number = new Date().getTime();
         return this.requestService.getByHref(endpointURL).pipe(
           map((requestEntry) => requestEntry?.request?.uuid),
           hasValueOperator(),
+          filter((requestId: string) => useCachedVersionIfAvailable || requestId !== finishedRequestId),
           distinctUntilChanged(),
           switchMap((requestId) => this.rdbService.buildFromRequestUUID<SubmissionResponse>(requestId)),
           // This skip ensures that if a stale object is present in the cache when you do a
           // call it isn't immediately returned, but we wait until the remote data for the new request
           // is created. If useCachedVersionIfAvailable is false it also ensures you don't get a
-          // cached completed object, not even one that has arrived right now
-          skipWhile((rd: RemoteData<SubmissionResponse>) => rd.isStale || (!useCachedVersionIfAvailable && rd.lastUpdated <= startTime)),
+          // cached completed object
+          skipWhile((rd: RemoteData<SubmissionResponse>) => rd.isStale || (!useCachedVersionIfAvailable && rd.lastUpdated < startTime)),
           tap((rd: RemoteData<SubmissionResponse>) => {
             if (hasValue(rd) && rd.isStale) {
               this.sendGetDataRequest(endpointURL, useCachedVersionIfAvailable);
@@ -171,6 +174,13 @@ export class SubmissionRestService {
       }),
       getFirstDataDefinition(),
     );
+  }
+
+  /**
+   * Is the request still waiting for its response, so that it blocks another GET of the same object?
+   */
+  private isRunning(entry: RequestEntry): boolean {
+    return hasValue(entry) && isLoading(entry.state) && !isStale(entry.state);
   }
 
   /**

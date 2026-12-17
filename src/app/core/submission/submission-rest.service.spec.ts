@@ -116,6 +116,26 @@ describe('SubmissionRestService test suite', () => {
         service.getDataById(resourceEndpoint, resourceScope).subscribe();
         expect(requestService.send).toHaveBeenCalledTimes(1);
       });
+
+      it('should return the response of the same request, also when it has just arrived', () => {
+        const now = Date.now();
+        spyOn(Date.prototype, 'getTime').and.returnValue(now);
+        const response = [{ sections: {} }];
+        spyOn(rdbService, 'buildFromRequestUUID').and.returnValue(
+          createSuccessfulRemoteDataObject$({ dataDefinition: response } as any, now));
+        runningGet(resourceHref);
+        const results = [];
+        service.getDataById(resourceEndpoint, resourceScope).subscribe((result) => results.push(result));
+
+        expect(results).toEqual([response]);
+      });
+
+      it('should not wait for a stale request, because it does not block a new one', () => {
+        const entry$ = runningGet(resourceHref.replace('?embed=item,sections,collection', '?embed=item&embed=collection'));
+        entry$.next(Object.assign(new RequestEntry(), entry$.value, { state: RequestEntryState.ResponsePendingStale }));
+        service.getDataById(resourceEndpoint, resourceScope).subscribe();
+        expect(requestService.send).toHaveBeenCalledTimes(1);
+      });
     });
   });
 
