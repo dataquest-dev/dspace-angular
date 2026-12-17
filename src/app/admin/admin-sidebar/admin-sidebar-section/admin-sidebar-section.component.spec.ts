@@ -71,6 +71,15 @@ describe('AdminSidebarSectionComponent', () => {
       expect(navigate.calls.mostRecent().args[0].toString()).toBe('/google.com');
     });
 
+    it('should leave enter to the link itself', () => {
+      const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl');
+      const control = fixture.debugElement.query(By.css('a.sidebar-section-wrapper')).nativeElement;
+
+      control.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
   });
   describe('when disabled', () => {
 

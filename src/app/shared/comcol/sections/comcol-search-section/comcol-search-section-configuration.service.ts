@@ -55,7 +55,7 @@ export class ComcolSearchSectionConfigurationService extends SearchConfiguration
    */
   getConfigurationSortOptions(searchConfig: SearchConfig): SortOptions[] {
     const sortOptions = super.getConfigurationSortOptions(searchConfig);
-    if (this.route.snapshot.data.searchEnabled || isEmpty(searchConfig.defaultSortOption)) {
+    if (this.route.snapshot.data.searchEnabled || isEmpty(searchConfig.defaultSortOption?.name)) {
       return sortOptions;
     }
     const [defaultSort] = super.getConfigurationSortOptions(

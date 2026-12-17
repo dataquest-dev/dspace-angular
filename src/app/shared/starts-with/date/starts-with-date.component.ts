@@ -116,23 +116,14 @@ export class StartsWithDateComponent extends StartsWithAbstractComponent impleme
    * This method also sets startsWithYear and startsWithMonth correctly depending on the received value
    * - When startsWith contains a "-", the first part is considered the year, the second part the month
    * - When startsWith doesn't contain a "-", the whole string is expected to be the year
-   * startsWithMonth will be set depending on the index received after the "-"
+   * startsWithMonth will be set depending on the index received after the "-", without one no month is selected
    * @param startsWith
    */
   setStartsWith(startsWith: string) {
     this.startsWith = startsWith;
-    if (hasValue(startsWith) && startsWith.indexOf('-') > -1) {
-      const split = startsWith.split('-');
-      this.startsWithYear = +split[0];
-      const month = +split[1];
-      if (month < this.monthOptions.length) {
-        this.startsWithMonth = this.monthOptions[month];
-      } else {
-        this.startsWithMonth = this.monthOptions[0];
-      }
-    } else {
-      this.startsWithYear = +startsWith;
-    }
+    const [year, month] = (startsWith ?? '').split('-');
+    this.startsWithYear = +year || undefined;
+    this.startsWithMonth = this.monthOptions[+month] ?? this.monthOptions[0];
   }
 
   /**

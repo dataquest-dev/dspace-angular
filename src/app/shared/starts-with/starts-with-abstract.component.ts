@@ -61,10 +61,10 @@ export abstract class StartsWithAbstractComponent implements OnInit, OnDestroy {
     });
     this.subs.push(
       this.route.queryParams.subscribe((params) => {
-        if (hasValue(params.startsWith)) {
+        if (hasValue(params.startsWith) || hasValue(this.startsWith)) {
           this.setStartsWith(params.startsWith);
-          this.formData.patchValue({ startsWith: params.startsWith });
         }
+        this.formData.patchValue({ startsWith: params.startsWith ?? null });
       }),
     );
   }

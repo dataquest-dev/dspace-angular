@@ -73,13 +73,19 @@ describe('StartsWithTextComponent', () => {
     expect(group.firstElementChild).toBe(input);
   });
 
-  it('should show the startsWith of the address', () => {
+  it('should show the startsWith of the address and forget it with the address', () => {
     route.testParams = { startsWith: 'Ja' };
     fixture = TestBed.createComponent(StartsWithTextComponent);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('input[name="startsWith"]').value).toBe('Ja');
     expect(fixture.componentInstance.formData.value.startsWith).toBe('Ja');
+
+    route.testParams = {};
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('input[name="startsWith"]').value).toBe('');
+    expect(fixture.componentInstance.formData.value.startsWith).toBeFalsy();
   });
 
   describe('when filling in the input form', () => {

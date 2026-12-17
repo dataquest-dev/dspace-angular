@@ -66,6 +66,12 @@ describe('ComcolSearchSectionConfigurationService', () => {
     expect(service.getConfigurationSortOptions(searchConfig)).toEqual([byScore, byTitle]);
   });
 
+  it('should keep the order of the server when the default sort has no field', () => {
+    searchConfig.defaultSortOption = { name: null, sortOrder: 'desc' };
+
+    expect(service.getConfigurationSortOptions(searchConfig)).toEqual([byScore, byTitle]);
+  });
+
   it('should keep the best match first on the search page', () => {
     route.testData = { searchEnabled: true };
 

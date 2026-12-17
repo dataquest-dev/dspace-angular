@@ -186,4 +186,46 @@ describe('StartsWithDateComponent', () => {
     });
   });
 
+  describe('when the address has a startsWith', () => {
+    const month = () => fixture.nativeElement.querySelector('#month-select').value;
+    const input = () => fixture.nativeElement.querySelector('input[name="startsWith"]').value;
+
+    beforeEach(() => {
+      route.testParams = { startsWith: '2018-03' };
+      fixture.detectChanges();
+    });
+
+    it('should show it', () => {
+      expect(comp.startsWithYear).toBe(2018);
+      expect(month()).toBe('march');
+      expect(input()).toBe('2018-03');
+      expect(comp.formData.value.startsWith).toBe('2018-03');
+    });
+
+    it('should forget it when it leaves the address', () => {
+      route.testParams = {};
+      fixture.detectChanges();
+
+      expect(comp.startsWithYear).toBeUndefined();
+      expect(month()).toBe('none');
+      expect(input()).toBe('');
+      expect(comp.formData.value.startsWith).toBeFalsy();
+    });
+
+    it('should forget the month when only the year stays', () => {
+      route.testParams = { startsWith: '2018' };
+      fixture.detectChanges();
+
+      expect(month()).toBe('none');
+      expect(input()).toBe('2018');
+    });
+  });
+
+  it('should keep a month selected before the year', () => {
+    comp.startsWithMonth = 'march';
+    route.testParams = { page: 1 };
+
+    expect(comp.startsWithMonth).toBe('march');
+  });
+
 });
