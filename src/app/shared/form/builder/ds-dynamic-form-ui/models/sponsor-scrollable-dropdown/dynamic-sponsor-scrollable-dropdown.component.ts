@@ -103,7 +103,7 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
   }
 
   ngOnInit() {
-    this.fundingType = this.normalizeFundingType(this.model.value);
+    this.setFundingType(this.normalizeFundingType(this.model.value));
     super.ngOnInit();
   }
 
@@ -134,12 +134,18 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
       if (init || fundingType === this.fundingType) {
         return;
       }
-      // `N/A` clears the funding type too
-      this.fundingType = this.fundingTypeIsNotApplicable(fundingType) ? '' : fundingType;
+      this.setFundingType(fundingType);
       this.cleanSponsorInputs(fundingType, this.model?.parent);
     });
 
     this.currentValue = result;
+  }
+
+  /**
+   * `N/A` is the same as no funding type
+   */
+  private setFundingType(fundingType: string) {
+    this.fundingType = this.fundingTypeIsNotApplicable(fundingType) ? '' : fundingType;
   }
 
   /**
