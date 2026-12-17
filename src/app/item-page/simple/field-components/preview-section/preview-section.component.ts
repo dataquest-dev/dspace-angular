@@ -1,12 +1,14 @@
 import { CommonModule } from '@angular/common';
 import {
   Component,
+  ElementRef,
   Input,
   OnChanges,
   OnDestroy,
   OnInit,
   SimpleChanges,
 } from '@angular/core';
+import { NgbPagination } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   BehaviorSubject,
@@ -15,16 +17,22 @@ import {
 import { MetadataBitstream } from 'src/app/core/metadata/metadata-bitstream.model';
 import { RegistryService } from 'src/app/core/registry/registry.service';
 import { Item } from 'src/app/core/shared/item.model';
-import { getAllSucceededRemoteListPayload } from 'src/app/core/shared/operators';
+import { getAllCompletedRemoteData } from 'src/app/core/shared/operators';
 
 import { ConfigurationDataService } from '../../../../core/data/configuration-data.service';
+import { PaginatedList } from '../../../../core/data/paginated-list.model';
+import { RemoteData } from '../../../../core/data/remote-data';
 import { FileDescriptionComponent } from './file-description/file-description.component';
+
+/** How many files of an item are requested from the server at once. */
+export const FILES_PER_PAGE = 20;
 
 @Component({
   selector: 'ds-preview-section',
   imports: [
     CommonModule,
     FileDescriptionComponent,
+    NgbPagination,
     TranslateModule,
   ],
   templateUrl: './preview-section.component.html',
@@ -36,13 +44,18 @@ export class PreviewSectionComponent implements OnInit, OnChanges, OnDestroy {
   listOfFiles: BehaviorSubject<MetadataBitstream[]> = new BehaviorSubject<MetadataBitstream[]>([] as any);
   emailToContact: string;
   hasNoFiles: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(true);
+  /** number of files on all pages */
+  filesCount: number;
+  currentPage = 1;
+  readonly filesPerPage = FILES_PER_PAGE;
 
   private currentItemHandle: string;
   private filesSubscription?: Subscription;
   private configSubscription?: Subscription;
 
   constructor(protected registryService: RegistryService,
-              private configService: ConfigurationDataService) {}
+              private configService: ConfigurationDataService,
+              private elementRef: ElementRef<HTMLElement>) {}
 
   ngOnInit(): void {
     this.configSubscription = this.configService.findByPropertyName('lr.help.mail')?.subscribe(remoteData => {
@@ -61,6 +74,11 @@ export class PreviewSectionComponent implements OnInit, OnChanges, OnDestroy {
     this.configSubscription?.unsubscribe();
   }
 
+  changePage(page: number): void {
+    this.loadPage(page);
+    this.elementRef.nativeElement.scrollIntoView();
+  }
+
   private refreshFiles(force = false): void {
     const handle = this.item?.handle;
     if (!handle) {
@@ -72,13 +90,22 @@ export class PreviewSectionComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     this.currentItemHandle = handle;
+    this.loadPage(1);
+  }
+
+  /** The page is not kept in the URL, because every change of the URL renders the whole item page again. */
+  private loadPage(page: number): void {
+    this.currentPage = page;
+    this.listOfFiles.next(null);
     this.filesSubscription?.unsubscribe();
     this.filesSubscription = this.registryService
-      .getMetadataBitstream(handle, 'ORIGINAL')
-      .pipe(getAllSucceededRemoteListPayload())
-      .subscribe((data: MetadataBitstream[]) => {
-        this.listOfFiles.next(data);
-        this.hasNoFiles.next(!Array.isArray(data) || data.length === 0);
+      .getMetadataBitstream(this.currentItemHandle, 'ORIGINAL', { currentPage: page, elementsPerPage: FILES_PER_PAGE })
+      .pipe(getAllCompletedRemoteData())
+      .subscribe((filesRD: RemoteData<PaginatedList<MetadataBitstream>>) => {
+        const files = filesRD.payload?.page ?? [];
+        this.filesCount = filesRD.payload?.totalElements ?? 0;
+        this.hasNoFiles.next(files.length === 0);
+        this.listOfFiles.next(files);
       });
   }
 }

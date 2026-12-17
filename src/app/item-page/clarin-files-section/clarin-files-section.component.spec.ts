@@ -1,4 +1,7 @@
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import {
+  NO_ERRORS_SCHEMA,
+  SimpleChange,
+} from '@angular/core';
 import {
   ComponentFixture,
   TestBed,
@@ -6,17 +9,17 @@ import {
 import { Router } from '@angular/router';
 import { NgbModalModule } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-  BehaviorSubject,
-  of,
-} from 'rxjs';
 
+import { BitstreamDataService } from '../../core/data/bitstream-data.service';
 import { ConfigurationDataService } from '../../core/data/configuration-data.service';
+import { buildPaginatedList } from '../../core/data/paginated-list.model';
 import { MetadataBitstream } from '../../core/metadata/metadata-bitstream.model';
 import { RegistryService } from '../../core/registry/registry.service';
+import { Bitstream } from '../../core/shared/bitstream.model';
 import { HALEndpointService } from '../../core/shared/hal-endpoint.service';
 import { HALLink } from '../../core/shared/hal-link.model';
 import { Item } from '../../core/shared/item.model';
+import { PageInfo } from '../../core/shared/page-info.model';
 import { ResourceType } from '../../core/shared/resource-type';
 import { RouterMock } from '../../shared/mocks/router.mock';
 import { createSuccessfulRemoteDataObject$ } from '../../shared/remote-data.utils';
@@ -32,6 +35,7 @@ describe('ClarinFilesSectionComponent', () => {
 
   let mockRegistryService: any;
   let halService: any;
+  let bitstreamDataService: jasmine.SpyObj<BitstreamDataService>;
 
   const ROOT_HREF = 'http://localhost:8080/server/api';
 
@@ -57,8 +61,6 @@ describe('ClarinFilesSectionComponent', () => {
 
   // Set up the mock service's getMetadataBitstream method to return a simple stream
   const metadatabitstream = createMetadataBitstream('test', false);
-  const metadataBitstreams: MetadataBitstream[] = [metadatabitstream];
-  const bitstreamStream = new BehaviorSubject(metadataBitstreams);
 
   const mockItem: Item = Object.assign(new Item(), {
     bundles: createSuccessfulRemoteDataObject$(createPaginatedList([])),
@@ -78,8 +80,9 @@ describe('ClarinFilesSectionComponent', () => {
 
   beforeEach(async () => {
     mockRegistryService = jasmine.createSpyObj('RegistryService', {
-      getMetadataBitstream: of(bitstreamStream),
+      getMetadataBitstream: createSuccessfulRemoteDataObject$(createPaginatedList([metadatabitstream])),
     });
+    bitstreamDataService = jasmine.createSpyObj('BitstreamDataService', ['findAllByItemAndBundleName']);
     halService = Object.assign(new HALEndpointServiceStub('some url'), {
       getRootHref: () => ROOT_HREF,
     });
@@ -95,6 +98,7 @@ describe('ClarinFilesSectionComponent', () => {
         { provide: Router, useValue: new RouterMock() },
         { provide: HALEndpointService, useValue: halService },
         { provide: ConfigurationDataService, useValue: configurationServiceSpy },
+        { provide: BitstreamDataService, useValue: bitstreamDataService },
       ],
     })
       .overrideComponent(ClarinFilesSectionComponent, {
@@ -113,13 +117,51 @@ describe('ClarinFilesSectionComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  describe('when the item has more files than fit on one page', () => {
+    const changeItem = (files: MetadataBitstream[], totalElements: number) => {
+      mockRegistryService.getMetadataBitstream.and.returnValue(createSuccessfulRemoteDataObject$(
+        buildPaginatedList(new PageInfo({ elementsPerPage: 20, totalElements, totalPages: 2, currentPage: 1 }), files)));
+      component.itemHandle = '123456789/20';
+      component.ngOnChanges({ itemHandle: new SimpleChange(undefined, component.itemHandle, false) });
+    };
+
+    it('should request only the first page but count all files', () => {
+      changeItem([createMetadataBitstream('file.txt')], 21);
+
+      expect(mockRegistryService.getMetadataBitstream)
+        .toHaveBeenCalledWith('123456789/20', 'ORIGINAL', { currentPage: 1, elementsPerPage: 20 });
+      expect(component.filesCount.value).toBe(21);
+    });
+
+    it('should show the curl button only when a file can be previewed', () => {
+      changeItem([createMetadataBitstream('a.txt', false), createMetadataBitstream('b.txt', true)], 21);
+      expect(component.canShowCurlDownload).toBeTrue();
+
+      changeItem([createMetadataBitstream('a.txt', false)], 21);
+      expect(component.canShowCurlDownload).toBeFalse();
+    });
+
+    it('should put the files of all pages into the curl command', () => {
+      const page = (currentPage: number, name: string) => createSuccessfulRemoteDataObject$(buildPaginatedList(
+        new PageInfo({ elementsPerPage: 1, totalElements: 2, totalPages: 2, currentPage }),
+        [Object.assign(new Bitstream(), { name })]));
+      bitstreamDataService.findAllByItemAndBundleName.and.returnValues(page(1, 'first.txt'), page(2, 'second.txt'));
+      component.itemHandle = '123456789/20';
+
+      component.openCommandModal('content');
+
+      expect(bitstreamDataService.findAllByItemAndBundleName).toHaveBeenCalledTimes(2);
+      expect(component.command).toContain('-o "first.txt"');
+      expect(component.command).toContain('-o "second.txt"');
+    });
+  });
+
   describe('generateCurlCommand', () => {
     const BASE = `${ROOT_HREF}/core/bitstreams/handle`;
 
     it('should generate a curl command for a single file', () => {
       component.itemHandle = '123456789/1';
-      component.listOfFiles.next([createMetadataBitstream('simple.txt')]);
-      component.generateCurlCommand();
+      component.generateCurlCommand(['simple.txt']);
       expect(component.command).toBe(
         `curl -o "simple.txt" "${BASE}/123456789/1?filename=simple.txt"`,
       );
@@ -127,11 +169,10 @@ describe('ClarinFilesSectionComponent', () => {
 
     it('should generate a curl command for multiple files', () => {
       component.itemHandle = '123456789/2';
-      component.listOfFiles.next([
-        createMetadataBitstream('file1.txt'),
-        createMetadataBitstream('file2.txt'),
+      component.generateCurlCommand([
+        'file1.txt',
+        'file2.txt',
       ]);
-      component.generateCurlCommand();
       expect(component.command).toBe(
         `curl -o "file1.txt" "${BASE}/123456789/2?filename=file1.txt" ` +
         `-o "file2.txt" "${BASE}/123456789/2?filename=file2.txt"`,
@@ -140,8 +181,7 @@ describe('ClarinFilesSectionComponent', () => {
 
     it('should percent-encode spaces in URL but keep real name in -o', () => {
       component.itemHandle = '123456789/3';
-      component.listOfFiles.next([createMetadataBitstream('my file.txt')]);
-      component.generateCurlCommand();
+      component.generateCurlCommand(['my file.txt']);
       expect(component.command).toBe(
         `curl -o "my file.txt" "${BASE}/123456789/3?filename=my%20file.txt"`,
       );
@@ -149,8 +189,7 @@ describe('ClarinFilesSectionComponent', () => {
 
     it('should percent-encode parentheses in URL but keep real name in -o', () => {
       component.itemHandle = '123456789/4';
-      component.listOfFiles.next([createMetadataBitstream('logo (2).png')]);
-      component.generateCurlCommand();
+      component.generateCurlCommand(['logo (2).png']);
       expect(component.command).toBe(
         `curl -o "logo (2).png" "${BASE}/123456789/4?filename=logo%20%282%29.png"`,
       );
@@ -158,8 +197,7 @@ describe('ClarinFilesSectionComponent', () => {
 
     it('should percent-encode plus signs in URL', () => {
       component.itemHandle = '123456789/5';
-      component.listOfFiles.next([createMetadataBitstream('dtq+logo.png')]);
-      component.generateCurlCommand();
+      component.generateCurlCommand(['dtq+logo.png']);
       expect(component.command).toBe(
         `curl -o "dtq+logo.png" "${BASE}/123456789/5?filename=dtq%2Blogo.png"`,
       );
@@ -167,11 +205,10 @@ describe('ClarinFilesSectionComponent', () => {
 
     it('should handle mixed special characters in multiple files', () => {
       component.itemHandle = '123456789/6';
-      component.listOfFiles.next([
-        createMetadataBitstream('dtq+logo (2).png'),
-        createMetadataBitstream('Screenshot 1.png'),
+      component.generateCurlCommand([
+        'dtq+logo (2).png',
+        'Screenshot 1.png',
       ]);
-      component.generateCurlCommand();
       expect(component.command).toBe(
         `curl -o "dtq+logo (2).png" "${BASE}/123456789/6?filename=dtq%2Blogo%20%282%29.png" ` +
         `-o "Screenshot 1.png" "${BASE}/123456789/6?filename=Screenshot%201.png"`,
@@ -180,8 +217,7 @@ describe('ClarinFilesSectionComponent', () => {
 
     it('should preserve UTF-8 characters in -o filename and encode in URL', () => {
       component.itemHandle = '123456789/9';
-      component.listOfFiles.next([createMetadataBitstream('M\u00e9di\u00e1 (3).jfif')]);
-      component.generateCurlCommand();
+      component.generateCurlCommand(['M\u00e9di\u00e1 (3).jfif']);
       expect(component.command).toBe(
         `curl -o "M\u00e9di\u00e1 (3).jfif" "${BASE}/123456789/9?filename=M%C3%A9di%C3%A1%20%283%29.jfif"`,
       );
@@ -189,33 +225,15 @@ describe('ClarinFilesSectionComponent', () => {
 
     it('should escape double quotes in filenames', () => {
       component.itemHandle = '123456789/10';
-      component.listOfFiles.next([createMetadataBitstream('file "quoted".txt')]);
-      component.generateCurlCommand();
+      component.generateCurlCommand(['file "quoted".txt']);
       expect(component.command).toBe(
         `curl -o "file \\"quoted\\".txt" "${BASE}/123456789/10?filename=file%20%22quoted%22.txt"`,
       );
     });
 
-    it('should set canShowCurlDownload to true when any file canPreview', () => {
-      component.canShowCurlDownload = false;
-      component.itemHandle = '123456789/7';
-      component.listOfFiles.next([createMetadataBitstream('file.txt', true)]);
-      component.generateCurlCommand();
-      expect(component.canShowCurlDownload).toBeTrue();
-    });
-
-    it('should not set canShowCurlDownload for non-previewable files', () => {
-      component.canShowCurlDownload = false;
-      component.itemHandle = '123456789/8';
-      component.listOfFiles.next([createMetadataBitstream('file.txt', false)]);
-      component.generateCurlCommand();
-      expect(component.canShowCurlDownload).toBeFalse();
-    });
-
     it('should handle filenames containing a literal percent sign', () => {
       component.itemHandle = '123456789/11';
-      component.listOfFiles.next([createMetadataBitstream('100% done.txt')]);
-      component.generateCurlCommand();
+      component.generateCurlCommand(['100% done.txt']);
       expect(component.command).toBe(
         `curl -o "100% done.txt" "${BASE}/123456789/11?filename=100%25%20done.txt"`,
       );
@@ -223,28 +241,15 @@ describe('ClarinFilesSectionComponent', () => {
 
     it('should handle complex filename with diacritics, plus, hash, and unmatched paren', () => {
       component.itemHandle = '123456789/12';
-      component.listOfFiles.next([createMetadataBitstream('M\u00e9di\u00e1 (+)\u00239) ano')]);
-      component.generateCurlCommand();
+      component.generateCurlCommand(['M\u00e9di\u00e1 (+)\u00239) ano']);
       expect(component.command).toBe(
         `curl -o "M\u00e9di\u00e1 (+)\u00239) ano" "${BASE}/123456789/12?filename=M%C3%A9di%C3%A1%20%28%2B%29%239%29%20ano"`,
       );
     });
 
-    it('should reset canShowCurlDownload when called again with non-previewable files', () => {
-      component.itemHandle = '123456789/13';
-      component.listOfFiles.next([createMetadataBitstream('file.txt', true)]);
-      component.generateCurlCommand();
-      expect(component.canShowCurlDownload).toBeTrue();
-      // Now call again with non-previewable files
-      component.listOfFiles.next([createMetadataBitstream('file.txt', false)]);
-      component.generateCurlCommand();
-      expect(component.canShowCurlDownload).toBeFalse();
-    });
-
     it('should escape dollar signs and backticks in filenames for shell safety', () => {
       component.itemHandle = '123456789/14';
-      component.listOfFiles.next([createMetadataBitstream('price$100.txt')]);
-      component.generateCurlCommand();
+      component.generateCurlCommand(['price$100.txt']);
       expect(component.command).toBe(
         `curl -o "price\\$100.txt" "${BASE}/123456789/14?filename=price%24100.txt"`,
       );
@@ -253,8 +258,7 @@ describe('ClarinFilesSectionComponent', () => {
     it('should send the file name as the filename query parameter, not as a path segment', () => {
       const name = 'a "b" & c=d?e/f+g.txt';
       component.itemHandle = '123456789/15';
-      component.listOfFiles.next([createMetadataBitstream(name)]);
-      component.generateCurlCommand();
+      component.generateCurlCommand([name]);
 
       const url = new URL(component.command.match(/"(http[^"]+)"$/)[1]);
       expect(url.pathname).toBe(`${new URL(BASE).pathname}/123456789/15`);

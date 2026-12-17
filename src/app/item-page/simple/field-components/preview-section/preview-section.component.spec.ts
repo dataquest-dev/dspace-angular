@@ -8,14 +8,12 @@ import {
   TestBed,
 } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { NgbPagination } from '@ng-bootstrap/ng-bootstrap';
 import {
   TranslateLoader,
   TranslateModule,
 } from '@ngx-translate/core';
-import {
-  BehaviorSubject,
-  of,
-} from 'rxjs';
+import { Subject } from 'rxjs';
 import { MetadataBitstream } from 'src/app/core/metadata/metadata-bitstream.model';
 import { RegistryService } from 'src/app/core/registry/registry.service';
 import { HALLink } from 'src/app/core/shared/hal-link.model';
@@ -23,7 +21,15 @@ import { Item } from 'src/app/core/shared/item.model';
 import { ResourceType } from 'src/app/core/shared/resource-type';
 
 import { ConfigurationDataService } from '../../../../core/data/configuration-data.service';
+import { buildPaginatedList } from '../../../../core/data/paginated-list.model';
+import { RemoteData } from '../../../../core/data/remote-data';
+import { PageInfo } from '../../../../core/shared/page-info.model';
 import { TranslateLoaderMock } from '../../../../shared/mocks/translate-loader.mock';
+import {
+  createFailedRemoteDataObject$,
+  createSuccessfulRemoteDataObject,
+  createSuccessfulRemoteDataObject$,
+} from '../../../../shared/remote-data.utils';
 import { FileDescriptionComponent } from './file-description/file-description.component';
 import { PreviewSectionComponent } from './preview-section.component';
 
@@ -32,6 +38,7 @@ describe('PreviewSectionComponent', () => {
   let fixture: ComponentFixture<PreviewSectionComponent>;
   let mockRegistryService: any;
   let mockConfigService: any;
+  let metadatabitstream: MetadataBitstream;
 
   beforeEach(async () => {
     mockConfigService = jasmine.createSpyObj(['findByPropertyName']);
@@ -65,7 +72,7 @@ describe('PreviewSectionComponent', () => {
     component = fixture.componentInstance;
 
     // Set up the mock service's getMetadataBitstream method to return a simple stream
-    const metadatabitstream = new MetadataBitstream();
+    metadatabitstream = new MetadataBitstream();
     metadatabitstream.id = '5974f1cf-f2ef-4e4c-8f6d-85ad6c52efde';
     metadatabitstream.name = 'test';
     metadatabitstream.description = 'test';
@@ -82,11 +89,7 @@ describe('PreviewSectionComponent', () => {
 
     metadatabitstream._links.self.href = '';
     metadatabitstream._links.schema.href = '';
-    const metadataBitstreams: MetadataBitstream[] = [metadatabitstream];
-    const bitstreamStream = new BehaviorSubject(metadataBitstreams);
-    mockRegistryService.getMetadataBitstream.and.returnValue(
-      of(bitstreamStream),
-    );
+    mockRegistryService.getMetadataBitstream.and.returnValue(createSuccessfulRemoteDataObject$(getFiles(21)));
 
     component.item = new Item();
     component.item.handle = '12345';
@@ -98,18 +101,60 @@ describe('PreviewSectionComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should call getMetadataBitstream on item input change', () => {
+  const getFiles = (totalElements: number) =>
+    buildPaginatedList(new PageInfo({ elementsPerPage: 20, totalElements, totalPages: 2, currentPage: 1 }), [metadatabitstream]);
+
+  const changeItem = () => {
     component.ngOnChanges({
       item: new SimpleChange(undefined, component.item, true),
     });
-    expect(mockRegistryService.getMetadataBitstream).toHaveBeenCalled();
+    fixture.detectChanges();
+  };
+
+  it('should load the first page of files on item input change', () => {
+    changeItem();
+
+    expect(mockRegistryService.getMetadataBitstream)
+      .toHaveBeenCalledWith('12345', 'ORIGINAL', { currentPage: 1, elementsPerPage: 20 });
+    expect(component.listOfFiles.value).toEqual([metadatabitstream]);
+    const pagination: NgbPagination = fixture.debugElement.query(By.directive(NgbPagination)).componentInstance;
+    expect(pagination.collectionSize).toBe(21);
   });
 
-  it('should set listOfFiles on init', (done) => {
-    component.listOfFiles.subscribe((files) => {
-      expect(files).toEqual([]);
-      done();
-    });
+  it('should show that files are loading, not that there are none, until the next page arrives', () => {
+    changeItem();
+    const nextPage = new Subject<RemoteData<any>>();
+    mockRegistryService.getMetadataBitstream.and.returnValue(nextPage);
+
+    fixture.debugElement.query(By.directive(NgbPagination)).triggerEventHandler('pageChange', 2);
+    fixture.detectChanges();
+
+    expect(mockRegistryService.getMetadataBitstream)
+      .toHaveBeenCalledWith('12345', 'ORIGINAL', { currentPage: 2, elementsPerPage: 20 });
+    expect(fixture.nativeElement.textContent).toContain('item.preview.loading-files');
+    expect(fixture.nativeElement.textContent).not.toContain('item.view.box.no-files.message');
+
+    nextPage.next(createSuccessfulRemoteDataObject(getFiles(21)));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).not.toContain('item.preview.loading-files');
+    expect(fixture.debugElement.query(By.directive(MockFileDescriptionComponent))).not.toBeNull();
+  });
+
+  it('should show no pagination when all files fit on one page', () => {
+    mockRegistryService.getMetadataBitstream.and.returnValue(createSuccessfulRemoteDataObject$(getFiles(20)));
+
+    changeItem();
+
+    expect(fixture.debugElement.query(By.directive(NgbPagination))).toBeNull();
+  });
+
+  it('should stop loading when the request fails', () => {
+    mockRegistryService.getMetadataBitstream.and.returnValue(createFailedRemoteDataObject$('error', 500));
+
+    changeItem();
+
+    expect(fixture.nativeElement.textContent).not.toContain('item.preview.loading-files');
   });
 
   it('should pass the item to each file description', () => {

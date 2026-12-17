@@ -6,10 +6,19 @@
     </div>
   }
   <!-- Show list of files -->
-  @for (file of files; track file) {
-    <div>
-      <ds-file-description [fileInput]="file" [item]="item"></ds-file-description>
-    </div>
+  <div id="item-files">
+    @for (file of files; track file) {
+      <div>
+        <ds-file-description [fileInput]="file" [item]="item"></ds-file-description>
+      </div>
+    }
+  </div>
+  @if (filesCount > filesPerPage) {
+    <ngb-pagination class="d-flex justify-content-center"
+      [attr.aria-label]="('pagination-control.page-number-bar' | translate) + 'item-files'"
+      [collectionSize]="filesCount" [pageSize]="filesPerPage" [page]="currentPage" [maxSize]="5" [rotate]="true"
+      (pageChange)="changePage($event)">
+    </ngb-pagination>
   }
 } @else {
   <div class="d-flex flex-column justify-content-center align-items-center my-3">

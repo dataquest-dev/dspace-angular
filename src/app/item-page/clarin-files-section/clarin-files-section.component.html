@@ -20,10 +20,14 @@
         </button>
       </div>
       <div class="modal-body">
-        <pre class="command-pre mb-0">{{ command }}</pre>
+        @if (command) {
+          <pre class="command-pre mb-0">{{ command }}</pre>
+        } @else {
+          <ds-loading></ds-loading>
+        }
       </div>
       <div class="modal-footer">
-        <button class="btn btn-outline-secondary" (click)="copyCommand()">
+        <button class="btn btn-outline-secondary" [dsBtnDisabled]="!command" (click)="copyCommand()">
           <i class="fa" [ngClass]="commandCopied ? 'fa-check' : 'fa-clipboard'"></i>
           {{ commandCopied ? ('item.page.download.command.copied' | translate) : ('item.page.download.command.copy' | translate) }}
         </button>
@@ -36,7 +40,7 @@
       @if (
         (totalFileSizes | async) > (downloadZipMinFileSize | async) &&
         (totalFileSizes | async) < (downloadZipMaxFileSize | async) &&
-        (listOfFiles | async).length >= (downloadZipMinFileCount | async)) {
+        (filesCount | async) >= (downloadZipMinFileCount | async)) {
         <a
           class="btn btn-download" id="download-all-button" (click)="downloadFiles()"
           style="visibility: visible">
