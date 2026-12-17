@@ -1,4 +1,7 @@
 @if ((listOfFiles | async); as files) {
+  @if (loadFailed) {
+    <ds-error [message]="'error.bitstream' | translate"></ds-error>
+  }
   <!-- Show "No files" message -->
   @if ((hasNoFiles | async)) {
     <div class="text-center text-muted my-3">
@@ -15,7 +18,7 @@
   </div>
   @if (filesCount > filesPerPage) {
     <ngb-pagination class="d-flex justify-content-center"
-      [attr.aria-label]="('pagination-control.page-number-bar' | translate) + 'item-files'"
+      [attr.aria-label]="('pagination.page-number-bar' | translate) + 'item-files'"
       [collectionSize]="filesCount" [pageSize]="filesPerPage" [page]="currentPage" [maxSize]="5" [rotate]="true"
       (pageChange)="changePage($event)">
     </ngb-pagination>

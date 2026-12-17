@@ -22,6 +22,8 @@
       <div class="modal-body">
         @if (command) {
           <pre class="command-pre mb-0">{{ command }}</pre>
+        } @else if (commandFailed) {
+          <ds-error [message]="'error.bitstream' | translate"></ds-error>
         } @else {
           <ds-loading></ds-loading>
         }

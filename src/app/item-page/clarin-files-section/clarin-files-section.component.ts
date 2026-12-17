@@ -14,14 +14,17 @@ import {
   BehaviorSubject,
   EMPTY,
   expand,
+  map,
   Observable,
   reduce,
   Subscription,
+  takeUntil,
 } from 'rxjs';
 
 import { BitstreamDataService } from '../../core/data/bitstream-data.service';
 import { ConfigurationDataService } from '../../core/data/configuration-data.service';
 import { PaginatedList } from '../../core/data/paginated-list.model';
+import { RemoteData } from '../../core/data/remote-data';
 import { MetadataBitstream } from '../../core/metadata/metadata-bitstream.model';
 import { RegistryService } from '../../core/registry/registry.service';
 import { Bitstream } from '../../core/shared/bitstream.model';
@@ -29,9 +32,11 @@ import { HALEndpointService } from '../../core/shared/hal-endpoint.service';
 import { Item } from '../../core/shared/item.model';
 import {
   getAllSucceededRemoteDataPayload,
+  getFirstCompletedRemoteData,
   getFirstSucceededRemoteDataPayload,
 } from '../../core/shared/operators';
 import { BtnDisabledDirective } from '../../shared/btn-disabled.directive';
+import { ErrorComponent } from '../../shared/error/error.component';
 import { ThemedLoadingComponent } from '../../shared/loading/themed-loading.component';
 import { FileSizePipe } from '../../shared/utils/file-size-pipe';
 import { ClarinLicenseInfoComponent } from '../clarin-license-info/clarin-license-info.component';
@@ -48,6 +53,7 @@ import {
     BtnDisabledDirective,
     ClarinLicenseInfoComponent,
     CommonModule,
+    ErrorComponent,
     FileSizePipe,
     PreviewSectionComponent,
     ThemedLoadingComponent,
@@ -79,6 +85,11 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
    * command for the download command feature
    */
   command: string;
+
+  /**
+   * Whether the file names for the command could not be loaded
+   */
+  commandFailed = false;
 
   /**
    * determine to show download all zip button or not
@@ -142,8 +153,12 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
   openCommandModal(content: any) {
     this.commandCopied = false;
     this.command = undefined;
-    this.modalService.open(content, { size: 'lg', centered: true, ariaLabelledBy: 'commandModalTitle' });
-    this.getAllFileNames().subscribe((fileNames) => this.generateCurlCommand(fileNames));
+    this.commandFailed = false;
+    const modal = this.modalService.open(content, { size: 'lg', centered: true, ariaLabelledBy: 'commandModalTitle' });
+    this.getAllFileNames().pipe(takeUntil(modal.hidden)).subscribe({
+      next: (fileNames) => this.generateCurlCommand(fileNames),
+      error: () => this.commandFailed = true,
+    });
   }
 
   copyCommand() {
@@ -162,12 +177,20 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
 
   /**
    * Names of the files on all pages. They are loaded without the previews, and only when the command is opened,
-   * because an item can have hundreds of files.
+   * because an item can have hundreds of files. Fails when any page fails, a command without some files is wrong.
    */
   private getAllFileNames(): Observable<string[]> {
     const getPage = (currentPage: number): Observable<PaginatedList<Bitstream>> => this.bitstreamDataService
       .findAllByItemAndBundleName(this.item, 'ORIGINAL', { currentPage, elementsPerPage: 1000 })
-      .pipe(getFirstSucceededRemoteDataPayload());
+      .pipe(
+        getFirstCompletedRemoteData(),
+        map((filesRD: RemoteData<PaginatedList<Bitstream>>) => {
+          if (filesRD.hasFailed) {
+            throw new Error(filesRD.errorMessage);
+          }
+          return filesRD.payload;
+        }),
+      );
 
     return getPage(1).pipe(
       expand((files) => files.currentPage < files.totalPages ? getPage(files.currentPage + 1) : EMPTY),

@@ -165,12 +165,12 @@ describe('UploadBitstreamComponent', () => {
 
       it('should clear cached requests for the metadatabitstreams byHandle endpoint with encoded handle', () => {
         expect(requestService.setStaleByHrefSubstring)
-          .toHaveBeenCalledWith('/api/core/metadatabitstreams/search/byHandle?handle=fake%2Fhandle&fileGrpType=ORIGINAL');
+          .toHaveBeenCalledWith('handle=fake%2Fhandle&fileGrpType=ORIGINAL');
       });
 
       it('should clear cached requests for the metadatabitstreams byHandle endpoint with raw handle', () => {
         expect(requestService.setStaleByHrefSubstring)
-          .toHaveBeenCalledWith('/api/core/metadatabitstreams/search/byHandle?handle=fake/handle&fileGrpType=ORIGINAL');
+          .toHaveBeenCalledWith('handle=fake/handle&fileGrpType=ORIGINAL');
       });
     });
   });

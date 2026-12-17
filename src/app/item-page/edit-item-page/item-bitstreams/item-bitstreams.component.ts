@@ -285,12 +285,11 @@ export class ItemBitstreamsComponent extends AbstractItemUpdateComponent impleme
         });
       });
 
-      // Clear metadatabitstreams search cache used by preview and CLARIN files sections
+      // Clear metadatabitstreams search cache (all pages) used by preview and CLARIN files sections
       if (this.item?.handle) {
-        const byHandleBase = '/api/core/metadatabitstreams/search/byHandle';
         const encodedHandle = encodeURIComponent(this.item.handle);
-        this.requestService.setStaleByHrefSubstring(`${byHandleBase}?handle=${encodedHandle}&fileGrpType=ORIGINAL`);
-        this.requestService.setStaleByHrefSubstring(`${byHandleBase}?handle=${this.item.handle}&fileGrpType=ORIGINAL`);
+        this.requestService.setStaleByHrefSubstring(`handle=${encodedHandle}&fileGrpType=ORIGINAL`);
+        this.requestService.setStaleByHrefSubstring(`handle=${this.item.handle}&fileGrpType=ORIGINAL`);
       }
     });
   }

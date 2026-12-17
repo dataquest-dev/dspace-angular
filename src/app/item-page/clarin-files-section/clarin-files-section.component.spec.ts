@@ -22,7 +22,10 @@ import { Item } from '../../core/shared/item.model';
 import { PageInfo } from '../../core/shared/page-info.model';
 import { ResourceType } from '../../core/shared/resource-type';
 import { RouterMock } from '../../shared/mocks/router.mock';
-import { createSuccessfulRemoteDataObject$ } from '../../shared/remote-data.utils';
+import {
+  createFailedRemoteDataObject$,
+  createSuccessfulRemoteDataObject$,
+} from '../../shared/remote-data.utils';
 import { HALEndpointServiceStub } from '../../shared/testing/hal-endpoint-service.stub';
 import { createPaginatedList } from '../../shared/testing/utils.test';
 import { ClarinLicenseInfoComponent } from '../clarin-license-info/clarin-license-info.component';
@@ -153,6 +156,18 @@ describe('ClarinFilesSectionComponent', () => {
       expect(bitstreamDataService.findAllByItemAndBundleName).toHaveBeenCalledTimes(2);
       expect(component.command).toContain('-o "first.txt"');
       expect(component.command).toContain('-o "second.txt"');
+    });
+
+    it('should report an error instead of a command without some files', () => {
+      const firstPage = createSuccessfulRemoteDataObject$(buildPaginatedList(
+        new PageInfo({ elementsPerPage: 1, totalElements: 2, totalPages: 2, currentPage: 1 }),
+        [Object.assign(new Bitstream(), { name: 'first.txt' })]));
+      bitstreamDataService.findAllByItemAndBundleName.and.returnValues(firstPage, createFailedRemoteDataObject$('error', 500));
+
+      component.openCommandModal('content');
+
+      expect(component.command).toBeUndefined();
+      expect(component.commandFailed).toBeTrue();
     });
   });
 

@@ -8,6 +8,7 @@ import {
   TestBed,
 } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { NgbPagination } from '@ng-bootstrap/ng-bootstrap';
 import {
   TranslateLoader,
@@ -48,6 +49,7 @@ describe('PreviewSectionComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [
+        NoopAnimationsModule,
         TranslateModule.forRoot({
           loader: {
             provide: TranslateLoader,
@@ -149,12 +151,26 @@ describe('PreviewSectionComponent', () => {
     expect(fixture.debugElement.query(By.directive(NgbPagination))).toBeNull();
   });
 
-  it('should stop loading when the request fails', () => {
+  it('should show an error and keep the pagination when a page fails to load', () => {
+    changeItem();
     mockRegistryService.getMetadataBitstream.and.returnValue(createFailedRemoteDataObject$('error', 500));
+
+    fixture.debugElement.query(By.directive(NgbPagination)).triggerEventHandler('pageChange', 2);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('error.bitstream');
+    expect(fixture.nativeElement.textContent).not.toContain('item.preview.loading-files');
+    expect(fixture.nativeElement.textContent).not.toContain('item.view.box.no-files.message');
+    expect(fixture.debugElement.query(By.directive(NgbPagination))).not.toBeNull();
+  });
+
+  it('should say that the item has no files only when there are none', () => {
+    mockRegistryService.getMetadataBitstream.and.returnValue(createSuccessfulRemoteDataObject$(
+      buildPaginatedList(new PageInfo({ elementsPerPage: 20, totalElements: 0, totalPages: 0, currentPage: 1 }), [])));
 
     changeItem();
 
-    expect(fixture.nativeElement.textContent).not.toContain('item.preview.loading-files');
+    expect(fixture.nativeElement.textContent).toContain('item.view.box.no-files.message');
   });
 
   it('should pass the item to each file description', () => {

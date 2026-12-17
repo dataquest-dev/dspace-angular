@@ -22,6 +22,7 @@ import { getAllCompletedRemoteData } from 'src/app/core/shared/operators';
 import { ConfigurationDataService } from '../../../../core/data/configuration-data.service';
 import { PaginatedList } from '../../../../core/data/paginated-list.model';
 import { RemoteData } from '../../../../core/data/remote-data';
+import { ErrorComponent } from '../../../../shared/error/error.component';
 import { FileDescriptionComponent } from './file-description/file-description.component';
 
 /** How many files of an item are requested from the server at once. */
@@ -31,6 +32,7 @@ export const FILES_PER_PAGE = 20;
   selector: 'ds-preview-section',
   imports: [
     CommonModule,
+    ErrorComponent,
     FileDescriptionComponent,
     NgbPagination,
     TranslateModule,
@@ -45,7 +47,8 @@ export class PreviewSectionComponent implements OnInit, OnChanges, OnDestroy {
   emailToContact: string;
   hasNoFiles: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(true);
   /** number of files on all pages */
-  filesCount: number;
+  filesCount = 0;
+  loadFailed = false;
   currentPage = 1;
   readonly filesPerPage = FILES_PER_PAGE;
 
@@ -90,6 +93,7 @@ export class PreviewSectionComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     this.currentItemHandle = handle;
+    this.filesCount = 0;
     this.loadPage(1);
   }
 
@@ -102,10 +106,12 @@ export class PreviewSectionComponent implements OnInit, OnChanges, OnDestroy {
       .getMetadataBitstream(this.currentItemHandle, 'ORIGINAL', { currentPage: page, elementsPerPage: FILES_PER_PAGE })
       .pipe(getAllCompletedRemoteData())
       .subscribe((filesRD: RemoteData<PaginatedList<MetadataBitstream>>) => {
-        const files = filesRD.payload?.page ?? [];
-        this.filesCount = filesRD.payload?.totalElements ?? 0;
-        this.hasNoFiles.next(files.length === 0);
-        this.listOfFiles.next(files);
+        this.loadFailed = filesRD.hasFailed;
+        if (filesRD.hasSucceeded) {
+          this.filesCount = filesRD.payload?.totalElements ?? 0;
+        }
+        this.hasNoFiles.next(filesRD.hasSucceeded && this.filesCount === 0);
+        this.listOfFiles.next(filesRD.payload?.page ?? []);
       });
   }
 }

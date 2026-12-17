@@ -263,12 +263,11 @@ export class UploadBitstreamComponent implements OnInit, OnDestroy {
     ).subscribe((item: Item) => {
       this.requestService.setStaleByHrefSubstring(item._links.self.href);
 
-      // Clear metadatabitstreams search cache used by preview and CLARIN files sections
+      // Clear metadatabitstreams search cache (all pages) used by preview and CLARIN files sections
       if (item?.handle) {
-        const byHandleBase = '/api/core/metadatabitstreams/search/byHandle';
         const encodedHandle = encodeURIComponent(item.handle);
-        this.requestService.setStaleByHrefSubstring(`${byHandleBase}?handle=${encodedHandle}&fileGrpType=ORIGINAL`);
-        this.requestService.setStaleByHrefSubstring(`${byHandleBase}?handle=${item.handle}&fileGrpType=ORIGINAL`);
+        this.requestService.setStaleByHrefSubstring(`handle=${encodedHandle}&fileGrpType=ORIGINAL`);
+        this.requestService.setStaleByHrefSubstring(`handle=${item.handle}&fileGrpType=ORIGINAL`);
       }
     });
 
