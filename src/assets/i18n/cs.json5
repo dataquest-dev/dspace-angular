@@ -2059,7 +2059,7 @@
   // "clarin.auth-failed.netid": "netid",
   "clarin.auth-failed.netid": "NetID",
 
-  // "clarin.auth-failed.send-email.error.message": "Error: cannot sent verification email.",
+  // "clarin.auth-failed.send-email.error.message": "Error: cannot send the verification email.",
   "clarin.auth-failed.send-email.error.message": "Chyba: Nelze odeslat ověřovací email.",
 
   // "clarin.auth-failed.send-email.successful.message": "Verification email was sent successfully",
@@ -2141,7 +2141,7 @@
   "clarin.license.agreement.item.handle": "Handle položky",
 
   // "clarin.license.agreement.notification.cannot.send.email": "Error: cannot send the email.",
-  "clarin.license.agreement.notification.cannot.send.email": "Error: cannot send the email.",
+  "clarin.license.agreement.notification.cannot.send.email": "Chyba: e-mail nelze odeslat.",
 
   // "clarin.license.agreement.notification.check.email": "You will receive email with download link.",
   "clarin.license.agreement.notification.check.email": "Obdržíte e-mail s odkazem ke stažení.",
@@ -5189,6 +5189,15 @@
   // "item.page.license.message": ["This item is", "and licensed under:"],
   "item.page.license.message": ["Tento záznam je", "a je licencován pod licencí:"],
 
+  // "item.page.license.type.academic": "Academic Use",
+  "item.page.license.type.academic": "Akademické užití",
+
+  // "item.page.license.type.public": "Publicly Available",
+  "item.page.license.type.public": "Veřejně dostupný",
+
+  // "item.page.license.type.restricted": "Restricted Use",
+  "item.page.license.type.restricted": "Omezené užití",
+
   // "item.page.journal-issue": "Journal Issue",
   "item.page.journal-issue": "Číslo časopisu",
 
@@ -7813,6 +7822,9 @@
   // "register-page.registration.info.maildomain": "Accounts can be registered for mail addresses of the domains",
   "register-page.registration.info.maildomain": "Účet může být založen jen na základě emailové adresy na povolených doménách.",
 
+  // "relationships.isAuthorOf": "Authors",
+  "relationships.isAuthorOf": "Autoři",
+
   // "relationships.add.error.relationship-type.content": "No suitable match could be found for relationship type {{ type }} between the two items",
   "relationships.add.error.relationship-type.content": "Pro typ vztahu {{ type }} mezi dvěma záznamy nebyla nalezena žádná vhodná shoda.",
 
@@ -8739,36 +8751,6 @@
 
   // "static-page.404.page-not-found": "page not found",
   "static-page.404.page-not-found": "stránka nebyla nalezena",
-
-  // "static.deposit.image.step-1": "Step 1 Menu Login image",
-  "static.deposit.image.step-1": "Krok 1: menu - přihlášení",
-
-  // "static.deposit.image.step-2": "Step 2 Menu Submissions image",
-  "static.deposit.image.step-2": "Krok 2: menu - příspěvky",
-
-  // "static.deposit.image.step-2-1": "Step 2.1 Starting a submission image",
-  "static.deposit.image.step-2-1": "Krok 2.1: vytvoření nového příspěvku",
-
-  // "static.deposit.image.step-3": "Step 3 Submission information image",
-  "static.deposit.image.step-3": "Krok 3: informace o příspěvku",
-
-  // "static.deposit.image.step-4": "Step 4 Describing item people and organizations image",
-  "static.deposit.image.step-4": "Krok 4: popis osob a organizací u příspěvku",
-
-  // "static.deposit.image.step-4-1": "Step 4.1 Describing item source details image",
-  "static.deposit.image.step-4-1": "Krok 4.1: podrobnosti o původu příspěvku",
-
-  // "static.deposit.image.step-5": "Step 5 Uploading file image",
-  "static.deposit.image.step-5": "Krok 5: nahrání souboru",
-
-  // "static.deposit.image.step-6-1": "Step 6.1 Distribution license agreement image",
-  "static.deposit.image.step-6-1": "Krok 6.1: Odsouhlasení distribuční licence",
-
-  // "static.deposit.image.step-6-2": "Step 6.2 Selecting license image",
-  "static.deposit.image.step-6-2": "Krok 6.2: Výběr licence",
-
-  // "static.deposit.image.step-6-3": "Step 6.3 Open license selector image",
-  "static.deposit.image.step-6-3": "Krok 6.3: Open license selector - nástroj pro výběr licence",
 
   // "sorting.dc.date.issued.ASC": "Date Issued Ascending",
   "sorting.dc.date.issued.ASC": "Datum vydání vzestupně",
