@@ -36,7 +36,6 @@ import { ConfigurationProperty } from '../../core/shared/configuration-property.
 import { HALEndpointService } from '../../core/shared/hal-endpoint.service';
 import {
   getFirstCompletedRemoteData,
-  getFirstSucceededRemoteData,
   getFirstSucceededRemoteListPayload,
 } from '../../core/shared/operators';
 import { getBaseUrl } from '../../shared/clarin-shared-util';
@@ -138,7 +137,7 @@ export class AutoregistrationComponent implements OnInit {
     const response = this.rdbService.buildFromRequestUUID(requestId);
     // Process response
     response
-      .pipe(getFirstSucceededRemoteData())
+      .pipe(getFirstCompletedRemoteData())
       .subscribe(responseRD$ => {
         if (responseRD$.hasSucceeded) {
           // Call autologin
@@ -180,7 +179,7 @@ export class AutoregistrationComponent implements OnInit {
     this.requestService.send(postRequest);
     // Get response
     const response = this.rdbService.buildFromRequestUUID(requestId);
-    response.pipe(getFirstSucceededRemoteData())
+    response.pipe(getFirstCompletedRemoteData())
       .subscribe(responseRD$ => {
         if (responseRD$.hasSucceeded) {
           const token = Object.values(responseRD$?.payload).join('');

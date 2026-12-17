@@ -90,21 +90,22 @@ describe('ClarinLicenseInfoComponent', () => {
     TestBed.resetTestingModule();
     await createComponent(itemWithLicense('PUB'));
 
-    expect(component.licenseType).toEqual('Publicly Available');
+    expect(component.licenseType).toEqual('item.page.license.type.public');
+    expect(fixture.nativeElement.querySelector('.label-PUB').textContent).toEqual('item.page.license.type.public');
   });
 
   it('should translate the RES label into a readable licence type', async () => {
     TestBed.resetTestingModule();
     await createComponent(itemWithLicense('RES'));
 
-    expect(component.licenseType).toEqual('Restricted Use');
+    expect(component.licenseType).toEqual('item.page.license.type.restricted');
   });
 
   it('should translate the ACA label into a readable licence type', async () => {
     TestBed.resetTestingModule();
     await createComponent(itemWithLicense('ACA'));
 
-    expect(component.licenseType).toEqual('Academic Use');
+    expect(component.licenseType).toEqual('item.page.license.type.academic');
   });
 
   it('should report the Czech locale', async () => {

@@ -258,7 +258,7 @@ export class SubmissionImportExternalComponent implements OnInit, OnDestroy {
   private selectLabel(entity: string): void {
     this.label = entity;
     this.importConfig = {
-      buttonLabel: 'submission.sections.describe.relationship-lookup.external-source.import-button-title.' + this.label,
+      buttonLabel: 'submission.sections.describe.relationship-lookup.external-source.import-button-title.' + (this.label || 'none'),
     };
   }
 

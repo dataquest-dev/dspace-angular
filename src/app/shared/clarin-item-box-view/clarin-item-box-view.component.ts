@@ -83,6 +83,9 @@ export class ClarinItemBoxViewComponent implements OnInit {
 
   ITEM_TYPE_IMAGES_PATH = './assets/images/item-types/';
   ITEM_TYPE_DEFAULT_IMAGE_NAME = 'application-x-zerosize.png';
+  /** The item types with a picture in {@link ITEM_TYPE_IMAGES_PATH}; the others get the default one. */
+  readonly ITEM_TYPES_WITH_IMAGE = ['Software', 'corpus', 'evaluationPackage', 'languageDescription',
+    'lexicalConceptualResource', 'technologyToolService', 'toolService'];
 
   /**
    * Show information of this item.
@@ -161,7 +164,7 @@ export class ClarinItemBoxViewComponent implements OnInit {
    */
   license: string;
   /**
-   * Current License type e.g. `Publicly Available`
+   * The i18n key of the current license type, e.g. of `Publicly Available`
    */
   licenseType: string;
   /**
@@ -266,13 +269,13 @@ export class ClarinItemBoxViewComponent implements OnInit {
     this.license = this.item?.metadata?.['dc.rights']?.[0]?.value;
     switch (this.licenseLabel as LicenseType) {
       case LicenseType.public:
-        this.licenseType = 'Publicly Available';
+        this.licenseType = 'item.page.license.type.public';
         break;
       case LicenseType.restricted:
-        this.licenseType = 'Restricted Use';
+        this.licenseType = 'item.page.license.type.restricted';
         break;
       case LicenseType.academic:
-        this.licenseType = 'Academic Use';
+        this.licenseType = 'item.page.license.type.academic';
         break;
       default:
         this.licenseType = this.licenseLabel;
@@ -315,6 +318,11 @@ export class ClarinItemBoxViewComponent implements OnInit {
     const imgElement = event.target as HTMLImageElement;
     imgElement.src =
       this.ITEM_TYPE_IMAGES_PATH + this.ITEM_TYPE_DEFAULT_IMAGE_NAME;
+  }
+
+  get itemTypeImage(): string {
+    const hasOwnImage = this.ITEM_TYPES_WITH_IMAGE.includes(this.itemType);
+    return this.ITEM_TYPE_IMAGES_PATH + (hasOwnImage ? this.itemType + '.png' : this.ITEM_TYPE_DEFAULT_IMAGE_NAME);
   }
 
   // formating the alt text according to itemType
