@@ -677,7 +677,7 @@ export class ClarinLicenseTableComponent implements OnInit, OnDestroy {
    * Load all licenses page-by-page and rebuild label usage set.
    */
   private loadAllLicensesForUsage() {
-    this.fetchAllLicensePages(0, [])
+    this.fetchAllLicensePages(1, [])
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe(({ response, licenses }) => {
         this.licenseUsageLoading = false;
@@ -698,7 +698,7 @@ export class ClarinLicenseTableComponent implements OnInit, OnDestroy {
 
   /**
    * Recursively fetch all pages from the license search endpoint.
-   * @param currentPage Zero-based page index.
+   * @param currentPage One-based page index.
    * @param accumulatedLicenses Already collected licenses.
    */
   private fetchAllLicensePages(
@@ -706,7 +706,7 @@ export class ClarinLicenseTableComponent implements OnInit, OnDestroy {
     accumulatedLicenses: ClarinLicense[],
   ): Observable<{ response: RemoteData<PaginatedList<ClarinLicense>>, licenses: ClarinLicense[] }> {
     return this.clarinLicenseService.searchBy('byNameLike', {
-      currentPage: currentPage + 1,
+      currentPage,
       elementsPerPage: this.allLicensesPageSize,
       sort: { field: defaultSortConfiguration.field, direction: defaultSortConfiguration.direction },
       searchParams: [new RequestParam('name', '')],
@@ -724,7 +724,7 @@ export class ClarinLicenseTableComponent implements OnInit, OnDestroy {
         const payloadCurrentPage = response?.payload?.currentPage;
         const resolvedCurrentPage = isNull(payloadCurrentPage) ? currentPage : payloadCurrentPage;
         const nextPage = resolvedCurrentPage + 1;
-        const hasNextPage = nextPage < totalPages;
+        const hasNextPage = nextPage <= totalPages;
 
         if (!hasNextPage) {
           return of({ response, licenses: nextAccumulated });

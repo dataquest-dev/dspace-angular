@@ -102,8 +102,15 @@ export function makeLinks(text: string): string {
     return text;
   }
   // Split the text into plain parts and URLs (the odd parts). Everything is escaped, so the links are the only HTML.
-  return text.split(/((?:https?|ftp):\/\/[^\s)"<>]+|www\.[^\s)"<>]+)/)
-    .map((part, i) => i % 2 === 0 ? escape(part) : `<a href="${escape(part)}" target="_blank" rel="noopener noreferrer">${escape(part)}</a>`)
+  // A URL cannot end with punctuation, so the dot or comma after it stays in the plain text.
+  return text.split(/((?:(?:https?|ftp):\/\/|www\.)[^\s)"<>]*[^\s)"<>.,;:!?'])/)
+    .map((part, i) => {
+      if (i % 2 === 0) {
+        return escape(part);
+      }
+      const href = part.startsWith('www.') ? `http://${part}` : part;
+      return `<a href="${escape(href)}" target="_blank" rel="noopener noreferrer">${escape(part)}</a>`;
+    })
     .join('');
 }
 
