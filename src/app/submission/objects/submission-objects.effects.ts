@@ -16,6 +16,7 @@ import {
 } from 'rxjs';
 import {
   catchError,
+  concatMap,
   filter,
   map,
   mergeMap,
@@ -27,6 +28,7 @@ import {
 
 import { environment } from '../../../environments/environment';
 import { RemoteData } from '../../core/data/remote-data';
+import { jsonPatchOperationsByResourceType } from '../../core/json-patch/selectors';
 import { Item } from '../../core/shared/item.model';
 import { getFirstSucceededRemoteDataPayload } from '../../core/shared/operators';
 import { SubmissionObject } from '../../core/submission/models/submission-object.model';
@@ -39,6 +41,7 @@ import { SubmissionJsonPatchOperationsService } from '../../core/submission/subm
 import { SubmissionObjectDataService } from '../../core/submission/submission-object-data.service';
 import { WorkspaceitemDataService } from '../../core/submission/workspaceitem-data.service';
 import {
+  hasNoValue,
   isEmpty,
   isNotEmpty,
   isNotUndefined,
@@ -157,7 +160,7 @@ export class SubmissionObjectEffects {
    */
   saveSubmission$ = createEffect(() => this.actions$.pipe(
     ofType(SubmissionObjectActionTypes.SAVE_SUBMISSION_FORM),
-    switchMap((action: SaveSubmissionFormAction) => {
+    concatMap((action: SaveSubmissionFormAction) => {
       return this.operationsService.jsonPatchByResourceType(
         this.submissionService.getSubmissionObjectLinkName(),
         action.payload.submissionId,
@@ -171,7 +174,7 @@ export class SubmissionObjectEffects {
    */
   saveForLaterSubmission$ = createEffect(() => this.actions$.pipe(
     ofType(SubmissionObjectActionTypes.SAVE_FOR_LATER_SUBMISSION_FORM),
-    switchMap((action: SaveForLaterSubmissionFormAction) => {
+    concatMap((action: SaveForLaterSubmissionFormAction) => {
       return this.operationsService.jsonPatchByResourceType(
         this.submissionService.getSubmissionObjectLinkName(),
         action.payload.submissionId,
@@ -211,14 +214,27 @@ export class SubmissionObjectEffects {
    */
   saveSection$ = createEffect(() => this.actions$.pipe(
     ofType(SubmissionObjectActionTypes.SAVE_SUBMISSION_SECTION_FORM),
-    switchMap((action: SaveSubmissionSectionFormAction) => {
-      return this.operationsService.jsonPatchByResourceID(
-        this.submissionService.getSubmissionObjectLinkName(),
-        action.payload.submissionId,
-        'sections',
-        action.payload.sectionId).pipe(
+    tap((action: SaveSubmissionSectionFormAction) => this.lastSectionSave = action),
+    concatMap((action: SaveSubmissionSectionFormAction) => {
+      return this.store$.select(jsonPatchOperationsByResourceType('sections')).pipe(
+        // A patch is not sent while another one is running, so wait until it is done
+        filter((operations) => hasNoValue(operations?.transactionStartTime)),
+        take(1),
+        mergeMap(() => this.operationsService.jsonPatchByResourceID(
+          this.submissionService.getSubmissionObjectLinkName(),
+          action.payload.submissionId,
+          'sections',
+          action.payload.sectionId)),
+        // An older save may have sent the changes of this one too. Then this one has no answer of its own
+        map((response: SubmissionObject[]) => response ?? this.skippedAnswer),
+        tap((response: SubmissionObject[]) => this.skippedAnswer = action === this.lastSectionSave ? null : response),
+        // The answer of an older save would put back values that the user changed in the meantime
+        filter(() => action === this.lastSectionSave),
         map((response: SubmissionObject[]) => new SaveSubmissionSectionFormSuccessAction(action.payload.submissionId, response)),
-        catchError(() => of(new SaveSubmissionSectionFormErrorAction(action.payload.submissionId))));
+        catchError(() => {
+          this.skippedAnswer = null;
+          return of(new SaveSubmissionSectionFormErrorAction(action.payload.submissionId));
+        }));
     })));
 
   /**
@@ -359,6 +375,16 @@ export class SubmissionObjectEffects {
   discardSubmissionError$ = createEffect(() => this.actions$.pipe(
     ofType(SubmissionObjectActionTypes.DISCARD_SUBMISSION_ERROR),
     tap(() => this.notificationsService.error(null, this.translate.get('submission.sections.general.discard_error_notice')))), { dispatch: false });
+
+  /**
+   * The last save of a section that was requested
+   */
+  private lastSectionSave: SaveSubmissionSectionFormAction;
+
+  /**
+   * The answer of an older section save that was not shown
+   */
+  private skippedAnswer: SubmissionObject[] = null;
 
   constructor(
     private actions$: Actions,
