@@ -77,6 +77,7 @@ export class PreviewSectionComponent implements OnInit, OnChanges, OnDestroy {
     this.configSubscription?.unsubscribe();
   }
 
+  /** Load the given page of files and scroll to the start of the list. */
   changePage(page: number): void {
     this.loadPage(page);
     this.elementRef.nativeElement.scrollIntoView();
