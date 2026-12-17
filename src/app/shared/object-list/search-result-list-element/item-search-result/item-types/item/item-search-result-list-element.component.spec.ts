@@ -91,6 +91,42 @@ const mockItemWithAbstractOnly: ItemSearchResult = Object.assign(new ItemSearchR
       },
     }),
 });
+const htmlDescription = 'Read more <a href="https://example.org/">here</a><img src="https://example.org/pixel.png">';
+const mockItemWithHtmlDescription: ItemSearchResult = Object.assign(new ItemSearchResult(), {
+  indexableObject:
+    Object.assign(new Item(), {
+      bundles: of({}),
+      metadata: {
+        'dc.description': [
+          {
+            language: 'en_US',
+            value: htmlDescription,
+          },
+        ],
+      },
+    }),
+});
+const htmlAuthor = 'Smith & <img src="pixel.png">';
+const mockItemWithHtmlAuthor: ItemSearchResult = Object.assign(new ItemSearchResult(), {
+  hitHighlights: {
+    'dc.contributor.author': [{
+      // The backend escapes hit highlights itself (discovery.highlights.escape-html)
+      value: '<em>Smith</em> &amp; &lt;img src=&quot;pixel.png&quot;&gt;',
+    }],
+  },
+  indexableObject:
+    Object.assign(new Item(), {
+      bundles: of({}),
+      metadata: {
+        'dc.contributor.author': [
+          {
+            language: 'en_US',
+            value: htmlAuthor,
+          },
+        ],
+      },
+    }),
+});
 const mockItemWithoutMetadata: ItemSearchResult = Object.assign(new ItemSearchResult(), {
   indexableObject:
     Object.assign(new Item(), {
@@ -279,6 +315,20 @@ describe('ItemSearchResultListElementComponent', () => {
     });
   });
 
+  describe('When a highlighted author has HTML markup', () => {
+    beforeEach(() => {
+      publicationListElementComponent.object = mockItemWithHtmlAuthor;
+      fixture.detectChanges();
+    });
+
+    it('should keep the highlight and render the markup as text', () => {
+      const itemAuthorField = fixture.debugElement.query(By.css('span.item-list-authors'));
+      expect(itemAuthorField.nativeElement.querySelector('em')).not.toBeNull();
+      expect(itemAuthorField.nativeElement.querySelector('img')).toBeNull();
+      expect(itemAuthorField.nativeElement.textContent).toContain(htmlAuthor);
+    });
+  });
+
   describe('When the item has no author', () => {
     beforeEach(() => {
       publicationListElementComponent.object = mockItemWithoutMetadata;
@@ -348,6 +398,19 @@ describe('ItemSearchResultListElementComponent', () => {
     it('should show the abstract span', () => {
       const abstractField = fixture.debugElement.query(By.css('div.item-list-abstract'));
       expect(abstractField).not.toBeNull();
+    });
+  });
+
+  describe('When the item has HTML markup in dc.description', () => {
+    beforeEach(() => {
+      publicationListElementComponent.object = mockItemWithHtmlDescription;
+      fixture.detectChanges();
+    });
+
+    it('should render the markup as text, not as elements', () => {
+      const abstractField = fixture.debugElement.query(By.css('div.item-list-abstract'));
+      expect(abstractField.nativeElement.querySelector('a, img')).toBeNull();
+      expect(abstractField.nativeElement.textContent).toContain(htmlDescription);
     });
   });
 
