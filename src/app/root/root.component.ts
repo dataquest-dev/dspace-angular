@@ -4,6 +4,7 @@ import {
 } from '@angular/common';
 import {
   AfterViewInit,
+  ApplicationRef,
   Component,
   Inject,
   Input,
@@ -98,6 +99,13 @@ export class RootComponent implements OnInit, AfterViewInit {
    * Off on the server and on first render, so only genuine pin/unpin toggles animate.
    */
   gutterTransitionEnabled = false;
+
+  /**
+   * No animations until the browser has taken over the server rendered page. The content is already
+   * visible by then, so its `:enter` animation would hide it and fade it in again.
+   */
+  animationsDisabled$: Observable<boolean>;
+
   notificationOptions: INotificationBoardOptions;
   models: any;
 
@@ -119,8 +127,14 @@ export class RootComponent implements OnInit, AfterViewInit {
     private menuService: MenuService,
     private windowService: HostWindowService,
     @Inject(NativeWindowService) private _window: NativeWindowRef,
+    appRef: ApplicationRef,
   ) {
     this.notificationOptions = environment.notifications;
+    this.animationsDisabled$ = appRef.isStable.pipe(
+      first((isStable: boolean) => isStable),
+      map(() => false),
+      startWith(true),
+    );
   }
 
   ngOnInit() {

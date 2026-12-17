@@ -4,6 +4,7 @@
 
 <div class="outer-wrapper" [class.d-none]="shouldShowFullscreenLoader"
      [class.ds-admin-sidebar-animate]="gutterTransitionEnabled"
+     [@.disabled]="animationsDisabled$ | async"
      [ngClass]="outerWrapperClasses$ | async">
   <ds-admin-sidebar [expandedSidebarWidth$]="expandedSidebarWidth$" [collapsedSidebarWidth$]="collapsedSidebarWidth$"></ds-admin-sidebar>
   <div class="inner-wrapper">

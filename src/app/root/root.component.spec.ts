@@ -1,5 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
+import {
+  ApplicationRef,
+  CUSTOM_ELEMENTS_SCHEMA,
+} from '@angular/core';
 import {
   ComponentFixture,
   TestBed,
@@ -7,7 +10,10 @@ import {
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import {
+  BehaviorSubject,
+  of,
+} from 'rxjs';
 
 import { AccessibilitySettingsService } from '../accessibility/accessibility-settings.service';
 import { AccessibilitySettingsServiceStub } from '../accessibility/accessibility-settings.service.stub';
@@ -93,6 +99,24 @@ describe('RootComponent', () => {
     expect(Array.from(wrapper.classList)).toContain('browser-firefox');
     expect(Array.from(wrapper.classList)).toContain('browser-firefox-windows');
     expect(Array.from(wrapper.classList)).toContain('ds-admin-sidebar-hidden');
+  });
+
+  it('should not animate the content until the browser has taken over the server rendered page', () => {
+    const isStable$ = new BehaviorSubject(false);
+    Object.defineProperty(TestBed.inject(ApplicationRef), 'isStable', { value: isStable$ });
+
+    const rootFixture = TestBed.createComponent(RootComponent);
+    rootFixture.detectChanges();
+    const wrapper: HTMLElement = rootFixture.nativeElement.querySelector('.outer-wrapper');
+    expect(wrapper.classList.contains('ng-animate-disabled')).toBeTrue();
+
+    isStable$.next(true);
+    rootFixture.detectChanges();
+    expect(wrapper.classList.contains('ng-animate-disabled')).toBeFalse();
+
+    isStable$.next(false);
+    rootFixture.detectChanges();
+    expect(wrapper.classList.contains('ng-animate-disabled')).toBeFalse();
   });
 
   it('should enable the gutter transition only after the first paint', () => {
