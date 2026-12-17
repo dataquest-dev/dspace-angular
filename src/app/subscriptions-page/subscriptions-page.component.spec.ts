@@ -39,7 +39,6 @@ import {
   subscriptionMock,
   subscriptionMock2,
 } from '../shared/testing/subscriptions-data.mock';
-import { VarDirective } from '../shared/utils/var.directive';
 import { SubscriptionsPageComponent } from './subscriptions-page.component';
 
 describe('SubscriptionsPageComponent', () => {
@@ -80,7 +79,7 @@ describe('SubscriptionsPageComponent', () => {
           },
         }),
         NoopAnimationsModule,
-        SubscriptionsPageComponent, SubscriptionViewComponent, VarDirective,
+        SubscriptionsPageComponent, SubscriptionViewComponent,
       ],
       providers: [
         { provide: SubscriptionsDataService, useValue: subscriptionServiceStub },
