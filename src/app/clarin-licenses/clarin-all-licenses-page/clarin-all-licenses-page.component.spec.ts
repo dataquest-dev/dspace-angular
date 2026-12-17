@@ -1,17 +1,26 @@
 import {
+  ChangeDetectionStrategy,
+  Component,
+} from '@angular/core';
+import {
   ComponentFixture,
   TestBed,
 } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import {
+  of,
+  Subject,
+} from 'rxjs';
 
 import { ClarinLicenseDataService } from '../../core/data/clarin/clarin-license-data.service';
 import { buildPaginatedList } from '../../core/data/paginated-list.model';
 import { ClarinLicense } from '../../core/shared/clarin/clarin-license.model';
 import { ClarinLicenseLabel } from '../../core/shared/clarin/clarin-license-label.model';
 import { PageInfo } from '../../core/shared/page-info.model';
+import { getMockThemeService } from '../../shared/mocks/theme-service.mock';
 import {
+  createFailedRemoteDataObject,
   createFailedRemoteDataObject$,
   createSuccessfulRemoteDataObject$,
 } from '../../shared/remote-data.utils';
@@ -19,7 +28,17 @@ import {
   createdLicenseRD$,
   mockLicenseRD$,
 } from '../../shared/testing/clarin-license-mock';
+import { ThemeService } from '../../shared/theme-support/theme.service';
 import { ClarinAllLicensesPageComponent } from './clarin-all-licenses-page.component';
+
+@Component({
+  template: '<ds-clarin-all-licenses-page />',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    ClarinAllLicensesPageComponent,
+  ],
+})
+class OnPushHostComponent {}
 
 describe('ClarinAllLicensesPageComponent', () => {
   let component: ClarinAllLicensesPageComponent;
@@ -49,6 +68,7 @@ describe('ClarinAllLicensesPageComponent', () => {
       ],
       providers: [
         { provide: ClarinLicenseDataService, useValue: clarinLicenseDataService },
+        { provide: ThemeService, useValue: getMockThemeService() },
         provideNoopAnimations(),
       ],
     }).compileComponents();
@@ -77,11 +97,11 @@ describe('ClarinAllLicensesPageComponent', () => {
   });
 
   it('should stop showing the loading bar once the licences arrive', () => {
-    component.isLoading = true;
+    component.isLoading$.next(true);
 
     component.loadAllLicenses();
 
-    expect(component.isLoading).toBeFalse();
+    expect(component.isLoading$.value).toBeFalse();
   });
 
   it('should stop loading and show an error when the licences fail to load', () => {
@@ -90,9 +110,23 @@ describe('ClarinAllLicensesPageComponent', () => {
     component.loadAllLicenses();
     fixture.detectChanges();
 
-    expect(component.isLoading).toBeFalse();
+    expect(component.isLoading$.value).toBeFalse();
     expect(fixture.nativeElement.querySelector('ds-loading')).toBeNull();
     expect(fixture.nativeElement.querySelector('ds-error')).not.toBeNull();
+  });
+
+  it('should show the error in an OnPush parent too', () => {
+    const response$ = new Subject<any>();
+    (clarinLicenseDataService.findAll as jasmine.Spy).and.returnValue(response$);
+    const host = TestBed.createComponent(OnPushHostComponent);
+    host.detectChanges();
+    expect(host.nativeElement.querySelector('ds-loading')).not.toBeNull();
+
+    response$.next(createFailedRemoteDataObject('error', 500));
+    host.detectChanges();
+
+    expect(host.nativeElement.querySelector('ds-loading')).toBeNull();
+    expect(host.nativeElement.querySelector('ds-error')).not.toBeNull();
   });
 
   it('should deserialize a required info string into objects', () => {
