@@ -290,9 +290,8 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
       .pipe(getFirstCompletedRemoteData(), finalize(() => this.isLoading.next(false)))
       .subscribe(responseRD$ => {
         if (hasFailed(responseRD$.state)) {
-          // Only a licence with SEND_TOKEN sends an e-mail, and a failed mail server answers with 500
-          const mailFailed = responseRD$.statusCode === 500
-            && this.clarinLicense$.value?.requiredInfo?.some((info) => info.name === 'SEND_TOKEN');
+          // A failed mail server answers with 500, a missing e-mail address with 400
+          const mailFailed = [400, 500].includes(responseRD$.statusCode) && this.shouldSeeSendTokenInfo();
           this.notificationService.error(this.translateService.instant(mailFailed ?
             'clarin.license.agreement.notification.cannot.send.email' : 'clarin-license-agreement-page.download-error'));
         }
@@ -331,6 +330,11 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
    * @private
    */
   private async redirectToDownload(downloadToken?: string): Promise<void> {
+    if (this.isDownloadingZIP()) {
+      // this page downloads all files when it gets the token
+      this.hardRedirectService.redirect(`${this.hardRedirectService.getCurrentRoute()}?dtoken=${downloadToken}`);
+      return;
+    }
     try {
       const bitstream = await firstValueFrom(this.bitstream$.pipe(take(1)));
 
@@ -426,23 +430,17 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
               this.error$.value.push('Cannot load the License');
             }
             this.clarinLicense$.next(clarinLicense?.payload);
-            // Load required info from ClarinLicense
-            // @ts-ignore
-            this.requiredInfo$.next(clarinLicense?.payload?.requiredInfo);
+            // Load required info from ClarinLicense. We don't want to display SEND_TOKEN as an input field
+            this.requiredInfo$.next(clarinLicense?.payload?.requiredInfo?.filter((info) => info.name !== 'SEND_TOKEN'));
           });
       });
   }
 
-  public shouldSeeSendTokenInfo() {
-    let shouldSee = false;
-    this.requiredInfo$?.value?.forEach(requiredInfo => {
-      if (requiredInfo?.name === 'SEND_TOKEN') {
-        // We don't want to display SEND_TOKEN as an input field
-        this.requiredInfo$.next(this.requiredInfo$.value?.filter(item => item.name !== 'SEND_TOKEN'));
-        shouldSee = true;
-      }
-    });
-    return shouldSee;
+  /**
+   * A licence with SEND_TOKEN sends the download link by e-mail
+   */
+  public shouldSeeSendTokenInfo(): boolean {
+    return !!this.clarinLicense$.value?.requiredInfo?.some((info) => info.name === 'SEND_TOKEN');
   }
 
   private loadUserRegistrationAndUserMetadata() {

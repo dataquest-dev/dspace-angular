@@ -5,11 +5,8 @@ import {
   tick,
 } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
 
-import { APP_CONFIG } from '../../../config/app-config.interface';
 import { HardRedirectService } from '../../core/services/hard-redirect.service';
-import { Bitstream } from '../../core/shared/bitstream.model';
 import { ClarinBitstreamTokenExpiredComponent } from './clarin-bitstream-token-expired.component';
 
 describe('ClarinBitstreamTokenExpiredComponent', () => {
@@ -17,10 +14,11 @@ describe('ClarinBitstreamTokenExpiredComponent', () => {
   let fixture: ComponentFixture<ClarinBitstreamTokenExpiredComponent>;
   let hardRedirectService: jasmine.SpyObj<HardRedirectService>;
 
-  const bitstream = Object.assign(new Bitstream(), { uuid: 'bitstream-uuid' });
-
   beforeEach(async () => {
-    hardRedirectService = jasmine.createSpyObj('hardRedirectService', ['redirect']);
+    hardRedirectService = jasmine.createSpyObj('hardRedirectService', {
+      redirect: undefined,
+      getCurrentRoute: '/repository/bitstreams/bitstream-uuid/download?dtoken=expired',
+    });
 
     await TestBed.configureTestingModule({
       imports: [
@@ -29,13 +27,11 @@ describe('ClarinBitstreamTokenExpiredComponent', () => {
       ],
       providers: [
         { provide: HardRedirectService, useValue: hardRedirectService },
-        { provide: APP_CONFIG, useValue: { ui: { nameSpace: '/repository/' } } },
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ClarinBitstreamTokenExpiredComponent);
     component = fixture.componentInstance;
-    component.bitstream$ = of(bitstream);
   });
 
   it('should create', () => {
@@ -51,11 +47,19 @@ describe('ClarinBitstreamTokenExpiredComponent', () => {
     tick(1);
   }));
 
-  it('should redirect to the bitstream download route after the delay', fakeAsync(() => {
+  it('should open the same page without the token after the delay', fakeAsync(() => {
     fixture.detectChanges();
 
     tick(5000);
     expect(hardRedirectService.redirect).toHaveBeenCalledWith('/repository/bitstreams/bitstream-uuid/download');
+  }));
+
+  it('should go back to the download of all files', fakeAsync(() => {
+    hardRedirectService.getCurrentRoute.and.returnValue('/repository/items/item-uuid/download/zip?dtoken=expired');
+    fixture.detectChanges();
+
+    tick(5000);
+    expect(hardRedirectService.redirect).toHaveBeenCalledWith('/repository/items/item-uuid/download/zip');
   }));
 
   it('should keep the request-a-copy access token in the redirect', fakeAsync(() => {
@@ -64,6 +68,14 @@ describe('ClarinBitstreamTokenExpiredComponent', () => {
 
     tick(5000);
     expect(hardRedirectService.redirect).toHaveBeenCalledWith('/repository/bitstreams/bitstream-uuid/download?accessToken=a%2Bb');
+  }));
+
+  it('should not redirect a user who has left the page', fakeAsync(() => {
+    fixture.detectChanges();
+    fixture.destroy();
+
+    tick(5000);
+    expect(hardRedirectService.redirect).not.toHaveBeenCalled();
   }));
 
   it('should leave the redirect to the browser, so the message is shown first', fakeAsync(() => {

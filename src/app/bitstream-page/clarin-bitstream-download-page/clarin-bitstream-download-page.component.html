@@ -12,7 +12,6 @@
   }
   @if ((downloadStatus | async) === 'DownloadTokenExpiredException') {
     <ds-clarin-bitstream-token-expired
-      [bitstream$]="bitstream$"
       [accessToken]="accessToken">
     </ds-clarin-bitstream-token-expired>
   }

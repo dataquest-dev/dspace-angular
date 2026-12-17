@@ -56,7 +56,6 @@ class LicenceAgreementStubComponent {
   template: '',
 })
 class TokenExpiredStubComponent {
-  @Input() bitstream$;
   @Input() accessToken: string;
 }
 
