@@ -326,7 +326,7 @@ describe('jsonPatchOperationsReducer test suite', () => {
   });
 
   describe('When DeletePendingJsonPatchOperationsAction has been dispatched', () => {
-    it('should set set the JsonPatchOperationsState to null ', () => {
+    it('should set the JsonPatchOperationsState to its initial value, so a late answer of a patch is ignored', () => {
       const action = new DeletePendingJsonPatchOperationsAction();
       initState = Object.assign({}, testState, {
         [testJsonPatchResourceType]: Object.assign({}, testState[testJsonPatchResourceType], {
@@ -336,7 +336,8 @@ describe('jsonPatchOperationsReducer test suite', () => {
       });
       const newState = jsonPatchOperationsReducer(initState, action);
 
-      expect(newState).toBeNull();
+      expect(newState).toEqual(Object.create(null));
+      expect(jsonPatchOperationsReducer(newState, new CommitPatchOperationsAction(testJsonPatchResourceType, testJsonPatchResourceId))).toBe(newState);
     });
   });
 

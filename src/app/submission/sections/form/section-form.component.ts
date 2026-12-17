@@ -10,6 +10,7 @@ import {
   DynamicFormControlModel,
 } from '@ng-dynamic-forms/core';
 import { TranslateService } from '@ngx-translate/core';
+import lodashFilter from 'lodash/filter';
 import findIndex from 'lodash/findIndex';
 import isEqual from 'lodash/isEqual';
 import {
@@ -276,9 +277,11 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
 
     const sectionDataToCheck = {};
     Object.keys(sectionData).forEach((key) => {
+      // The section data has all metadata of the item. Metadata that is not in this form must not rebuild it,
+      // because that drops the text the user is typing.
       // todo: removing Relationships works due to a bug -- dspace.entity.type is included in sectionData, which is what triggers the update;
-      //       if we use this.sectionMetadata.includes(key), this field is filtered out and removed Relationships won't disappear from the form.
-      if (this.inCurrentSubmissionScope(key)) {
+      //       if we use only this.sectionMetadata.includes(key), this field is filtered out and removed Relationships won't disappear from the form.
+      if (this.inCurrentSubmissionScope(key) && (this.sectionMetadata?.includes(key) || this.hasRelationshipOrGroupField())) {
         sectionDataToCheck[key] = sectionData[key];
       }
     });
@@ -299,6 +302,31 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
         });
       });
     return isNotEmpty(diffResult);
+  }
+
+  /**
+   * Whether the server removed a value that the form still shows, e.g. of a field that the new type does not have
+   *
+   * @param previousData
+   *    the section data before the update
+   * @param sectionData
+   *    the section data retrieved from the server
+   */
+  private hasRemovedMetadata(previousData: WorkspaceitemSectionFormObject, sectionData: WorkspaceitemSectionFormObject): boolean {
+    const count = (values: any[], value: any) => lodashFilter(values, { value }).length;
+    return (this.sectionMetadata ?? []).some((key) => (previousData?.[key] ?? []).some(({ value }) => {
+      const kept = count(sectionData[key], value);
+      return kept < count(previousData[key], value) && kept < count(this.formData[key], value);
+    }));
+  }
+
+  /**
+   * Whether the form has a field for relationships with other items, or a group of fields.
+   * They show metadata that is not in {@link sectionMetadata}.
+   */
+  private hasRelationshipOrGroupField(): boolean {
+    return this.formConfig?.rows.some((row: FormRowModel) =>
+      row.fields?.some((field) => isNotEmpty(field.selectableRelationship) || isNotEmpty(field.rows)));
   }
 
   /**
@@ -373,8 +401,9 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
     const isPickedValueSaved = this.hasSavedPickedValue(sectionData);
 
     if (isNotEmpty(sectionData) && (!isEqual(sectionData, this.sectionData.data) || isPickedValueSaved)) {
+      const previousData = this.sectionData.data as WorkspaceitemSectionFormObject;
       this.sectionData.data = sectionData;
-      if (isPickedValueSaved || this.hasMetadataEnrichment(sectionData)) {
+      if (isPickedValueSaved || this.hasMetadataEnrichment(sectionData) || this.hasRemovedMetadata(previousData, sectionData)) {
         this.pickedValue = undefined;
         this.isUpdating = true;
         this.formModel = null;
