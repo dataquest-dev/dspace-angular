@@ -42,6 +42,7 @@ import { SubmissionObjectDataService } from '../../core/submission/submission-ob
 import { WorkspaceitemDataService } from '../../core/submission/workspaceitem-data.service';
 import {
   hasNoValue,
+  hasValue,
   isEmpty,
   isNotEmpty,
   isNotUndefined,
@@ -216,10 +217,12 @@ export class SubmissionObjectEffects {
     ofType(SubmissionObjectActionTypes.SAVE_SUBMISSION_SECTION_FORM),
     tap((action: SaveSubmissionSectionFormAction) => this.lastSectionSave = action),
     concatMap((action: SaveSubmissionSectionFormAction) => {
-      return this.store$.select(jsonPatchOperationsByResourceType('sections')).pipe(
+      return this.store$.pipe(
         // A patch is not sent while another one is running, so wait until it is done
-        filter((operations) => hasNoValue(operations?.transactionStartTime)),
+        filter((state) => hasNoValue(jsonPatchOperationsByResourceType('sections')(state)?.transactionStartTime)),
         take(1),
+        // The user may have left this submission in the meantime. The changes that wait now belong to another one
+        filter((state) => hasValue(state.submission?.objects?.[action.payload.submissionId])),
         mergeMap(() => this.operationsService.jsonPatchByResourceID(
           this.submissionService.getSubmissionObjectLinkName(),
           action.payload.submissionId,

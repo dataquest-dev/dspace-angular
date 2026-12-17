@@ -851,6 +851,10 @@ describe('SubmissionObjectEffects test suite', () => {
   });
 
   describe('saveSection$', () => {
+    beforeEach(() => {
+      store.nextState({ submission: { objects: { [submissionId]: {}, another: {} } } } as any);
+    });
+
     it('should return a SAVE_SUBMISSION_SECTION_FORM_SUCCESS action on success', () => {
       actions = hot('--a-', {
         a: {
@@ -898,6 +902,10 @@ describe('SubmissionObjectEffects test suite', () => {
   });
 
   describe('saveSection$ when two sections are saved at the same time', () => {
+    beforeEach(() => {
+      store.nextState({ submission: { objects: { [submissionId]: {}, another: {} } } } as any);
+    });
+
     it('should finish the first save before it starts the second one, and use only the last answer', () => {
       const save = (sectionId: string) => ({
         type: SubmissionObjectActionTypes.SAVE_SUBMISSION_SECTION_FORM,
@@ -937,9 +945,20 @@ describe('SubmissionObjectEffects test suite', () => {
       expect(submissionObjectEffects.saveSection$).toBeObservable(cold('---s---', { s: success }));
     });
 
+    it('should not send a save of a submission that the user has left', () => {
+      store.nextState({ submission: { objects: { another: {} } } } as any);
+      actions = of({
+        type: SubmissionObjectActionTypes.SAVE_SUBMISSION_SECTION_FORM,
+        payload: { submissionId, sectionId: 'license' },
+      });
+
+      submissionObjectEffects.saveSection$.subscribe();
+      expect(submissionJsonPatchOperationsServiceStub.jsonPatchByResourceID).not.toHaveBeenCalled();
+    });
+
     it('should wait until the patch that is already running is done', () => {
       const patches = (transactionStartTime: number) =>
-        ({ core: { 'json/patch': { sections: { children: {}, transactionStartTime, commitPending: false } } } } as any);
+        ({ submission: { objects: { [submissionId]: {} } }, core: { 'json/patch': { sections: { children: {}, transactionStartTime, commitPending: false } } } } as any);
       store.nextState(patches(1));
       actions = of({
         type: SubmissionObjectActionTypes.SAVE_SUBMISSION_SECTION_FORM,
