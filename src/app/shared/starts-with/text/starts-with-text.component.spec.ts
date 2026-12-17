@@ -88,6 +88,22 @@ describe('StartsWithTextComponent', () => {
     expect(fixture.componentInstance.formData.value.startsWith).toBeFalsy();
   });
 
+  it('should keep the typed text when another parameter of the address changes', () => {
+    route.testParams = { startsWith: 'Ja' };
+    comp.formData.patchValue({ startsWith: 'Jan' });
+
+    route.testParams = { startsWith: 'Ja', page: 2 };
+
+    expect(comp.formData.value.startsWith).toBe('Jan');
+  });
+
+  it('should take the first value when the address has more of them', () => {
+    route.testParams = { startsWith: ['Ja', 'Pe'] };
+
+    expect(comp.startsWith).toBe('Ja');
+    expect(comp.formData.value.startsWith).toBe('Ja');
+  });
+
   describe('when filling in the input form', () => {
     let form;
     const expectedValue = 'A';

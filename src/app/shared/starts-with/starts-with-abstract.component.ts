@@ -13,6 +13,10 @@ import {
   Router,
 } from '@angular/router';
 import { Subscription } from 'rxjs';
+import {
+  distinctUntilChanged,
+  map,
+} from 'rxjs/operators';
 
 import { PaginationService } from '../../core/pagination/pagination.service';
 import { hasValue } from '../empty.util';
@@ -60,11 +64,14 @@ export abstract class StartsWithAbstractComponent implements OnInit, OnDestroy {
       startsWith: new UntypedFormControl(),
     });
     this.subs.push(
-      this.route.queryParams.subscribe((params) => {
-        if (hasValue(params.startsWith) || hasValue(this.startsWith)) {
-          this.setStartsWith(params.startsWith);
+      this.route.queryParamMap.pipe(
+        map((params) => params.get('startsWith')),
+        distinctUntilChanged(),
+      ).subscribe((startsWith) => {
+        if (hasValue(startsWith) || hasValue(this.startsWith)) {
+          this.setStartsWith(startsWith);
         }
-        this.formData.patchValue({ startsWith: params.startsWith ?? null });
+        this.formData.patchValue({ startsWith });
       }),
     );
   }
