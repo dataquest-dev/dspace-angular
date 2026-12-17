@@ -11,11 +11,13 @@ import { NgbModalModule } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
 
 import { BitstreamDataService } from '../../core/data/bitstream-data.service';
+import { BundleDataService } from '../../core/data/bundle-data.service';
 import { ConfigurationDataService } from '../../core/data/configuration-data.service';
 import { buildPaginatedList } from '../../core/data/paginated-list.model';
 import { MetadataBitstream } from '../../core/metadata/metadata-bitstream.model';
 import { RegistryService } from '../../core/registry/registry.service';
 import { Bitstream } from '../../core/shared/bitstream.model';
+import { Bundle } from '../../core/shared/bundle.model';
 import { HALEndpointService } from '../../core/shared/hal-endpoint.service';
 import { HALLink } from '../../core/shared/hal-link.model';
 import { Item } from '../../core/shared/item.model';
@@ -39,6 +41,7 @@ describe('ClarinFilesSectionComponent', () => {
   let mockRegistryService: any;
   let halService: any;
   let bitstreamDataService: jasmine.SpyObj<BitstreamDataService>;
+  let bundleDataService: jasmine.SpyObj<BundleDataService>;
 
   const ROOT_HREF = 'http://localhost:8080/server/api';
 
@@ -61,6 +64,12 @@ describe('ClarinFilesSectionComponent', () => {
     bs._links.schema.href = '';
     return bs;
   }
+
+  const createBundle = (name: string): Bundle => Object.assign(new Bundle(), { metadata: { 'dc.title': [{ value: name }] } });
+
+  const createFilesPage = (currentPage: number, totalPages: number, name: string) => createSuccessfulRemoteDataObject$(
+    buildPaginatedList(new PageInfo({ elementsPerPage: 1, totalElements: totalPages, totalPages, currentPage }),
+      [Object.assign(new Bitstream(), { name })]));
 
   // Set up the mock service's getMetadataBitstream method to return a simple stream
   const metadatabitstream = createMetadataBitstream('test', false);
@@ -85,7 +94,10 @@ describe('ClarinFilesSectionComponent', () => {
     mockRegistryService = jasmine.createSpyObj('RegistryService', {
       getMetadataBitstream: createSuccessfulRemoteDataObject$(createPaginatedList([metadatabitstream])),
     });
-    bitstreamDataService = jasmine.createSpyObj('BitstreamDataService', ['findAllByItemAndBundleName']);
+    bitstreamDataService = jasmine.createSpyObj('BitstreamDataService', ['findAllByBundle']);
+    bundleDataService = jasmine.createSpyObj('BundleDataService', {
+      findAllByItem: createSuccessfulRemoteDataObject$(createPaginatedList([createBundle('ORIGINAL')])),
+    });
     halService = Object.assign(new HALEndpointServiceStub('some url'), {
       getRootHref: () => ROOT_HREF,
     });
@@ -102,6 +114,7 @@ describe('ClarinFilesSectionComponent', () => {
         { provide: HALEndpointService, useValue: halService },
         { provide: ConfigurationDataService, useValue: configurationServiceSpy },
         { provide: BitstreamDataService, useValue: bitstreamDataService },
+        { provide: BundleDataService, useValue: bundleDataService },
       ],
     })
       .overrideComponent(ClarinFilesSectionComponent, {
@@ -144,22 +157,32 @@ describe('ClarinFilesSectionComponent', () => {
       expect(component.canShowCurlDownload).toBeFalse();
     });
 
-    it('should put the files of all pages into the curl command', () => {
-      const page = (currentPage: number, name: string) => createSuccessfulRemoteDataObject$(buildPaginatedList(
-        new PageInfo({ elementsPerPage: 1, totalElements: 2, totalPages: 2, currentPage }),
-        [Object.assign(new Bitstream(), { name })]));
-      bitstreamDataService.findAllByItemAndBundleName.and.returnValues(page(1, 'first.txt'), page(2, 'second.txt'));
-      component.itemHandle = '123456789/20';
+    it('should hide the buttons of the previous item until the new files are loaded', () => {
+      changeItem([createMetadataBitstream('a.txt')], 21);
+      mockRegistryService.getMetadataBitstream.and.returnValue(createFailedRemoteDataObject$('error', 500));
+
+      component.itemHandle = '123456789/21';
+      component.ngOnChanges({ itemHandle: new SimpleChange('123456789/20', component.itemHandle, false) });
+
+      expect(component.filesCount.value).toBe(0);
+      expect(component.canShowCurlDownload).toBeFalse();
+    });
+
+    it('should put the files of all pages and all ORIGINAL bundles into the curl command', () => {
+      const bundles = ['ORIGINAL', 'TEXT', 'ORIGINAL'].map(createBundle);
+      bundleDataService.findAllByItem.and.returnValue(createSuccessfulRemoteDataObject$(createPaginatedList(bundles)));
+      bitstreamDataService.findAllByBundle.and.returnValues(
+        createFilesPage(1, 2, 'first.txt'), createFilesPage(2, 2, 'second.txt'), createFilesPage(1, 1, 'third.txt'));
 
       component.openCommandModal('content');
 
-      expect(bitstreamDataService.findAllByItemAndBundleName).toHaveBeenCalledTimes(2);
-      expect(component.command).toContain('-o "first.txt"');
-      expect(component.command).toContain('-o "second.txt"');
+      expect(bitstreamDataService.findAllByBundle.calls.allArgs().map(([bundle, options]) => [bundle, options.currentPage]))
+        .toEqual([[bundles[0], 1], [bundles[0], 2], [bundles[2], 1]]);
+      expect(component.command.match(/-o "[^"]+"/g)).toEqual(['-o "first.txt"', '-o "second.txt"', '-o "third.txt"']);
     });
 
     it('should report an error instead of a command without any file', () => {
-      bitstreamDataService.findAllByItemAndBundleName.and.returnValue(createSuccessfulRemoteDataObject$(createPaginatedList([])));
+      bundleDataService.findAllByItem.and.returnValue(createSuccessfulRemoteDataObject$(createPaginatedList([])));
 
       component.openCommandModal('content');
 
@@ -168,10 +191,8 @@ describe('ClarinFilesSectionComponent', () => {
     });
 
     it('should report an error instead of a command without some files', () => {
-      const firstPage = createSuccessfulRemoteDataObject$(buildPaginatedList(
-        new PageInfo({ elementsPerPage: 1, totalElements: 2, totalPages: 2, currentPage: 1 }),
-        [Object.assign(new Bitstream(), { name: 'first.txt' })]));
-      bitstreamDataService.findAllByItemAndBundleName.and.returnValues(firstPage, createFailedRemoteDataObject$('error', 500));
+      bitstreamDataService.findAllByBundle.and.returnValues(
+        createFilesPage(1, 2, 'first.txt'), createFailedRemoteDataObject$('error', 500));
 
       component.openCommandModal('content');
 

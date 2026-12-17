@@ -98,18 +98,18 @@ export class PreviewSectionComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   /** The page is not kept in the URL, because every change of the URL renders the whole item page again. */
-  private loadPage(page: number): void {
+  private loadPage(page: number, useCachedVersion = true): void {
     this.currentPage = page;
     this.listOfFiles.next(null);
     this.filesSubscription?.unsubscribe();
     this.filesSubscription = this.registryService
-      .getMetadataBitstream(this.currentItemHandle, 'ORIGINAL', { currentPage: page, elementsPerPage: FILES_PER_PAGE })
+      .getMetadataBitstream(this.currentItemHandle, 'ORIGINAL', { currentPage: page, elementsPerPage: FILES_PER_PAGE }, useCachedVersion)
       .pipe(getAllCompletedRemoteData())
       .subscribe((filesRD: RemoteData<PaginatedList<MetadataBitstream>>) => {
         const files = filesRD.payload?.page ?? [];
         if (filesRD.hasSucceeded && files.length === 0 && page > 1) {
           // the files of this page were removed in the meantime
-          this.loadPage(1);
+          this.loadPage(1, false);
           return;
         }
         this.loadFailed = filesRD.hasFailed;

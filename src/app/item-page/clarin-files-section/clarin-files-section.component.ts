@@ -12,6 +12,7 @@ import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   BehaviorSubject,
+  concatMap,
   EMPTY,
   expand,
   map,
@@ -22,12 +23,15 @@ import {
 } from 'rxjs';
 
 import { BitstreamDataService } from '../../core/data/bitstream-data.service';
+import { BundleDataService } from '../../core/data/bundle-data.service';
 import { ConfigurationDataService } from '../../core/data/configuration-data.service';
+import { MAX_PAGE_SIZE } from '../../core/data/find-list-options.model';
 import { PaginatedList } from '../../core/data/paginated-list.model';
 import { RemoteData } from '../../core/data/remote-data';
 import { MetadataBitstream } from '../../core/metadata/metadata-bitstream.model';
 import { RegistryService } from '../../core/registry/registry.service';
 import { Bitstream } from '../../core/shared/bitstream.model';
+import { Bundle } from '../../core/shared/bundle.model';
 import { HALEndpointService } from '../../core/shared/hal-endpoint.service';
 import { Item } from '../../core/shared/item.model';
 import {
@@ -45,6 +49,17 @@ import {
   FILES_PER_PAGE,
   PreviewSectionComponent,
 } from '../simple/field-components/preview-section/preview-section.component';
+
+/** Payload of the first completed response, or an error when the request failed. */
+const getPayloadOrFail = <T>() => (source: Observable<RemoteData<T>>): Observable<T> => source.pipe(
+  getFirstCompletedRemoteData(),
+  map((rd: RemoteData<T>) => {
+    if (rd.hasFailed) {
+      throw new Error(rd.errorMessage);
+    }
+    return rd.payload;
+  }),
+);
 
 @Component({
   selector: 'ds-clarin-files-section',
@@ -133,7 +148,8 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
               protected halService: HALEndpointService,
               protected configurationService: ConfigurationDataService,
               protected modalService: NgbModal,
-              protected bitstreamDataService: BitstreamDataService) {
+              protected bitstreamDataService: BitstreamDataService,
+              protected bundleDataService: BundleDataService) {
   }
 
   ngOnInit(): void {
@@ -176,24 +192,20 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
   }
 
   /**
-   * Names of the files on all pages. They are loaded without the previews, and only when the command is opened,
+   * Names of the files in all ORIGINAL bundles. They are loaded without the previews, and only when the command is opened,
    * because an item can have hundreds of files. Fails when any page fails, a command without some files is wrong.
    */
   private getAllFileNames(): Observable<string[]> {
-    const getPage = (currentPage: number): Observable<PaginatedList<Bitstream>> => this.bitstreamDataService
-      .findAllByItemAndBundleName(this.item, 'ORIGINAL', { currentPage, elementsPerPage: 1000 })
-      .pipe(
-        getFirstCompletedRemoteData(),
-        map((filesRD: RemoteData<PaginatedList<Bitstream>>) => {
-          if (filesRD.hasFailed) {
-            throw new Error(filesRD.errorMessage);
-          }
-          return filesRD.payload;
-        }),
-      );
+    const getPage = (bundle: Bundle, currentPage: number): Observable<PaginatedList<Bitstream>> => this.bitstreamDataService
+      .findAllByBundle(bundle, { currentPage, elementsPerPage: MAX_PAGE_SIZE })
+      .pipe(getPayloadOrFail());
 
-    return getPage(1).pipe(
-      expand((files) => files.currentPage < files.totalPages ? getPage(files.currentPage + 1) : EMPTY),
+    return this.bundleDataService.findAllByItem(this.item, { elementsPerPage: MAX_PAGE_SIZE }).pipe(
+      getPayloadOrFail(),
+      concatMap((bundles) => bundles.page.filter((bundle) => bundle.name === 'ORIGINAL')),
+      concatMap((bundle) => getPage(bundle, 1).pipe(
+        expand((files) => files.currentPage < files.totalPages ? getPage(bundle, files.currentPage + 1) : EMPTY),
+      )),
       reduce((names, files) => [...names, ...files.page.map((file) => file.name)], []),
     );
   }
@@ -255,6 +267,8 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
     }
 
     this.currentItemHandle = handle;
+    this.filesCount.next(0);
+    this.canShowCurlDownload = false;
     this.filesSubscription?.unsubscribe();
     this.filesSubscription = this.registryService
       .getMetadataBitstream(handle, 'ORIGINAL', { currentPage: 1, elementsPerPage: FILES_PER_PAGE })

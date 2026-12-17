@@ -117,7 +117,7 @@ describe('PreviewSectionComponent', () => {
     changeItem();
 
     expect(mockRegistryService.getMetadataBitstream)
-      .toHaveBeenCalledWith('12345', 'ORIGINAL', { currentPage: 1, elementsPerPage: 20 });
+      .toHaveBeenCalledWith('12345', 'ORIGINAL', { currentPage: 1, elementsPerPage: 20 }, true);
     expect(component.listOfFiles.value).toEqual([metadatabitstream]);
     const pagination: NgbPagination = fixture.debugElement.query(By.directive(NgbPagination)).componentInstance;
     expect(pagination.collectionSize).toBe(21);
@@ -132,7 +132,7 @@ describe('PreviewSectionComponent', () => {
     fixture.detectChanges();
 
     expect(mockRegistryService.getMetadataBitstream)
-      .toHaveBeenCalledWith('12345', 'ORIGINAL', { currentPage: 2, elementsPerPage: 20 });
+      .toHaveBeenCalledWith('12345', 'ORIGINAL', { currentPage: 2, elementsPerPage: 20 }, true);
     expect(fixture.nativeElement.textContent).toContain('item.preview.loading-files');
     expect(fixture.nativeElement.textContent).not.toContain('item.view.box.no-files.message');
 
@@ -175,6 +175,7 @@ describe('PreviewSectionComponent', () => {
 
     expect(component.currentPage).toBe(1);
     expect(component.listOfFiles.value).toEqual([metadatabitstream]);
+    expect(mockRegistryService.getMetadataBitstream.calls.mostRecent().args[3]).toBeFalse();
   });
 
   it('should say that the item has no files only when there are none', () => {
