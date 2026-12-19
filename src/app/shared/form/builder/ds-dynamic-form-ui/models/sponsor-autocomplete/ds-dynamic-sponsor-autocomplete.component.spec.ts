@@ -161,6 +161,14 @@ describe('DsDynamicSponsorAutocompleteComponent test suite', () => {
         expect(autComp.model.value).toEqual([]);
       });
 
+      it('should empty the text when the model is cleared', () => {
+        autComp.currentValue = '12345';
+
+        autComp.model.value = '';
+
+        expect(autComp.currentValue).toEqual('');
+      });
+
       it('should search eu when 3+ characters is typed', fakeAsync(() => {
         spyOn((autComp as any).metadataValueService, 'findByMetadataNameAndByValue').and.callThrough();
         spyOn((autComp as DsDynamicSponsorAutocompleteComponent), 'isEUSponsor')

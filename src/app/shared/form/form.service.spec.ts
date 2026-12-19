@@ -253,6 +253,28 @@ describe('FormService test suite', () => {
     });
   });
 
+  it('should mark only the wrong fields of a complex group, when there are some', () => {
+    (builderService as any).isComplexGroup.and.returnValue(true);
+    const control = controls.addressLocation;
+    const model = formModel.find((mdl: DynamicFormControlModel) => mdl.id === 'addressLocation');
+    const { zipCode, state, city } = control.controls;
+    zipCode.setValidators(Validators.required);
+    zipCode.setValue(null);
+    // a removed error leaves the key behind
+    zipCode.setErrors({ required: null });
+    city.setErrors({ required: null });
+
+    service.addErrorToField(control, model, 'error.validation.required');
+
+    expect(control.hasError('required')).toBeTrue();
+    expect(zipCode.hasError('required')).toBeTrue();
+    expect(zipCode.touched).toBeTrue();
+    expect(state.errors).toBeNull();
+    expect(state.touched).toBeFalse();
+    expect(city.hasError('required')).toBeFalse();
+    expect(city.touched).toBeFalse();
+  });
+
   it('should remove error from field', () => {
     let control = controls.description;
     let model = formModel.find((mdl: DynamicFormControlModel) => mdl.id === 'description');

@@ -6,6 +6,7 @@ import {
 import {
   distinctUntilChanged,
   filter,
+  find,
   map,
   mergeMap,
   switchMap,
@@ -29,6 +30,11 @@ import {
   SubmissionRequest,
 } from '../data/request.models';
 import { RequestService } from '../data/request.service';
+import { RequestEntry } from '../data/request-entry.model';
+import {
+  isLoading,
+  isStale,
+} from '../data/request-entry-state.model';
 import { RequestError } from '../data/request-error.model';
 import { HttpOptions } from '../dspace-rest/dspace-rest.service';
 import { HALEndpointService } from '../shared/hal-endpoint.service';
@@ -140,12 +146,18 @@ export class SubmissionRestService {
       map((endpointURL: string) => this.getEndpointByIDHref(endpointURL, id)),
       filter((href: string) => isNotEmpty(href)),
       distinctUntilChanged(),
-      mergeMap((endpointURL: string) => {
+      // A running GET of this object with other embeds blocks our request, and its response has no sections
+      mergeMap((endpointURL: string) => this.requestService.getByHref(endpointURL).pipe(
+        find((entry: RequestEntry) => !this.isRunning(entry) || entry.request.href === endpointURL),
+        map((entry: RequestEntry) => ({ endpointURL, finishedRequestId: this.isRunning(entry) ? undefined : entry?.request?.uuid })),
+      )),
+      mergeMap(({ endpointURL, finishedRequestId }) => {
         this.sendGetDataRequest(endpointURL, useCachedVersionIfAvailable);
         const startTime: number = new Date().getTime();
         return this.requestService.getByHref(endpointURL).pipe(
           map((requestEntry) => requestEntry?.request?.uuid),
           hasValueOperator(),
+          filter((requestId: string) => useCachedVersionIfAvailable || requestId !== finishedRequestId),
           distinctUntilChanged(),
           switchMap((requestId) => this.rdbService.buildFromRequestUUID<SubmissionResponse>(requestId)),
           // This skip ensures that if a stale object is present in the cache when you do a
@@ -162,6 +174,13 @@ export class SubmissionRestService {
       }),
       getFirstDataDefinition(),
     );
+  }
+
+  /**
+   * Is the request still waiting for its response, so that it blocks another GET of the same object?
+   */
+  private isRunning(entry: RequestEntry): boolean {
+    return hasValue(entry) && isLoading(entry.state) && !isStale(entry.state);
   }
 
   /**

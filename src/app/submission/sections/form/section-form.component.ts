@@ -380,6 +380,8 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
         this.formModel = null;
         this.cdr.detectChanges();
         this.initForm(sectionData, errors, sectionState.serverValidationErrors);
+        // The new form does not show any errors yet
+        this.sectionData.errorsToShow = [];
         this.checksForErrors(errors);
         this.isUpdating = false;
         this.cdr.detectChanges();
