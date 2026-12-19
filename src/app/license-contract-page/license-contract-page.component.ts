@@ -32,7 +32,6 @@ import { ThemedLoadingComponent } from '../shared/loading/themed-loading.compone
 import { PaginationComponent } from '../shared/pagination/pagination.component';
 import { PaginationComponentOptions } from '../shared/pagination/pagination-component-options.model';
 import { followLink } from '../shared/utils/follow-link-config.model';
-import { VarDirective } from '../shared/utils/var.directive';
 
 /**
  * The component load and show distribution license based on the collection.
@@ -47,7 +46,6 @@ import { VarDirective } from '../shared/utils/var.directive';
     PaginationComponent,
     ThemedLoadingComponent,
     TranslateModule,
-    VarDirective,
   ],
 })
 export class LicenseContractPageComponent implements OnInit, OnDestroy {

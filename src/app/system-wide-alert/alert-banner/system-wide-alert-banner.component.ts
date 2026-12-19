@@ -5,6 +5,7 @@ import {
 import {
   Component,
   Inject,
+  NgZone,
   OnDestroy,
   OnInit,
   PLATFORM_ID,
@@ -12,20 +13,25 @@ import {
 import { TranslateModule } from '@ngx-translate/core';
 import { zonedTimeToUtc } from 'date-fns-tz';
 import {
+  asyncScheduler,
   BehaviorSubject,
   EMPTY,
   interval,
+  queueScheduler,
   Subscription,
 } from 'rxjs';
 import {
   filter,
   map,
+  observeOn,
   switchMap,
 } from 'rxjs/operators';
 
 import { PaginatedList } from '../../core/data/paginated-list.model';
 import { SystemWideAlertDataService } from '../../core/data/system-wide-alert-data.service';
 import { getAllSucceededRemoteDataPayload } from '../../core/shared/operators';
+import { EnterZoneScheduler } from '../../core/utilities/enter-zone.scheduler';
+import { LeaveZoneScheduler } from '../../core/utilities/leave-zone.scheduler';
 import {
   hasValue,
   isNotEmpty,
@@ -76,6 +82,7 @@ export class SystemWideAlertBannerComponent implements OnInit, OnDestroy {
     @Inject(PLATFORM_ID) protected platformId: any,
     protected systemWideAlertDataService: SystemWideAlertDataService,
     protected notificationsService: NotificationsService,
+    protected zone: NgZone,
   ) {
   }
 
@@ -97,7 +104,10 @@ export class SystemWideAlertBannerComponent implements OnInit, OnDestroy {
           if (timeDifference > 0) {
             this.allocateTimeUnits(timeDifference);
             if (isPlatformBrowser(this.platformId)) {
-              return interval(1000);
+              // outside the Angular zone, otherwise the application never becomes stable
+              return interval(1000, new LeaveZoneScheduler(this.zone, asyncScheduler)).pipe(
+                observeOn(new EnterZoneScheduler(this.zone, queueScheduler)),
+              );
             } else {
               return EMPTY;
             }

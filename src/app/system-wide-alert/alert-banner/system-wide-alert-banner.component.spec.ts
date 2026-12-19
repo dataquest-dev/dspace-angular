@@ -1,3 +1,4 @@
+import { NgZone } from '@angular/core';
 import {
   ComponentFixture,
   discardPeriodicTasks,
@@ -79,6 +80,19 @@ describe('SystemWideAlertBannerComponent', () => {
       discardPeriodicTasks();
 
     }));
+    it('should keep counting down', fakeAsync(() => {
+      comp.ngOnInit();
+      const minutes = spyOn(comp.countDownMinutes, 'next');
+      tick(1000);
+      expect(minutes).toHaveBeenCalled();
+      comp.ngOnDestroy();
+    }));
+    it('should not keep the application unstable with the countdown', () => {
+      const zone = TestBed.inject(NgZone);
+      zone.run(() => comp.ngOnInit());
+      expect(zone.hasPendingMacrotasks).toBeFalse();
+      comp.ngOnDestroy();
+    });
   });
 
   describe('banner', () => {

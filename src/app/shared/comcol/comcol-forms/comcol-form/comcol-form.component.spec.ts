@@ -32,7 +32,6 @@ import { NotificationsService } from '../../../notifications/notifications.servi
 import { createSuccessfulRemoteDataObject$ } from '../../../remote-data.utils';
 import { NotificationsServiceStub } from '../../../testing/notifications-service.stub';
 import { UploaderComponent } from '../../../upload/uploader/uploader.component';
-import { VarDirective } from '../../../utils/var.directive';
 import { ComcolPageLogoComponent } from '../../comcol-page-logo/comcol-page-logo.component';
 import { ComColFormComponent } from './comcol-form.component';
 
@@ -95,7 +94,7 @@ describe('ComColFormComponent', () => {
 
   beforeEach(waitForAsync(() => {
     TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot(), RouterTestingModule, ComColFormComponent, VarDirective],
+      imports: [TranslateModule.forRoot(), RouterTestingModule, ComColFormComponent],
       providers: [
         { provide: Location, useValue: locationStub },
         { provide: DynamicFormService, useValue: formServiceStub },
