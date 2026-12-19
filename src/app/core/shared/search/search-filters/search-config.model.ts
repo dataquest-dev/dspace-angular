@@ -36,6 +36,12 @@ export class SearchConfig implements CacheableObject {
   sortOptions: SortConfig[];
 
   /**
+   * The sort the server uses when the request names none.
+   */
+  @autoserialize
+  defaultSortOption?: SortConfig;
+
+  /**
    * The object type.
    */
   @autoserialize
