@@ -61,7 +61,7 @@ export class ClarinLicenseInfoComponent implements OnInit {
   license: string;
 
   /**
-   * Current License type e.g. `Publicly Available`
+   * The i18n key of the current license type, e.g. of `Publicly Available`
    */
   licenseType: string;
 
@@ -85,13 +85,13 @@ export class ClarinLicenseInfoComponent implements OnInit {
     this.licenseURI = this.item.metadata?.['dc.rights.uri']?.[0]?.value;
     switch (this.licenseLabel as LicenseType) {
       case LicenseType.public:
-        this.licenseType = 'Publicly Available';
+        this.licenseType = 'item.page.license.type.public';
         break;
       case LicenseType.restricted:
-        this.licenseType = 'Restricted Use';
+        this.licenseType = 'item.page.license.type.restricted';
         break;
       case LicenseType.academic:
-        this.licenseType = 'Academic Use';
+        this.licenseType = 'item.page.license.type.academic';
         break;
     }
 

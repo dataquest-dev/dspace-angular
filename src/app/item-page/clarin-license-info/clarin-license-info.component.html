@@ -2,7 +2,7 @@
   <div class="text-center">
     <div [ngClass]="isCsLocale() ? '': 'd-inline-flex'">
       <span class="pe-1">{{'item.page.license.message.0' | translate}}</span>
-      <span [ngClass]="'label ' + ' label-' + licenseLabel + ' rounded' + ' px-1'">{{licenseType}}</span>
+      <span [ngClass]="'label ' + ' label-' + licenseLabel + ' rounded' + ' px-1'">{{licenseType ? (licenseType | translate) : ''}}</span>
     </div>
     <div class="d-inline-flex">
       <span class="ps-1">{{'item.page.license.message.1' | translate}}</span>

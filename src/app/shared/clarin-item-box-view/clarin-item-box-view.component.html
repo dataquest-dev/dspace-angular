@@ -29,7 +29,7 @@
             </div>
             <div class="col-2 d-flex justify-content-end position-relative">
               <img class="artifact-icon"
-                [src]="ITEM_TYPE_IMAGES_PATH + itemType + '.png'"
+                [src]="itemTypeImage"
                 (error)="handleImageError($event)"  [alt]="formateIconsAltText(itemType)">
             </div>
           </div>
@@ -63,7 +63,7 @@
             <div
               [ngClass]="'d-inline py-1 px-1 label label-license  label-default' + ' label-' + licenseLabel + ' rounded text-white'">
               <span>
-                {{licenseType }}
+                {{licenseType | translate}}
               </span>
               @for (lli of (licenseLabelIcons | async); track lli) {
                 <div class="d-inline">

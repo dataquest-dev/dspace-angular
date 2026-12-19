@@ -102,6 +102,20 @@ describe('ClarinItemBoxViewComponent', () => {
     expect(component).toBeDefined();
   });
 
+  describe('itemTypeImage', () => {
+    it('should be the picture of the item type', () => {
+      component.itemType = 'corpus';
+      expect(component.itemTypeImage).toBe('./assets/images/item-types/corpus.png');
+    });
+
+    it('should be the default picture for a type without its own one', () => {
+      ['Spreadsheet', 'Dataset / database', undefined].forEach((itemType) => {
+        component.itemType = itemType;
+        expect(component.itemTypeImage).toBe('./assets/images/item-types/application-x-zerosize.png');
+      });
+    });
+  });
+
   describe('formateIconsAltText', () => {
     it('should format camelCase item type correctly', () => {
       const result = component.formateIconsAltText('researchData');
