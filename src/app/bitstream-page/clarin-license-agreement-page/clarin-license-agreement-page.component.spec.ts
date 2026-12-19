@@ -10,7 +10,10 @@ import {
   TestBed,
 } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import {
+  TranslateModule,
+  TranslateService,
+} from '@ngx-translate/core';
 import { of } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -25,6 +28,7 @@ import { buildPaginatedList } from '../../core/data/paginated-list.model';
 import { RequestService } from '../../core/data/request.service';
 import { HardRedirectService } from '../../core/services/hard-redirect.service';
 import { Bitstream } from '../../core/shared/bitstream.model';
+import { ClarinLicense } from '../../core/shared/clarin/clarin-license.model';
 import { ClarinLicenseRequiredInfo } from '../../core/shared/clarin/clarin-license.resource-type';
 import { ClarinUserMetadata } from '../../core/shared/clarin/clarin-user-metadata.model';
 import { FileService } from '../../core/shared/file.service';
@@ -35,6 +39,7 @@ import { getMockRemoteDataBuildService } from '../../shared/mocks/remote-data-bu
 import { getMockRequestService } from '../../shared/mocks/request.service.mock';
 import { NotificationsService } from '../../shared/notifications/notifications.service';
 import {
+  createFailedRemoteDataObject,
   createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
 } from '../../shared/remote-data.utils';
@@ -69,7 +74,7 @@ describe('ClarinLicenseAgreementPageComponent', () => {
         { provide: ClarinUserMetadataDataService, useValue: jasmine.createSpyObj('clarinUserMetadataDataService', { searchBy: emptyList$() }) },
         { provide: ItemDataService, useValue: jasmine.createSpyObj('itemDataService', { searchBy: emptyList$() }) },
         { provide: AuthService, useValue: jasmine.createSpyObj('authService', { isAuthenticated: of(false), getAuthenticatedUserFromStore: of(undefined) }) },
-        { provide: HardRedirectService, useValue: jasmine.createSpyObj('hardRedirectService', ['redirect']) },
+        { provide: HardRedirectService, useValue: jasmine.createSpyObj('hardRedirectService', ['redirect', 'getCurrentRoute']) },
         { provide: HtmlContentService, useValue: jasmine.createSpyObj('htmlContentService', { getHmtlContentByPathAndLocale: Promise.resolve('') }) },
         { provide: FileService, useValue: jasmine.createSpyObj('fileService', { retrieveFileDownloadLink: of('file-link') }) },
         { provide: NotificationsService, useClass: NotificationsServiceStub },
@@ -171,6 +176,45 @@ describe('ClarinLicenseAgreementPageComponent', () => {
       expect(hardRedirectService.redirect).toHaveBeenCalledWith('file-link?dtoken=download-token');
     }));
 
+    // the second address is the one in the e-mail with the link
+    ['/items/item-uuid/download/zip', '/items/item-uuid/download'].forEach((url) => {
+      it(`should download all files of the item after signing on ${url}`, fakeAsync(() => {
+        (TestBed.inject(Router) as any).routerState = { snapshot: { url } };
+        (hardRedirectService.getCurrentRoute as jasmine.Spy).and.returnValue('/repository' + url);
+        component.item$.next(Object.assign(new Item(), { uuid: 'item-uuid', metadata: {} }));
+
+        component.accept();
+        flushMicrotasks();
+
+        expect(manageUrl()).toEqual('root-url/core/clarinusermetadata/manage/zip?itemUUID=item-uuid');
+        expect(hardRedirectService.redirect).toHaveBeenCalledOnceWith(`/repository${url}?dtoken=download-token`);
+      }));
+    });
+
+    it('should keep the access token on the page for all files', fakeAsync(() => {
+      const url = '/items/item-uuid/download/zip?accessToken=a%2Bb';
+      (TestBed.inject(Router) as any).routerState = { snapshot: { url } };
+      (hardRedirectService.getCurrentRoute as jasmine.Spy).and.returnValue('/repository' + url);
+      component.item$.next(Object.assign(new Item(), { uuid: 'item-uuid', metadata: {} }));
+      component.accessToken = 'a+b';
+
+      component.accept();
+      flushMicrotasks();
+
+      expect(hardRedirectService.redirect)
+        .toHaveBeenCalledOnceWith('/repository/items/item-uuid/download/zip?dtoken=download-token&accessToken=a%2Bb');
+    }));
+
+    it('should download one file on the old `/bitstream` address too', fakeAsync(() => {
+      (TestBed.inject(Router) as any).routerState = { snapshot: { url: '/bitstream/bitstream-uuid/download' } };
+
+      component.accept();
+      flushMicrotasks();
+
+      expect(manageUrl()).toEqual('root-url/core/clarinusermetadata/manage?bitstreamUUID=bitstream-uuid');
+      expect(hardRedirectService.redirect).toHaveBeenCalledOnceWith('file-link?dtoken=download-token');
+    }));
+
     /**
      * The body of the request that stored the user metadata.
      */
@@ -217,6 +261,16 @@ describe('ClarinLicenseAgreementPageComponent', () => {
         .toEqual([['NAME', 'Jane Tester'], ['IP', '127.0.0.1']]);
     }));
 
+    it('should take a value of only spaces as empty', fakeAsync(() => {
+      component.userMetadata$.next(userMetadata([{ metadataKey: 'NAME', metadataValue: '  ' }]));
+      component.requiredInfo$.next(requiredInfo('NAME'));
+
+      component.accept();
+      flushMicrotasks();
+
+      expect(requestService.send).not.toHaveBeenCalled();
+    }));
+
     it('should allow an empty ORGANIZATION but block an empty REQUIRED_ORGANIZATION', fakeAsync(() => {
       component.userMetadata$.next(null);
 
@@ -232,6 +286,36 @@ describe('ClarinLicenseAgreementPageComponent', () => {
       flushMicrotasks();
       expect(requestService.send).not.toHaveBeenCalled();
     }));
+
+    describe('when the request fails', () => {
+      function failWith(statusCode: number, ...requiredInfoNames: string[]) {
+        (TestBed.inject(RemoteDataBuildService).buildFromRequestUUID as jasmine.Spy)
+          .and.returnValue(of(createFailedRemoteDataObject('error', statusCode)));
+        component.clarinLicense$.next(Object.assign(new ClarinLicense(), { requiredInfo: requiredInfo(...requiredInfoNames) }));
+        spyOn(TestBed.inject(TranslateService), 'instant').and.callFake((key: string) => key);
+
+        component.accept();
+        flushMicrotasks();
+
+        return TestBed.inject(NotificationsService).error as jasmine.Spy;
+      }
+
+      it('should say that the e-mail was not sent when the licence mails the link', fakeAsync(() => {
+        expect(failWith(500, 'SEND_TOKEN')).toHaveBeenCalledOnceWith('clarin.license.agreement.notification.cannot.send.email');
+      }));
+
+      it('should say that the e-mail was not sent when there is no address for it', fakeAsync(() => {
+        expect(failWith(400, 'SEND_TOKEN')).toHaveBeenCalledOnceWith('clarin.license.agreement.notification.cannot.send.email');
+      }));
+
+      it('should not mention an e-mail when the user may not download', fakeAsync(() => {
+        expect(failWith(401, 'SEND_TOKEN')).toHaveBeenCalledOnceWith('clarin-license-agreement-page.download-error');
+      }));
+
+      it('should not mention an e-mail when the licence mails nothing', fakeAsync(() => {
+        expect(failWith(500, 'NAME')).toHaveBeenCalledOnceWith('clarin-license-agreement-page.download-error');
+      }));
+    });
 
     describe('when the download link goes by e-mail', () => {
       let router;
@@ -262,18 +346,24 @@ describe('ClarinLicenseAgreementPageComponent', () => {
     });
   });
 
-  describe('shouldSeeSendTokenInfo', () => {
-    it('should report SEND_TOKEN and drop it from the rendered required info', () => {
-      component.requiredInfo$.next([{ name: 'SEND_TOKEN' }, { name: 'NAME' }] as any);
+  describe('the notice that the link comes by e-mail', () => {
+    function loadLicense(...requiredInfoNames: string[]) {
+      const license = Object.assign(new ClarinLicense(), { requiredInfo: requiredInfoNames.map(name => ({ name })) });
+      (TestBed.inject(ClarinLicenseResourceMappingService).searchBy as jasmine.Spy).and.returnValue(
+        createSuccessfulRemoteDataObject$(buildPaginatedList(null, [{ clarinLicense: createSuccessfulRemoteDataObject$(license) }])));
+      component.bitstream$ = of(Object.assign(new Bitstream(), { uuid: 'bitstream-uuid' }));
+      fixture.detectChanges();
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('.bg-clarin-blue').closest('.row[hidden]');
+    }
 
-      expect(component.shouldSeeSendTokenInfo()).toBeTrue();
+    it('should stay on the page, without an input for SEND_TOKEN', () => {
+      expect(loadLicense('SEND_TOKEN', 'NAME')).toBeNull();
       expect(component.requiredInfo$.value.map(info => info.name)).toEqual(['NAME']);
     });
 
-    it('should report false when SEND_TOKEN is not required', () => {
-      component.requiredInfo$.next([{ name: 'NAME' }] as any);
-
-      expect(component.shouldSeeSendTokenInfo()).toBeFalse();
+    it('should not be there for another licence', () => {
+      expect(loadLicense('NAME')).not.toBeNull();
       expect(component.requiredInfo$.value.map(info => info.name)).toEqual(['NAME']);
     });
   });

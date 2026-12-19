@@ -290,8 +290,10 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
       .pipe(getFirstCompletedRemoteData(), finalize(() => this.isLoading.next(false)))
       .subscribe(responseRD$ => {
         if (hasFailed(responseRD$.state)) {
-          this.notificationService.error(
-            this.translateService.instant('clarin.license.agreement.notification.cannot.send.email'));
+          // A failed mail server answers with 500, a missing e-mail address with 400
+          const mailFailed = [400, 500].includes(responseRD$.statusCode) && this.shouldSeeSendTokenInfo();
+          this.notificationService.error(this.translateService.instant(mailFailed ?
+            'clarin.license.agreement.notification.cannot.send.email' : 'clarin-license-agreement-page.download-error'));
         }
         if (isEmpty(responseRD$?.payload)) {
           return;
@@ -317,7 +319,8 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
   }
 
   private isDownloadingZIP() {
-    return this.router.routerState.snapshot.url.endsWith('/zip');
+    // a single file is under `/bitstreams` or `/bitstream`, the pages of an item download all its files
+    return !this.router.routerState.snapshot.url.startsWith('/bitstream');
   }
 
   /**
@@ -329,14 +332,10 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
    */
   private async redirectToDownload(downloadToken?: string): Promise<void> {
     try {
-      const bitstream = await firstValueFrom(this.bitstream$.pipe(take(1)));
-
-      const fileLink = await firstValueFrom(
-        this.fileService.retrieveFileDownloadLink(bitstream._links.content.href).pipe(
-          filter(hasValue),
-          take(1),
-        ),
-      );
+      // the page of an item downloads all files when it gets the token
+      const fileLink = this.isDownloadingZIP()
+        ? this.hardRedirectService.getCurrentRoute().split('?')[0]
+        : await this.getFileLink();
 
       const params: string[] = [];
       if (downloadToken) {
@@ -352,6 +351,16 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
     } catch (error) {
       this.notificationsService.error(this.translateService.instant('clarin-license-agreement-page.download-error'));
     }
+  }
+
+  private async getFileLink(): Promise<string> {
+    const bitstream = await firstValueFrom(this.bitstream$.pipe(take(1)));
+    return firstValueFrom(
+      this.fileService.retrieveFileDownloadLink(bitstream._links.content.href).pipe(
+        filter(hasValue),
+        take(1),
+      ),
+    );
   }
 
   public getMetadataValueByKey(metadataKey: string) {
@@ -423,23 +432,17 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
               this.error$.value.push('Cannot load the License');
             }
             this.clarinLicense$.next(clarinLicense?.payload);
-            // Load required info from ClarinLicense
-            // @ts-ignore
-            this.requiredInfo$.next(clarinLicense?.payload?.requiredInfo);
+            // Load required info from ClarinLicense. We don't want to display SEND_TOKEN as an input field
+            this.requiredInfo$.next(clarinLicense?.payload?.requiredInfo?.filter((info) => info.name !== 'SEND_TOKEN'));
           });
       });
   }
 
-  public shouldSeeSendTokenInfo() {
-    let shouldSee = false;
-    this.requiredInfo$?.value?.forEach(requiredInfo => {
-      if (requiredInfo?.name === 'SEND_TOKEN') {
-        // We don't want to display SEND_TOKEN as an input field
-        this.requiredInfo$.next(this.requiredInfo$.value?.filter(item => item.name !== 'SEND_TOKEN'));
-        shouldSee = true;
-      }
-    });
-    return shouldSee;
+  /**
+   * A licence with SEND_TOKEN sends the download link by e-mail
+   */
+  public shouldSeeSendTokenInfo(): boolean {
+    return !!this.clarinLicense$.value?.requiredInfo?.some((info) => info.name === 'SEND_TOKEN');
   }
 
   private loadUserRegistrationAndUserMetadata() {
@@ -496,7 +499,7 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
       } else {
         this.userMetadata$?.value?.page?.forEach(userMetadata => {
           if (userMetadata.metadataKey === requiredInfo.name) {
-            if (isNotEmpty(userMetadata.metadataValue)) {
+            if (isNotEmpty(userMetadata.metadataValue?.trim())) {
               hasMetadataValue = true;
             }
           }

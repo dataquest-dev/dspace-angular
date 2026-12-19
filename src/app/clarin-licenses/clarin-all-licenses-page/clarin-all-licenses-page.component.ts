@@ -41,12 +41,12 @@ export class ClarinAllLicensesPageComponent implements OnInit {
   /**
    * If the request isn't processed show to loading bar.
    */
-  isLoading = false;
+  isLoading$: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
 
   /**
    * The licenses request failed.
    */
-  hasLoadError = false;
+  hasLoadError$: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
 
   constructor(private clarinLicenseService: ClarinLicenseDataService) { }
 
@@ -55,8 +55,8 @@ export class ClarinAllLicensesPageComponent implements OnInit {
   }
 
   loadAllLicenses() {
-    this.isLoading = true;
-    this.hasLoadError = false;
+    this.isLoading$.next(true);
+    this.hasLoadError$.next(false);
 
     const options = new FindListOptions();
     options.currentPage = 0;
@@ -65,11 +65,11 @@ export class ClarinAllLicensesPageComponent implements OnInit {
     return this.clarinLicenseService.findAll(options, false)
       .pipe(getFirstCompletedRemoteData())
       .subscribe((rd: RemoteData<PaginatedList<ClarinLicense>>) => {
-        this.isLoading = false;
+        this.isLoading$.next(false);
         if (rd.hasSucceeded) {
           this.licensesRD$.next(this.filterLicensesByLicenseLabel(rd.payload?.page));
         } else {
-          this.hasLoadError = true;
+          this.hasLoadError$.next(true);
         }
       });
   }
