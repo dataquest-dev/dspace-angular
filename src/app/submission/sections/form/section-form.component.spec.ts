@@ -327,6 +327,7 @@ describe('SubmissionSectionFormComponent test suite', () => {
         'dc.title': [new FormFieldMetadataValueObject('test')],
       };
       compAsAny.formData = {};
+      compAsAny.sectionMetadata = ['dc.title'];
       compAsAny.sectionData.data = {
         'dc.title': [new FormFieldMetadataValueObject('test')],
       };
@@ -341,6 +342,7 @@ describe('SubmissionSectionFormComponent test suite', () => {
         'dc.title': [new FormFieldMetadataValueObject('test')],
       };
       compAsAny.formData = newSectionData;
+      compAsAny.sectionMetadata = ['dc.title'];
       compAsAny.sectionData.data = {
         'dc.title': [new FormFieldMetadataValueObject('test')],
       };
@@ -357,6 +359,81 @@ describe('SubmissionSectionFormComponent test suite', () => {
       compAsAny.formData = newSectionData;
       compAsAny.sectionMetadata = [];
       expect(comp.hasMetadataEnrichment(newSectionData)).toBeFalsy();
+    });
+
+    it('should not rebuild the form because of metadata the form does not have', () => {
+      spyOn(comp, 'initForm');
+      const title = [new FormFieldMetadataValueObject('test')];
+      comp.sectionData.data = { 'dc.title': title };
+      comp.sectionData.errorsToShow = [];
+      compAsAny.formConfig = testFormConfiguration;
+      compAsAny.formData = { 'dc.title': title };
+      compAsAny.sectionMetadata = ['dc.title', 'dc.contributor'];
+
+      comp.updateForm({
+        data: { 'dc.title': title, 'local.files.count': [new FormFieldMetadataValueObject('1')] }, errorsToShow: [],
+      } as any);
+
+      expect(comp.initForm).not.toHaveBeenCalled();
+    });
+
+    it('should rebuild a form with a relationship field because of metadata the form does not have', () => {
+      compAsAny.formConfig = { rows: [{ fields: [{ selectableRelationship: { relationshipType: 'isAuthorOfPublication' } }] }] };
+      compAsAny.formData = {};
+      compAsAny.sectionMetadata = [];
+
+      expect(comp.hasMetadataEnrichment({ 'dspace.entity.type': [new FormFieldMetadataValueObject('Publication')] })).toBeTrue();
+    });
+
+    it('should rebuild a form with a group of fields because of metadata the form does not have', () => {
+      compAsAny.formConfig = { rows: [{ fields: [{ rows: [{ fields: [] }] }] }] };
+      compAsAny.formData = {};
+      compAsAny.sectionMetadata = ['dc.contributor.author'];
+
+      expect(comp.hasMetadataEnrichment({ 'dc.contributor.affiliation': [new FormFieldMetadataValueObject('UFAL')] })).toBeTrue();
+    });
+
+    it('should rebuild the form when the server removed one of two values with the same text', () => {
+      spyOn(comp, 'initForm');
+      const smith = new FormFieldMetadataValueObject('Smith');
+      comp.sectionData.data = { 'dc.contributor': [smith, smith] };
+      comp.sectionData.errorsToShow = [];
+      compAsAny.formConfig = testFormConfiguration;
+      compAsAny.formData = { 'dc.contributor': [smith, smith] };
+      compAsAny.sectionMetadata = ['dc.contributor'];
+
+      comp.updateForm({ data: { 'dc.contributor': [smith] }, errorsToShow: [] } as any);
+
+      expect(comp.initForm).toHaveBeenCalled();
+    });
+
+    it('should rebuild the form when the server removed a value that the form still shows', () => {
+      spyOn(comp, 'initForm');
+      const title = [new FormFieldMetadataValueObject('test')];
+      const contributor = [new FormFieldMetadataValueObject('Smith')];
+      comp.sectionData.data = { 'dc.title': title, 'dc.contributor': contributor };
+      comp.sectionData.errorsToShow = [];
+      compAsAny.formConfig = testFormConfiguration;
+      compAsAny.formData = { 'dc.title': title, 'dc.contributor': contributor };
+      compAsAny.sectionMetadata = ['dc.title', 'dc.contributor'];
+
+      comp.updateForm({ data: { 'dc.title': title }, errorsToShow: [] } as any);
+
+      expect(comp.initForm).toHaveBeenCalled();
+    });
+
+    it('should not rebuild the form because of a value that was not saved yet', () => {
+      spyOn(comp, 'initForm');
+      const title = [new FormFieldMetadataValueObject('test')];
+      comp.sectionData.data = {};
+      comp.sectionData.errorsToShow = [];
+      compAsAny.formConfig = testFormConfiguration;
+      compAsAny.formData = { 'dc.title': title, 'dc.contributor': [new FormFieldMetadataValueObject('Smith')] };
+      compAsAny.sectionMetadata = ['dc.title', 'dc.contributor'];
+
+      comp.updateForm({ data: { 'dc.title': title }, errorsToShow: [] } as any);
+
+      expect(comp.initForm).not.toHaveBeenCalled();
     });
 
     describe('inCurrentSubmissionScope', () => {

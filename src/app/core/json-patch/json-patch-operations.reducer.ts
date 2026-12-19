@@ -206,7 +206,7 @@ function rollbackOperations(state: JsonPatchOperationsState, action: RollbacktPa
  *    the new state.
  */
 function deletePendingOperations(state: JsonPatchOperationsState, action: DeletePendingJsonPatchOperationsAction): JsonPatchOperationsState {
-  return null;
+  return initialState;
 }
 
 /**
