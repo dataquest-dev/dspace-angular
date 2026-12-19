@@ -31,7 +31,7 @@
         <ds-truncatable-part [id]="dso.id" [minLines]="1">
           <p class="item-authors card-text text-muted">
             @if (dso.hasMetadata('dc.date.issued')) {
-              <span class="item-date">{{firstMetadataValue('dc.date.issued')}}</span>
+              <span class="item-date">{{firstMetadataValue('dc.date.issued', false)}}</span>
             }
             @for (author of allMetadataValues(['dc.contributor.author', 'dc.creator', 'dc.contributor.*']); track author) {
               <span>,

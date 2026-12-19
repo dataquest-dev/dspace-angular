@@ -607,6 +607,23 @@ describe('ClarinLicenseTableComponent', () => {
 
       expect(usageSpy).toHaveBeenCalledTimes(2);
     });
+
+    it('should use the licenses of all pages to find the labels in use', () => {
+      const licenseWithLabel = (id: number) => Object.assign(new ClarinLicense(), {
+        clarinLicenseLabel: Object.assign(new ClarinLicenseLabel(), { id }),
+      });
+      const searchBy = (component as any).clarinLicenseService.searchBy;
+      searchBy.calls.reset();
+      searchBy.and.callFake((_: string, options: any) => createSuccessfulRemoteDataObject$(buildPaginatedList(
+        new PageInfo({ elementsPerPage: 1, totalElements: 2, totalPages: 2, currentPage: options.currentPage }),
+        [licenseWithLabel(options.currentPage === 1 ? 11 : 22)])));
+
+      (component as any).loadAllLicensesForUsage();
+
+      expect(searchBy.calls.allArgs().map((args: any[]) => args[1].currentPage)).toEqual([1, 2]);
+      expect(component.isLabelInUse(Object.assign(new ClarinLicenseLabel(), { id: 11 }))).toBeTrue();
+      expect(component.isLabelInUse(Object.assign(new ClarinLicenseLabel(), { id: 22 }))).toBeTrue();
+    });
   });
 
   it('should reset pagination to page 1 when the search term changes', () => {

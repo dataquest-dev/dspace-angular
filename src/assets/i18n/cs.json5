@@ -5504,9 +5504,6 @@
   // "item.preview.dc.description.abstract": "Abstract:",
   "item.preview.dc.description.abstract": "Abstrakt:",
 
-  // "item.preview.dc.identifier.other": "Other identifier:",
-  "item.preview.dc.identifier.other": "Další identifikátor:",
-
   // "item.preview.dc.language.iso": "Language:",
   "item.preview.dc.language.iso": "Jazyk:",
 
@@ -6489,6 +6486,9 @@
 
   // "menu.section.icon.pin": "Pin sidebar",
   "menu.section.icon.pin": "Připnout postranní panel",
+
+  // "menu.section.icon.update_config": "Update Configuration menu section",
+  "menu.section.icon.update_config": "Sekce menu pro úpravu konfigurace",
 
   // "menu.section.icon.unpin": "Unpin sidebar",
   "menu.section.icon.unpin": "Odepnout postranní panel",
@@ -11258,8 +11258,8 @@
   // "admin.update-config.file.no-name": "[No Name]",
   "admin.update-config.file.no-name": "[Bez názvu]",
 
-  // "admin.update-config.help.allowed-files.description": "Only XML files in the config-be directory can be edited for security reasons:",
-  "admin.update-config.help.allowed-files.description": "Pouze XML soubory v adresáři config-be mohou být editovány z bezpečnostních důvodů:",
+  // "admin.update-config.help.allowed-files.description": "Only configuration files in the server configuration directory can be edited for security reasons:",
+  "admin.update-config.help.allowed-files.description": "Z bezpečnostních důvodů lze upravovat pouze konfigurační soubory v adresáři konfigurace serveru:",
 
   // "admin.update-config.help.allowed-files.title": "Editable Files",
   "admin.update-config.help.allowed-files.title": "Editovatelné soubory",

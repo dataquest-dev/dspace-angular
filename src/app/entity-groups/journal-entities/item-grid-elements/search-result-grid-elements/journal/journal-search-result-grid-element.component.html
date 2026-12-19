@@ -33,11 +33,11 @@
         <p
           class="item-publisher card-text text-muted">
           <ds-truncatable-part [id]="dso.id" [minLines]="1">
-            <span class="item-editor">{{firstMetadataValue('creativework.editor')}}</span>
+            <span class="item-editor">{{firstMetadataValue('creativework.editor', false)}}</span>
             @if (dso.hasMetadata('creativework.publisher')) {
               <span class="item-publisher">
                 <span>, </span>
-                {{firstMetadataValue('creativework.publisher')}}
+                {{firstMetadataValue('creativework.publisher', false)}}
               </span>
             }
           </ds-truncatable-part>
