@@ -272,8 +272,8 @@ jobs:
 
           # ---------------------------------------------------------------
           # Why a one-off `docker compose run` instead of `docker exec $DNAME migrate`:
-          # The dspace entrypoint auto-runs `dspace database migrate` (WITHOUT `ignored`)
-          # and then starts the REST webapp. On a freshly imported dump the
+          # The dspace entrypoint of an overlay may auto-run `dspace database migrate` (WITHOUT
+          # `ignored`) and then start the REST webapp. On a freshly imported dump the
           # "Ignored" XMLWorkflow migrations are NOT applied, so the webapp boots against
           # an un-migrated DB, crashes, and (with the restart policy) the container
           # restarts. That restart SIGKILLs any `docker exec` running inside it -> the
