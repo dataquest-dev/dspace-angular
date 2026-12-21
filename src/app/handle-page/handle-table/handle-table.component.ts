@@ -20,6 +20,7 @@ import {
 } from 'rxjs';
 import {
   distinctUntilChanged,
+  filter,
   map,
   switchMap,
   take,
@@ -340,14 +341,13 @@ export class HandleTableComponent implements OnInit, OnDestroy {
     });
 
     // check response
-    this.requestService.getByUUID(requestId)
+    this.deleteChecksSub.add(this.requestService.getByUUID(requestId)
+      .pipe(
+        // wait for the response, the request emits also before it and after it
+        filter(info => isNotEmpty(info?.response?.statusCode)),
+        take(1),
+      )
       .subscribe(info => {
-        // if is empty
-        if (!isNotEmpty(info) || !isNotEmpty(info.response) || !isNotEmpty(info.response.statusCode)) {
-          // do nothing - in another subscription should be data
-          return;
-        }
-
         if (info.response.statusCode.toString().startsWith(SUCCESSFUL_RESPONSE_START_CHAR)) {
           this.notificationsService.success(null, this.translateService.get('handle-table.delete-handle.notify.successful'));
         } else {
@@ -362,7 +362,7 @@ export class HandleTableComponent implements OnInit, OnDestroy {
 
           this.notificationsService.error(null, errorMessage);
         }
-      });
+      }));
   }
 
   /**
@@ -377,10 +377,13 @@ export class HandleTableComponent implements OnInit, OnDestroy {
     const refreshTimeout = 20;
 
     this.isLoading = true;
+    // All checks of this delete. The first one that finds the handle removed stops the others.
+    const checksSub = new Subscription();
+    this.deleteChecksSub.add(checksSub);
     const interval = setInterval( () => {
       let isHandleInTable = false;
       // Load handle from the DB
-      this.deleteChecksSub.add(this.handleDataService.findAll( {
+      checksSub.add(this.handleDataService.findAll( {
         currentPage: this.options.currentPage,
         elementsPerPage: this.options.pageSize,
       }, false,
@@ -395,10 +398,12 @@ export class HandleTableComponent implements OnInit, OnDestroy {
 
         // reload table if the handle was removed from the database
         if (!isHandleInTable) {
-          this.switchSelectedHandle(deletedHandleId);
+          checksSub.unsubscribe();
+          if (this.selectedHandle === deletedHandleId) {
+            this.selectedHandle = null;
+          }
           this.getAllHandles();
           this.cdr.detectChanges();
-          clearInterval(interval);
         }
       }));
 
@@ -406,11 +411,11 @@ export class HandleTableComponent implements OnInit, OnDestroy {
       if (counter === ( refreshTimeout * 1000 ) / 250) {
         this.isLoading = false;
         this.cdr.detectChanges();
-        clearInterval(interval);
+        checksSub.unsubscribe();
       }
       counter++;
     }, 250 );
-    this.deleteChecksSub.add(() => clearInterval(interval));
+    checksSub.add(() => clearInterval(interval));
   }
 
   /**

@@ -273,6 +273,55 @@ describe('HandleTableComponent', () => {
     discardPeriodicTasks();
   }));
 
+  it('should reload the table once and keep the handle unselected when two checks after a delete overlap', fakeAsync(() => {
+    const checks$ = [new Subject<RemoteData<PaginatedList<Handle>>>(), new Subject<RemoteData<PaginatedList<Handle>>>()];
+    const withoutDeleted = createSuccessfulRemoteDataObject(buildPaginatedList(new PageInfo(), [otherMockHandle]));
+    component.ngOnInit();
+    component.switchSelectedHandle(selectedHandleId);
+    (handleDataService.findAll as jasmine.Spy).and.returnValues(...checks$);
+    const loadTable = spyOn(component, 'getAllHandles');
+    spyOn((component as any).cdr, 'detectChanges');
+    component.refreshTableAfterDelete(selectedHandleId);
+    tick(500);
+
+    checks$.forEach((check$) => check$.next(withoutDeleted));
+
+    expect(component.selectedHandle).toBeNull();
+    expect(loadTable).toHaveBeenCalledTimes(1);
+    discardPeriodicTasks();
+  }));
+
+  it('should report the result of a delete only once', () => {
+    const request$ = new Subject<any>();
+    (requestService.getByUUID as jasmine.Spy).and.returnValue(request$);
+    spyOn(component, 'refreshTableAfterDelete');
+    const success = notificationService.success;
+    component.ngOnInit();
+    component.switchSelectedHandle(selectedHandleId);
+    component.deleteHandles();
+
+    request$.next(undefined);
+    expect(success).not.toHaveBeenCalled();
+    request$.next({ response: { statusCode: 204 } });
+    request$.next({ response: { statusCode: 204 } });
+
+    expect(success).toHaveBeenCalledTimes(1);
+  });
+
+  it('should stop waiting for the result of a delete when the page is left', () => {
+    const request$ = new Subject<any>();
+    (requestService.getByUUID as jasmine.Spy).and.returnValue(request$);
+    spyOn(component, 'refreshTableAfterDelete');
+    component.ngOnInit();
+    component.switchSelectedHandle(selectedHandleId);
+    component.deleteHandles();
+    expect(request$.observed).toBeTrue();
+
+    component.ngOnDestroy();
+
+    expect(request$.observed).toBeFalse();
+  });
+
   it('should not allow to have two or more selected handles', () => {
     const firstId = 1;
     const secondId = 2;
