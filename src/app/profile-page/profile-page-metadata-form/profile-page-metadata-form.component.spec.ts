@@ -183,10 +183,14 @@ describe('ProfilePageMetadataFormComponent', () => {
         expect(notificationsService.error).toHaveBeenCalledTimes(1);
       });
 
-      it('should keep the typed values after an error, so the user can try again', () => {
+      it('should enable the same form again after an error, so the user can try again', () => {
+        const formGroup = component.formGroup;
+
         patchResponse$.next(createFailedRemoteDataObject());
 
-        expect(component.formGroup.get('firstname').value).toEqual('Johnny');
+        expect(component.formGroup).toBe(formGroup);
+        expect(formGroup.get('firstname').enabled).toEqual(true);
+        expect(formGroup.get('email').enabled).toEqual(false);
         expect(component.updateProfile()).toEqual(true);
         expect(epersonService.patch).toHaveBeenCalledTimes(2);
       });

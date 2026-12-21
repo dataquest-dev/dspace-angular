@@ -223,6 +223,8 @@ export class ProfilePageMetadataFormComponent implements OnInit {
       this.epersonService.patch(updatedUser, this.changeAnalyzer.diff(this.user, updatedUser)).pipe(
         getFirstCompletedRemoteData(),
       ).subscribe((userRD) => {
+        this.formGroup.enable();
+        this.formGroup.get('email').disable();
         if (userRD.hasSucceeded) {
           this.user = userRD.payload;
           this.setFormValues();
@@ -231,8 +233,6 @@ export class ProfilePageMetadataFormComponent implements OnInit {
             this.translate.instant(this.NOTIFICATION_PREFIX + 'success.content'),
           );
         } else {
-          // enable the form again, with the values the user has typed
-          this.formGroup = this.formBuilderService.createFormGroup(this.formModel);
           this.notificationsService.error(
             this.translate.instant(this.NOTIFICATION_PREFIX + 'error.title'),
             this.translate.instant(this.NOTIFICATION_PREFIX + 'error.content'),
