@@ -13,15 +13,22 @@ import {
   TranslateService,
 } from '@ngx-translate/core';
 import cloneDeep from 'lodash/cloneDeep';
-import { of } from 'rxjs';
+import {
+  of,
+  Subject,
+} from 'rxjs';
 
 import { ConfigurationDataService } from '../../core/data/configuration-data.service';
+import { RemoteData } from '../../core/data/remote-data';
 import { EPersonDataService } from '../../core/eperson/eperson-data.service';
 import { EPerson } from '../../core/eperson/models/eperson.model';
 import { FormBuilderService } from '../../shared/form/builder/form-builder.service';
 import { FormComponent } from '../../shared/form/form.component';
 import { NotificationsService } from '../../shared/notifications/notifications.service';
-import { createSuccessfulRemoteDataObject$ } from '../../shared/remote-data.utils';
+import {
+  createFailedRemoteDataObject,
+  createSuccessfulRemoteDataObject,
+} from '../../shared/remote-data.utils';
 import { VarDirective } from '../../shared/utils/var.directive';
 import { ProfilePageMetadataFormComponent } from './profile-page-metadata-form.component';
 
@@ -32,9 +39,12 @@ describe('ProfilePageMetadataFormComponent', () => {
   let user;
 
   let epersonService;
+  let patchResponse$: Subject<RemoteData<EPerson>>;
   let notificationsService;
   let translate;
   let configurationDataService;
+
+  const operations = [{ op: 'replace', path: '/metadata/eperson.firstname/0/value', value: 'Johnny' }];
 
   function init() {
     user = Object.assign(new EPerson(), {
@@ -61,8 +71,10 @@ describe('ProfilePageMetadataFormComponent', () => {
       },
     });
 
+    patchResponse$ = new Subject();
     epersonService = jasmine.createSpyObj('epersonService', {
-      update: createSuccessfulRemoteDataObject$(user),
+      createPatchFromCache: of(operations),
+      patch: patchResponse$,
     });
     notificationsService = jasmine.createSpyObj('notificationsService', {
       success: {},
@@ -129,8 +141,8 @@ describe('ProfilePageMetadataFormComponent', () => {
         expect(result).toEqual(false);
       });
 
-      it('should not call epersonService.update', () => {
-        expect(epersonService.update).not.toHaveBeenCalled();
+      it('should not send a patch', () => {
+        expect(epersonService.patch).not.toHaveBeenCalled();
       });
     });
 
@@ -149,8 +161,32 @@ describe('ProfilePageMetadataFormComponent', () => {
         expect(result).toEqual(true);
       });
 
-      it('should call epersonService.update', () => {
-        expect(epersonService.update).toHaveBeenCalledWith(newUser);
+      it('should send the change to the server right away', () => {
+        expect(epersonService.createPatchFromCache).toHaveBeenCalledWith(newUser);
+        expect(epersonService.patch).toHaveBeenCalledOnceWith(newUser, operations);
+      });
+
+      it('should show the success notification only after the server has answered', () => {
+        expect(notificationsService.success).not.toHaveBeenCalled();
+
+        patchResponse$.next(createSuccessfulRemoteDataObject(newUser));
+
+        expect(notificationsService.success).toHaveBeenCalledTimes(1);
+        expect(component.user).toEqual(newUser);
+      });
+
+      it('should show an error notification when the server refuses the change', () => {
+        patchResponse$.next(createFailedRemoteDataObject());
+
+        expect(notificationsService.success).not.toHaveBeenCalled();
+        expect(notificationsService.error).toHaveBeenCalledTimes(1);
+        expect(component.formGroup.get('firstname').value).toEqual('John');
+      });
+
+      it('should not send the change twice while the first request is running', () => {
+        component.updateProfile();
+
+        expect(epersonService.patch).toHaveBeenCalledTimes(1);
       });
     });
   });

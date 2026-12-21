@@ -13,15 +13,17 @@ import {
 } from '@ng-dynamic-forms/core';
 import { TranslateService } from '@ngx-translate/core';
 import cloneDeep from 'lodash/cloneDeep';
+import {
+  finalize,
+  switchMap,
+  take,
+} from 'rxjs/operators';
 
 import { LangConfig } from '../../../config/lang-config.interface';
 import { environment } from '../../../environments/environment';
 import { EPersonDataService } from '../../core/eperson/eperson-data.service';
 import { EPerson } from '../../core/eperson/models/eperson.model';
-import {
-  getFirstSucceededRemoteData,
-  getRemoteDataPayload,
-} from '../../core/shared/operators';
+import { getFirstCompletedRemoteData } from '../../core/shared/operators';
 import {
   hasValue,
   isNotEmpty,
@@ -123,6 +125,11 @@ export class ProfilePageMetadataFormComponent implements OnInit {
    */
   activeLangs: LangConfig[];
 
+  /**
+   * True while a change is on its way to the server
+   */
+  private saving = false;
+
   constructor(protected formBuilderService: FormBuilderService,
               protected translate: TranslateService,
               protected epersonService: EPersonDataService,
@@ -213,17 +220,28 @@ export class ProfilePageMetadataFormComponent implements OnInit {
       }
     });
 
-    if (changed) {
-      this.epersonService.update(Object.assign(cloneDeep(this.user), { metadata: newMetadata })).pipe(
-        getFirstSucceededRemoteData(),
-        getRemoteDataPayload(),
-      ).subscribe((user) => {
-        this.user = user;
-        this.setFormValues();
-        this.notificationsService.success(
-          this.translate.instant(this.NOTIFICATION_PREFIX + 'success.title'),
-          this.translate.instant(this.NOTIFICATION_PREFIX + 'success.content'),
-        );
+    if (changed && !this.saving) {
+      this.saving = true;
+      const updatedUser = Object.assign(cloneDeep(this.user), { metadata: newMetadata });
+      this.epersonService.createPatchFromCache(updatedUser).pipe(
+        take(1),
+        switchMap((operations) => this.epersonService.patch(updatedUser, operations)),
+        getFirstCompletedRemoteData(),
+        finalize(() => this.saving = false),
+      ).subscribe((userRD) => {
+        if (userRD.hasSucceeded) {
+          this.user = userRD.payload;
+          this.setFormValues();
+          this.notificationsService.success(
+            this.translate.instant(this.NOTIFICATION_PREFIX + 'success.title'),
+            this.translate.instant(this.NOTIFICATION_PREFIX + 'success.content'),
+          );
+        } else {
+          this.notificationsService.error(
+            this.translate.instant(this.NOTIFICATION_PREFIX + 'error.title'),
+            this.translate.instant(this.NOTIFICATION_PREFIX + 'error.content'),
+          );
+        }
       });
     }
 

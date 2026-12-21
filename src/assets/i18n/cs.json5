@@ -7468,6 +7468,12 @@
   // "profile.metadata.form.label.phone": "Contact Telephone",
   "profile.metadata.form.label.phone": "Kontaktní telefon",
 
+  // "profile.metadata.form.notifications.error.content": "Your changes to the profile could not be saved.",
+  "profile.metadata.form.notifications.error.content": "Vaše změny v profilu se nepodařilo uložit.",
+
+  // "profile.metadata.form.notifications.error.title": "Error saving the profile",
+  "profile.metadata.form.notifications.error.title": "Chyba při ukládání profilu",
+
   // "profile.metadata.form.notifications.success.content": "Your changes to the profile were saved.",
   "profile.metadata.form.notifications.success.content": "Vaše změny v profilu byly uloženy.",
 
