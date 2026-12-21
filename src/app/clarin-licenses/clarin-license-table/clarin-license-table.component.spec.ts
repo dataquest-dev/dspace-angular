@@ -15,7 +15,10 @@ import {
   NgbModal,
   NgbTooltip,
 } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateModule } from '@ngx-translate/core';
+import {
+  TranslateModule,
+  TranslateService,
+} from '@ngx-translate/core';
 import {
   of,
   Subject,
@@ -237,8 +240,13 @@ describe('ClarinLicenseTableComponent', () => {
   });
 
   it('should name the license in the checkbox of its row', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { 'clarin-license.table.select.aria': 'Select license {{name}}' });
+    translate.use('en');
+    fixture.detectChanges();
+
     const checkbox = fixture.debugElement.query(By.css('tr[id^="clarin-license-row-"] input[type="checkbox"]'));
-    expect(checkbox.nativeElement.getAttribute('aria-label')).toBe('clarin-license.table.select.aria');
+    expect(checkbox.nativeElement.getAttribute('aria-label')).toBe(`Select license ${mockLicense.name}`);
   });
 
   it('should create new clarin license and reload the licenses table', () => {
