@@ -43,6 +43,11 @@ export class ClarinNavbarTopComponent implements OnInit, AfterViewInit {
   authenticatedUser = null;
 
   /**
+   * True while an administrator impersonates the authenticated user.
+   */
+  isImpersonating = false;
+
+  /**
    * Becomes true once the AAI/DiscoJuice scripts have loaded and DiscoJuice has bound its click
    * handler to the sign-on link. Until then the sign-on link is not clickable, so a click can never
    * race ahead of the (asynchronously loaded) DiscoJuice binding and be silently dropped.
@@ -67,6 +72,7 @@ export class ClarinNavbarTopComponent implements OnInit, AfterViewInit {
       this.authService.getAuthenticatedUserFromStore().subscribe((user: EPerson) => {
         this.authenticatedUser = user;
       });
+      this.isImpersonating = this.authService.isImpersonating();
     } else {
       this.authenticatedUser = null;
     }
@@ -111,5 +117,12 @@ export class ClarinNavbarTopComponent implements OnInit, AfterViewInit {
   setLanguage(language) {
     this.localeService.setCurrentLanguageCode(language);
     this.localeService.refreshAfterChangeLanguage();
+  }
+
+  /**
+   * Stop impersonating and return to the administrator.
+   */
+  stopImpersonating() {
+    this.authService.stopImpersonatingAndRefresh();
   }
 }

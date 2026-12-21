@@ -25,10 +25,12 @@ describe('ClarinNavbarTopComponent', () => {
 
   const ROOT_HREF = 'http://localhost:8080/server/api';
 
-  async function createComponent(authenticated: boolean, scriptsLoad: Promise<any>) {
+  async function createComponent(authenticated: boolean, scriptsLoad: Promise<any>, impersonating = false) {
     authService = jasmine.createSpyObj('authService', {
       isAuthenticated: of(authenticated),
       getAuthenticatedUserFromStore: of(EPersonMock),
+      isImpersonating: impersonating,
+      stopImpersonatingAndRefresh: undefined,
     });
     scriptLoader = jasmine.createSpyObj('scriptLoaderService', { load: scriptsLoad });
     halService = jasmine.createSpyObj('halEndpointService', { getRootHref: ROOT_HREF });
@@ -72,6 +74,21 @@ describe('ClarinNavbarTopComponent', () => {
     await createComponent(false, Promise.resolve());
 
     expect(component.authenticatedUser).toBeNull();
+  });
+
+  it('should stop impersonating with the button in the badge', async () => {
+    await createComponent(true, Promise.resolve(), true);
+    const button: HTMLElement = fixture.nativeElement.querySelector('.clarin-logout-badge button');
+
+    button.click();
+
+    expect(authService.stopImpersonatingAndRefresh).toHaveBeenCalled();
+  });
+
+  it('should not show the button to stop impersonating to a normally logged-in user', async () => {
+    await createComponent(true, Promise.resolve());
+
+    expect(fixture.nativeElement.querySelector('.clarin-logout-badge button')).toBeNull();
   });
 
   it('should publish the repository path the DiscoJuice script reads', async () => {
