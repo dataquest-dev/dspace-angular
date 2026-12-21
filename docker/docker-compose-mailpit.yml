@@ -6,10 +6,10 @@
 # http://www.dspace.org/license/
 #
 
-# Mail catcher for test instances. Add it after 'docker-compose-rest.yml'.
+# Mail catcher for test instances. Use it as the last compose file, so its mail settings win.
 # A test database can hold real accounts, so no mail may leave the instance:
 # the backend sends everything to Mailpit, which keeps it and never passes it on.
-# Read the mails on port MAILPIT_PORT, user "admin", password ADMIN_PASSWORD.
+# Read the mails on port MAILPIT_PORT, user "user", password USER_PASSWORD.
 services:
   dspace:
     environment:
@@ -17,9 +17,10 @@ services:
       mail__P__server__P__port: 1025
   mailpit:
     image: docker.io/axllent/mailpit:v1.35.1
+    container_name: mailpit${DSPACE_PORT:-}
     restart: unless-stopped
     environment:
-      MP_UI_AUTH: "admin:${ADMIN_PASSWORD:?}"
+      MP_UI_AUTH: "user:${USER_PASSWORD:?}"
     networks:
       - dspacenet
     ports:

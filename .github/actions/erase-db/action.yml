@@ -20,8 +20,8 @@ runs:
       env:
         INSTANCE: ${{ inputs.INSTANCE }}
       run: |
-        docker stop dspacesolr$INSTANCE dspacedb$INSTANCE dspace$INSTANCE dspace-angular$INSTANCE || true
-        docker rm   dspacesolr$INSTANCE dspacedb$INSTANCE dspace$INSTANCE dspace-angular$INSTANCE || true
+        docker stop dspacesolr$INSTANCE dspacedb$INSTANCE dspace$INSTANCE dspace-angular$INSTANCE mailpit$INSTANCE || true
+        docker rm   dspacesolr$INSTANCE dspacedb$INSTANCE dspace$INSTANCE dspace-angular$INSTANCE mailpit$INSTANCE || true
 
     - name: remove volumes
       shell: bash

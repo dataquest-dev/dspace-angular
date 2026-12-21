@@ -14,7 +14,7 @@ source $ENVFILE
 # the machine, so this `up` would fight whichever instance already owns them. When
 # INSTANCE_OVERLAY points at /opt/dspace-envs/<instance>, bring the containers up through that
 # overlay too: its `ports: !override` replaces the fixed ports with instance-scoped ones.
-COMPOSE_FILES="-f docker/docker-compose.yml -f docker/docker-compose-rest.yml -f docker/docker-compose-mailpit.yml"
+COMPOSE_FILES="-f docker/docker-compose.yml -f docker/docker-compose-rest.yml"
 if [[ -n "$INSTANCE_OVERLAY" ]]; then
     COMPOSE_FILES="$COMPOSE_FILES -f $INSTANCE_OVERLAY/docker-compose-rest.yml -f $INSTANCE_OVERLAY/docker-compose.yml"
     # Optional settings of this instance only, e.g. https behind a gateway. Last, so its values win.
@@ -23,6 +23,8 @@ if [[ -n "$INSTANCE_OVERLAY" ]]; then
     fi
     echo "Using instance overlay: [$INSTANCE_OVERLAY]"
 fi
+# After the overlay, so no setting of the instance can send mail to real people.
+COMPOSE_FILES="$COMPOSE_FILES -f docker/docker-compose-mailpit.yml"
 echo "Compose files: [$COMPOSE_FILES]"
 
 # docker-compose does not pull those that have `build` section?!
