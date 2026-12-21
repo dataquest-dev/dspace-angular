@@ -1,4 +1,8 @@
 import {
+  ChangeDetectionStrategy,
+  Component,
+} from '@angular/core';
+import {
   ComponentFixture,
   TestBed,
 } from '@angular/core/testing';
@@ -43,6 +47,7 @@ import { ItemRequest } from '../../../../../core/shared/item-request.model';
 import { TranslateLoaderMock } from '../../../../../shared/mocks/translate-loader.mock';
 import {
   createNoContentRemoteDataObject,
+  createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
 } from '../../../../../shared/remote-data.utils';
 import { AuthServiceStub } from '../../../../../shared/testing/auth-service.stub';
@@ -79,6 +84,18 @@ const APPROVED_REQUEST = Object.assign(new ItemRequest(), {
   allfiles: true,
   accessToken: 'approved-token',
 });
+
+// The item page has the OnPush strategy too
+@Component({
+  template: '<ds-file-description [fileInput]="file"></ds-file-description>',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    FileDescriptionComponent,
+  ],
+})
+class OnPushHostComponent {
+  file: MetadataBitstream;
+}
 
 describe('FileDescriptionComponent', () => {
   let component: FileDescriptionComponent;
@@ -450,6 +467,23 @@ describe('FileDescriptionComponent', () => {
         fixture.detectChanges();
         expect(findHtmlPreview).toHaveBeenCalledTimes(1);
         expect(content().textContent).toEqual('text');
+      });
+
+      it('shows the content as soon as the response comes', () => {
+        const response$ = new Subject<RemoteData<MetadataBitstream>>();
+        findHtmlPreview.and.returnValue(response$);
+        const host = TestBed.createComponent(OnPushHostComponent);
+        host.componentInstance.file = component.fileInput;
+        host.detectChanges();
+        host.nativeElement.querySelector('a.preview-btn').click();
+        host.detectChanges();
+
+        response$.next(createSuccessfulRemoteDataObject(Object.assign(new MetadataBitstream(), {
+          fileInfo: [Object.assign(new FileInfo(), { content: '<p class="html-content">text</p>' })],
+        })));
+        host.detectChanges();
+
+        expect(host.nativeElement.querySelector('.html-content')?.textContent).toEqual('text');
       });
 
       it('says that there is no preview only after the server returned none', () => {

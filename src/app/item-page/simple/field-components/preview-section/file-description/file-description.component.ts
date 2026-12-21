@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import {
   AfterViewInit,
+  ChangeDetectorRef,
   Component,
   ElementRef,
   Input,
@@ -115,7 +116,8 @@ export class FileDescriptionComponent implements OnInit, OnDestroy, AfterViewIni
               private authDataService: AuthorizationDataService,
               private fileService: FileService,
               private configService: ConfigurationDataService,
-              private metadataBitstreamService: MetadataBitstreamDataService) { }
+              private metadataBitstreamService: MetadataBitstreamDataService,
+              private changeDetector: ChangeDetectorRef) { }
 
   ngOnInit(): void {
     this.configService.findByPropertyName('lr.help.mail')
@@ -306,6 +308,8 @@ export class FileDescriptionComponent implements OnInit, OnDestroy, AfterViewIni
     ).subscribe((fileRD: RemoteData<MetadataBitstream>) => {
       this.previewLoading = false;
       this.htmlContent = fileRD.payload?.fileInfo?.[0]?.content;
+      // the item page has the OnPush strategy, so the response alone does not refresh the panel
+      this.changeDetector.markForCheck();
     }));
   }
 
