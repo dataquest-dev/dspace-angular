@@ -39,6 +39,10 @@ import { enableProdMode } from '@angular/core';
 
 import { environment } from './src/environments/environment';
 import { createProxyMiddleware } from 'http-proxy-middleware';
+import {
+  getCmdiPath,
+  isCmdiRequest,
+} from './src/app/shared/cmdi-request.util';
 import { hasValue } from './src/app/shared/empty.util';
 import { UIServerConfig } from './src/config/ui-server-config.interface';
 import bootstrap from './src/main.server';
@@ -179,6 +183,19 @@ export function app() {
     // strip the UI namespace prefix; collapse any leading double slash it may leave (e.g. nameSpace '/repository')
     pathRewrite: path => path.replace(environment.ui.nameSpace, '/').replace(/^\/{2,}/, '/'),
     changeOrigin: true,
+  }));
+
+  /**
+   * Proxy the CMDI metadata of a handle, for clients that ask for CMDI and not for the page
+   */
+  router.get('/handle/*', createProxyMiddleware((_, req) => isCmdiRequest(req), {
+    target: `${REST_BASE_URL}`,
+    pathRewrite: (_, req) => getCmdiPath(req),
+    changeOrigin: true,
+    // The same address is also the page, a cache must not mix them
+    onProxyRes: (proxyRes) => {
+      proxyRes.headers.vary = [proxyRes.headers.vary, 'Accept'].filter(hasValue).join(', ');
+    },
   }));
 
   /**
