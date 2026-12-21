@@ -1,4 +1,7 @@
-import { Injector } from '@angular/core';
+import {
+  EnvironmentInjector,
+  Injector,
+} from '@angular/core';
 import {
   fakeAsync,
   TestBed,
@@ -427,6 +430,18 @@ describe('MatomoService', () => {
         consent(true);
         service.markAsError();
         download();
+
+        expect(result).toBe(url);
+      });
+
+      it('should not hold a download when Matomo is disabled and the visitor consents', () => {
+        configService.findByPropertyName.withArgs(MATOMO_ENABLED).and.returnValue(
+          createSuccessfulRemoteDataObject$(Object.assign(new ConfigurationProperty(), { values: ['false'] })));
+        const disabledService = TestBed.runInInjectionContext(() => new MatomoService(TestBed.inject(EnvironmentInjector)));
+        disabledService.init();
+        disabledService.changeMatomoConsent(true);
+
+        disabledService.appendVisitorIdToDownload(url).subscribe((value: string) => result = value);
 
         expect(result).toBe(url);
       });

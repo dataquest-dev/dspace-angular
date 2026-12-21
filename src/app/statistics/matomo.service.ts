@@ -135,6 +135,9 @@ export class MatomoService {
             this.matomoInitializer = runInInjectionContext(this.injector, () => inject(MatomoInitializerService));
             this.trackerConfig = { siteId, trackerUrl };
             this.initializeTrackerIfReady();
+          } else {
+            // Matomo will never load, so a download must not wait for it.
+            this.markAsError();
           }
         });
     }
