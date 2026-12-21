@@ -463,6 +463,9 @@ describe('FileDescriptionComponent', () => {
         response$.next(createNoContentRemoteDataObject());
         fixture.detectChanges();
         expect(panel().textContent).toContain('item.preview.no-preview');
+
+        previewButton().click();
+        expect(findHtmlPreview).withContext('closing the panel sent the request again').toHaveBeenCalledTimes(1);
       });
     });
 

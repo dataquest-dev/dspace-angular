@@ -291,7 +291,7 @@ export class FileDescriptionComponent implements OnInit, OnDestroy, AfterViewIni
 
   public togglePreview() {
     this.previewCollapsed = !this.previewCollapsed;
-    if (this.isHtml() && this.hasNoPreview() && !this.previewLoading) {
+    if (!this.previewCollapsed && this.isHtml() && this.hasNoPreview() && !this.previewLoading) {
       this.loadHtmlPreview();
     }
   }
