@@ -5,6 +5,6 @@
  */
 export function addNameSpaceToRobotsTxt(robotsTxt: string, nameSpace: string): string {
   const prefix = nameSpace.replace(/\/$/, '');
-  // The rule for the whole UI, "Disallow: /", has to cover also the namespace without the slash at the end
-  return prefix ? robotsTxt.replace(/^(Allow|Disallow): (\/$|(?=\/))/gm, `$1: ${prefix}`) : robotsTxt;
+  // The rules "/" and "/*..." have to cover also the namespace without the slash at the end
+  return prefix ? robotsTxt.replace(/^(Allow|Disallow): (\/$|\/(?=\*)|(?=\/))/gm, `$1: ${prefix}`) : robotsTxt;
 }

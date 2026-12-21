@@ -19,7 +19,7 @@ describe('addNameSpaceToRobotsTxt', () => {
       '# "Disallow: /search" only matches paths that start with /search',
       'Disallow: /repository/search',
       'Disallow: /repository/collections/*/search',
-      'Disallow: /repository/*?f.',
+      'Disallow: /repository*?f.',
       'User-agent: Zao',
       'Disallow: /repository',
     ]);
