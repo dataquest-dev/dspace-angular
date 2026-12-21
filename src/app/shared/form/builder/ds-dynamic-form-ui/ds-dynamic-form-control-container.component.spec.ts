@@ -532,6 +532,16 @@ describe('DsDynamicFormControlContainerComponent test suite', () => {
       expect((component as any).createFormControlComponent).not.toHaveBeenCalled();
       expect(component.announceErrorMessages).toHaveBeenCalled();
     });
+
+    it('should keep the component of a date, so the focus can move on inside of it', () => {
+      component.model = new DynamicDsDatePickerModel({ id: 'date', repeatable: false } as any);
+
+      component.ngDoCheck();
+
+      expect((component as any).destroyFormControlComponent).not.toHaveBeenCalled();
+      expect((component as any).createFormControlComponent).not.toHaveBeenCalled();
+      expect(component.announceErrorMessages).toHaveBeenCalled();
+    });
   });
 
   describe('unique id generation', () => {

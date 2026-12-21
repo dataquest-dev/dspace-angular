@@ -434,8 +434,8 @@ export class DsDynamicFormControlContainerComponent extends DynamicFormControlCo
    */
   protected forceShowErrorDetection() {
     if (this.showErrorMessages) {
-      // a group updates its own inputs; re-creating it would drop the input the user is typing in
-      if (this.model.type !== DYNAMIC_FORM_CONTROL_TYPE_GROUP) {
+      // a group and a date update their own inputs; re-creating them would drop the input the user is in
+      if (this.model.type !== DYNAMIC_FORM_CONTROL_TYPE_GROUP && !this.isDateField) {
         this.destroyFormControlComponent();
         this.createFormControlComponent();
         this.ariaLabelPending = true;
