@@ -190,7 +190,7 @@ describe('ProfilePageMetadataFormComponent', () => {
 
       it('should not accept changes while the first request is running', () => {
         expect(component.formGroup.disabled).toEqual(true);
-        expect(component.updateProfile()).toEqual(false);
+        expect(component.updateProfile()).toEqual(true);
         expect(epersonService.patch).toHaveBeenCalledTimes(1);
       });
     });

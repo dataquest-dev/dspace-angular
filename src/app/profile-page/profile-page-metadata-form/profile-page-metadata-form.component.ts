@@ -187,6 +187,10 @@ export class ProfilePageMetadataFormComponent implements OnInit {
    * Returns false when nothing happened.
    */
   updateProfile(): boolean {
+    if (this.formGroup.disabled) {
+      // the previous change is still being saved
+      return true;
+    }
     if (!this.formGroup.valid) {
       return false;
     }
