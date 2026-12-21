@@ -255,6 +255,9 @@ export class DsDynamicAutocompleteComponent extends DsDynamicTagComponent implem
     if (typeof value === 'number' || typeof value === 'string') {
       return value;
     }
+    if (value?.value === 0) {
+      return value.value;
+    }
     return value?.value || value?.display || '';
   }
 

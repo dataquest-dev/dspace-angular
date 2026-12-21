@@ -48,6 +48,7 @@ import { MockLookupRelationService } from '../../../../../testing/lookup-relatio
 import { MockMetadataValueService } from '../../../../../testing/metadata-value-data-service.mock';
 import { createTestComponent } from '../../../../../testing/utils.test';
 import { VocabularyServiceStub } from '../../../../../testing/vocabulary-service.stub';
+import { FormFieldMetadataValueObject } from '../../../models/form-field-metadata-value.model';
 import { DsDynamicAutocompleteComponent } from './ds-dynamic-autocomplete.component';
 import { DsDynamicAutocompleteModel } from './ds-dynamic-autocomplete.model';
 
@@ -144,6 +145,31 @@ describe('DsDynamicAutocompleteComponent test suite', () => {
         expect(app).toBeDefined();
       }));
   });
+  it('should keep an initial wrapped zero on blur and emit once when cleared', () => {
+    autFixture = TestBed.createComponent(DsDynamicAutocompleteComponent);
+    autComp = autFixture.componentInstance;
+    autComp.group = AUT_TEST_GROUP;
+    autComp.model = new DsDynamicAutocompleteModel({
+      ...AUT_TEST_MODEL_CONFIG,
+      value: new FormFieldMetadataValueObject(0),
+    });
+    autFixture.detectChanges();
+
+    expect(autComp.currentValue).toBe(0);
+    const emit = spyOn(autComp.change, 'emit');
+    autComp.onBlur(new Event('blur'));
+    expect(emit).not.toHaveBeenCalled();
+    expect(autComp.model.value).toBe(0);
+
+    emit.calls.reset();
+    autComp.currentValue = '';
+    autComp.onBlur(new Event('blur'));
+
+    expect(emit).toHaveBeenCalledOnceWith('');
+    expect(autComp.model.value).toEqual('');
+    autFixture.destroy();
+  });
+
   describe('when vocabularyOptions are set', () => {
     beforeEach(() => {
 
@@ -194,6 +220,15 @@ describe('DsDynamicAutocompleteComponent test suite', () => {
       expect(autComp.currentValue).toEqual(modelValue.value);
       expect(autComp.change.emit).toHaveBeenCalled();
     }));
+
+    it('should store numeric zero when a suggestion displays Zero', () => {
+      const event = { item: Object.assign(new VocabularyEntry(), { value: 0, display: 'Zero' }), preventDefault: () => undefined };
+
+      autComp.onSelectItem(event);
+
+      expect(autComp.model.value).toBe(0);
+      expect(autComp.currentValue).toBe(0);
+    });
 
     it('should mark only the change of a picked suggestion as picked', () => {
       const pickedOnChange = [];
