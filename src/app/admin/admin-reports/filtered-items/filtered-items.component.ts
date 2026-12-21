@@ -148,11 +148,10 @@ export class FilteredItemsComponent implements OnInit {
             getFirstSucceededRemoteListPayload(),
           ).subscribe(
             (collectionsRest: Collection[]) => {
-              collectionsRest.filter(collection => collection.firstMetadataValue('dspace.entity.type') === 'Publication')
-                .forEach(collection => {
-                  const collVO = OptionVO.collection(collection.uuid, '–' + collection.name);
-                  this.collections.push(collVO);
-                });
+              collectionsRest.forEach(collection => {
+                const collVO = OptionVO.collection(collection.uuid, '–' + collection.name);
+                this.collections.push(collVO);
+              });
               this.loadingCollections$.next(false);
             },
           );
