@@ -286,6 +286,7 @@ describe('My DSpace page', () => {
     });
     cy.wait('@approve');
     cy.wait('@workflowSearch');
+    cy.get('ds-search-results-skeleton').should('not.exist');
     cy.get('ds-claimed-approved-search-result-list-element').should('not.exist');
   });
 });

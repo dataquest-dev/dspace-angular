@@ -22,6 +22,7 @@ import {
   BehaviorSubject,
   Observable,
   of,
+  Subject,
 } from 'rxjs';
 
 import {
@@ -367,6 +368,23 @@ describe('SearchComponent', () => {
       expect(searchSpy.calls.mostRecent().args[2]).toBeFalse();
     });
     expect(comp.refreshFilters.next).toHaveBeenCalledTimes(4);
+  }));
+
+  it('should ignore the reload after a workflow task when a newer search started meanwhile', fakeAsync(() => {
+    fixture.detectChanges();
+    tick(100);
+    const navigateSpy = spyOn((comp as any).router, 'navigate');
+    const searchSpy = searchServiceStub.search as jasmine.Spy;
+    const reload = new Subject<any>();
+    comp.lastSearchOptions = new PaginatedSearchOptions({ pagination: Object.assign(new PaginationComponentOptions(), { currentPage: 3 }) });
+    searchSpy.and.returnValue(reload);
+
+    comp.onContentChange(new ClaimedApprovedTaskSearchResult());
+    searchSpy.and.returnValue(mockResultsRD$);
+    comp.lastSearchOptions = new PaginatedSearchOptions({});
+    reload.next(createSuccessfulRemoteDataObject({ page: [] } as any));
+
+    expect(navigateSpy).not.toHaveBeenCalled();
   }));
 
   it('should open the previous page only when the last page is empty after a workflow task was finished', fakeAsync(() => {

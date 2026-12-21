@@ -552,7 +552,7 @@ export class SearchComponent implements OnDestroy, OnInit {
       }
     }
 
-    this.service.search(
+    const sub = this.service.search(
       searchOptionsWithHidden,
       undefined,
       this.useCachedVersionIfAvailable && !afterFinishedTask,
@@ -560,6 +560,9 @@ export class SearchComponent implements OnDestroy, OnInit {
       ...followLinks,
     ).pipe(getFirstCompletedRemoteData())
       .subscribe((results: RemoteData<SearchObjects<DSpaceObject>>) => {
+        if (afterFinishedTask && searchOptions !== this.lastSearchOptions) {
+          return;
+        }
         const page = searchOptions.pagination?.currentPage;
         if (afterFinishedTask && page > 1 && results.payload?.page?.length === 0) {
           void this.router.navigate([], { queryParams: { [`${this.paginationId}.page`]: page - 1 }, queryParamsHandling: 'merge' });
@@ -575,6 +578,9 @@ export class SearchComponent implements OnDestroy, OnInit {
         }
         this.resultsRD$.next(results);
       });
+    if (afterFinishedTask) {
+      this.subs.push(sub);
+    }
   }
 
   /**
