@@ -1044,27 +1044,32 @@ describe('SubmissionObjectEffects test suite', () => {
       expect(results).toEqual([SubmissionObjectActionTypes.SAVE_SUBMISSION_FORM_ERROR, SubmissionObjectActionTypes.SAVE_SUBMISSION_FORM_SUCCESS]);
     });
 
-    it('should give its answer to a later save of a section that has nothing left to send', () => {
-      const older = [{ ...mockSubmissionRestResponse[0], id: 'older' }];
-      const newer = [{ ...mockSubmissionRestResponse[0], id: 'newer' }];
-      const firstSection$ = new Subject<any>();
-      submissionJsonPatchOperationsServiceStub.jsonPatchByResourceID.and.returnValues(firstSection$, of(null));
-      submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType.and.returnValue(of(newer));
-      store.nextState(patches(null));
-      const saveSection = () => ({ type: SubmissionObjectActionTypes.SAVE_SUBMISSION_SECTION_FORM, payload: { submissionId, sectionId: 'traditionalpageone' } });
-      const actions$ = new Subject<any>();
-      actions = actions$;
-      const answers = [];
-      submissionObjectEffects.saveSection$.subscribe((action: any) => answers.push(action.payload.submissionObject));
-      submissionObjectEffects.saveSubmission$.subscribe();
+    [
+      { effect: 'saveSubmission$', type: SubmissionObjectActionTypes.SAVE_SUBMISSION_FORM },
+      { effect: 'saveForLaterSubmission$', type: SubmissionObjectActionTypes.SAVE_FOR_LATER_SUBMISSION_FORM },
+    ].forEach(({ effect, type }) => {
+      it(`should give the answer of ${effect} to a later save of a section that has nothing left to send`, () => {
+        const older = [{ ...mockSubmissionRestResponse[0], id: 'older' }];
+        const newer = [{ ...mockSubmissionRestResponse[0], id: 'newer' }];
+        const firstSection$ = new Subject<any>();
+        submissionJsonPatchOperationsServiceStub.jsonPatchByResourceID.and.returnValues(firstSection$, of(null));
+        submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType.and.returnValue(of(newer));
+        store.nextState(patches(null));
+        const saveSection = () => ({ type: SubmissionObjectActionTypes.SAVE_SUBMISSION_SECTION_FORM, payload: { submissionId, sectionId: 'traditionalpageone' } });
+        const actions$ = new Subject<any>();
+        actions = actions$;
+        const answers = [];
+        submissionObjectEffects.saveSection$.subscribe((action: any) => answers.push(action.payload.submissionObject));
+        submissionObjectEffects[effect].subscribe();
 
-      actions$.next(saveSection());
-      actions$.next({ type: SubmissionObjectActionTypes.SAVE_SUBMISSION_FORM, payload: { submissionId } });
-      actions$.next(saveSection());
-      firstSection$.next(older);
-      firstSection$.complete();
+        actions$.next(saveSection());
+        actions$.next({ type, payload: { submissionId } });
+        actions$.next(saveSection());
+        firstSection$.next(older);
+        firstSection$.complete();
 
-      expect(answers).toEqual([newer]);
+        expect(answers).toEqual([newer]);
+      });
     });
 
     it('should not ignore a Deposit of another submission', () => {
