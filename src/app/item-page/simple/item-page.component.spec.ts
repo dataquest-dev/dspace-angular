@@ -18,7 +18,10 @@ import {
   TranslateLoader,
   TranslateModule,
 } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import {
+  BehaviorSubject,
+  of,
+} from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { NotifyInfoService } from '../../core/coar-notify/notify-info/notify-info.service';
@@ -394,6 +397,8 @@ describe('ItemPageComponent tombstone', () => {
 describe('ItemPageComponent with signposting disabled', () => {
   let signpostingDataService: jasmine.SpyObj<SignpostingDataService>;
   let serverResponseService: jasmine.SpyObj<ServerResponseService>;
+  let linkHeadService: jasmine.SpyObj<LinkHeadService>;
+  let coarEnabled$: BehaviorSubject<boolean>;
 
   beforeEach(waitForAsync(() => {
     environment.signpostingEnabled = false;
@@ -404,6 +409,8 @@ describe('ItemPageComponent with signposting disabled', () => {
     serverResponseService = jasmine.createSpyObj('ServerResponseService', {
       setHeader: jasmine.createSpy('setHeader'),
     });
+    linkHeadService = jasmine.createSpyObj('LinkHeadService', ['addTag', 'removeTag']);
+    coarEnabled$ = new BehaviorSubject(false);
 
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot({
@@ -427,13 +434,13 @@ describe('ItemPageComponent with signposting disabled', () => {
         },
         { provide: ServerResponseService, useValue: serverResponseService },
         { provide: SignpostingDataService, useValue: signpostingDataService },
-        { provide: LinkHeadService, useValue: jasmine.createSpyObj('LinkHeadService', ['addTag', 'removeTag']) },
+        { provide: LinkHeadService, useValue: linkHeadService },
         {
           provide: NotifyInfoService,
           useValue: jasmine.createSpyObj('NotifyInfoService', {
             getInboxRelationLink: 'http://www.w3.org/ns/ldp#inbox',
-            isCoarConfigEnabled: of(false),
-            getCoarLdnLocalInboxUrls: of([]),
+            isCoarConfigEnabled: coarEnabled$,
+            getCoarLdnLocalInboxUrls: of(['http://inbox.org']),
           }),
         },
         { provide: PLATFORM_ID, useValue: 'server' },
@@ -465,5 +472,15 @@ describe('ItemPageComponent with signposting disabled', () => {
 
     expect(signpostingDataService.getLinks).not.toHaveBeenCalled();
     expect(serverResponseService.setHeader).not.toHaveBeenCalled();
+  });
+
+  it('should still add the COAR inbox link', () => {
+    coarEnabled$.next(true);
+    TestBed.createComponent(ItemPageComponent).detectChanges();
+
+    expect(signpostingDataService.getLinks).not.toHaveBeenCalled();
+    expect(linkHeadService.addTag).toHaveBeenCalledOnceWith({ href: 'http://inbox.org', rel: 'http://www.w3.org/ns/ldp#inbox' });
+    expect(serverResponseService.setHeader)
+      .toHaveBeenCalledOnceWith('Link', '<http://inbox.org> ; rel="http://www.w3.org/ns/ldp#inbox"');
   });
 });

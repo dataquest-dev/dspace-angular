@@ -8,13 +8,19 @@ import { ActivatedRoute } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { NgbModule } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import {
+  NEVER,
+  Observable,
+  of,
+  Subject,
+} from 'rxjs';
 import { map } from 'rxjs/operators';
 
 import { RemoteDataBuildService } from '../../../core/cache/builders/remote-data-build.service';
 import { ClarinLicenseDataService } from '../../../core/data/clarin/clarin-license-data.service';
 import { ItemDataService } from '../../../core/data/item-data.service';
 import { RequestService } from '../../../core/data/request.service';
+import { ClarinLicense } from '../../../core/shared/clarin/clarin-license.model';
 import { HALEndpointService } from '../../../core/shared/hal-endpoint.service';
 import { Item } from '../../../core/shared/item.model';
 import { getMockRemoteDataBuildService } from '../../../shared/mocks/remote-data-build.service.mock';
@@ -23,6 +29,7 @@ import { NotificationsService } from '../../../shared/notifications/notification
 import {
   createFailedRemoteDataObject$,
   createSuccessfulRemoteDataObject,
+  createSuccessfulRemoteDataObject$,
 } from '../../../shared/remote-data.utils';
 import { HALEndpointServiceStub } from '../../../shared/testing/hal-endpoint-service.stub';
 import { NotificationsServiceStub } from '../../../shared/testing/notifications-service.stub';
@@ -64,15 +71,15 @@ describe('ItemLicenseMapperComponent', () => {
       }),
     },
   };
-  clarinLicenseService = jasmine.createSpyObj('clarinLicenseService', {
-    findAll: of(createSuccessfulRemoteDataObject(createPaginatedList([]))),
-    searchBy: of(createSuccessfulRemoteDataObject(createPaginatedList([]))),
-  });
   halService = Object.assign(new HALEndpointServiceStub('fake-url'));
-  requestService = getMockRequestService();
   rdbService = getMockRemoteDataBuildService();
 
   beforeEach(async () => {
+    clarinLicenseService = jasmine.createSpyObj('clarinLicenseService', {
+      findAll: of(createSuccessfulRemoteDataObject(createPaginatedList([]))),
+      searchBy: of(createSuccessfulRemoteDataObject(createPaginatedList([]))),
+    });
+    requestService = getMockRequestService();
     itemService = jasmine.createSpyObj('itemService', { invalidateByHref: of(true) });
     notificationsService = new NotificationsServiceStub();
     await TestBed.configureTestingModule({
@@ -113,13 +120,97 @@ describe('ItemLicenseMapperComponent', () => {
       expect(notificationsService.success).toHaveBeenCalledTimes(1);
     });
 
-    it('should show an error when the update fails', () => {
+    it('should show an error and load the licenses again when the update fails', () => {
       spyOn(rdbService, 'buildFromRequestUUIDAndAwait').and.returnValue(createFailedRemoteDataObject$());
 
       component.updateLicense();
 
       expect(notificationsService.success).not.toHaveBeenCalled();
       expect(notificationsService.error).toHaveBeenCalledTimes(1);
+      expect(clarinLicenseService.findAll).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('Update button', () => {
+    const currentLicense = Object.assign(new ClarinLicense(), { id: 3, name: 'Current license' });
+    const currentLicenseRD = createSuccessfulRemoteDataObject(createPaginatedList([currentLicense]));
+
+    const initWithCurrentLicense = (response$: Observable<any>) => {
+      (clarinLicenseService.searchBy as jasmine.Spy).and.returnValue(response$);
+      fixture = TestBed.createComponent(ItemLicenseMapperComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    };
+
+    const expectUpdateDisabled = (disabled: boolean) => {
+      const button = fixture.nativeElement.querySelector('button.btn-primary');
+      expect(button.getAttribute('aria-disabled')).toBe(String(disabled));
+    };
+
+    const clickOn = (selector: string) => {
+      fixture.nativeElement.querySelector(selector).click();
+      fixture.detectChanges();
+    };
+
+    const expectSentLicenseId = (licenseId: number) => {
+      expect(requestService.send).toHaveBeenCalledTimes(1);
+      const url = (requestService.send as jasmine.Spy).calls.mostRecent().args[0].href;
+      expect(url).toContain(`/core/items/fake-uuid/bundles?licenseID=${licenseId}`);
+    };
+
+    beforeEach(() => {
+      spyOn(rdbService, 'buildFromRequestUUIDAndAwait').and.returnValue(createSuccessfulRemoteDataObject$<any>({}));
+    });
+
+    [
+      { state: 'is loading', response$: NEVER },
+      { state: 'cannot be loaded', response$: createFailedRemoteDataObject$() },
+      { state: 'is not found', response$: of(createSuccessfulRemoteDataObject(createPaginatedList([]))) },
+      { state: 'is loaded', response$: of(currentLicenseRD) },
+    ].forEach(({ state, response$ }) => {
+      it(`should not send anything without a change when the current license ${state}`, () => {
+        initWithCurrentLicense(response$);
+
+        expectUpdateDisabled(true);
+        clickOn('button.btn-primary');
+        component.updateLicense();
+
+        expect(requestService.send).not.toHaveBeenCalled();
+      });
+    });
+
+    it('should detach the license after it is removed', () => {
+      initWithCurrentLicense(of(currentLicenseRD));
+
+      clickOn('a.text-info');
+      expectUpdateDisabled(false);
+      clickOn('button.btn-primary');
+
+      expectSentLicenseId(-1);
+      expectUpdateDisabled(true);
+    });
+
+    it('should ignore the current license which is loaded after the remove click', () => {
+      const response$ = new Subject<any>();
+      initWithCurrentLicense(response$);
+
+      clickOn('a.text-info');
+      response$.next(currentLicenseRD);
+
+      expect(component.currentLicense.value).toBeNull();
+      clickOn('button.btn-primary');
+      expectSentLicenseId(-1);
+    });
+
+    it('should attach the selected license', () => {
+      initWithCurrentLicense(NEVER);
+      component.selectedLicenseId = 5;
+      fixture.detectChanges();
+
+      clickOn('button.btn-primary');
+
+      expectSentLicenseId(5);
+      expectUpdateDisabled(true);
     });
   });
 });

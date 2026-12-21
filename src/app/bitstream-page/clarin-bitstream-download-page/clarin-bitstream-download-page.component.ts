@@ -118,15 +118,8 @@ export class ClarinBitstreamDownloadPageComponent implements OnInit {
 
     this.bitstream$.pipe(
       switchMap((bitstream: Bitstream) => {
-        let authorizationUrl = '';
-        // Get Authorization Bitstream endpoint url
-        authorizationUrl = this.halService.getRootHref() + '/' + AuthrnBitstream.type.value + '/' + bitstream.uuid;
-
-        // Add the tokens to the url or not
-        authorizationUrl = this.addDownloadParams(authorizationUrl);
-
         const requestId = this.requestService.generateRequestId();
-        const headRequest = new GetRequest(requestId, authorizationUrl);
+        const headRequest = new GetRequest(requestId, this.getAuthorizationUrl(bitstream));
         this.requestService.send(headRequest);
 
         const clarinIsAuthorized$ = this.rdbService.buildFromRequestUUID(requestId);
@@ -185,6 +178,13 @@ export class ClarinBitstreamDownloadPageComponent implements OnInit {
         this.router.navigateByUrl('login');
       }
     });
+  }
+
+  /**
+   * The endpoint which tells if the bitstream may be downloaded, with the tokens of this page.
+   */
+  protected getAuthorizationUrl(bitstream: Bitstream): string {
+    return this.addDownloadParams(this.halService.getRootHref() + '/' + AuthrnBitstream.type.value + '/' + bitstream.uuid);
   }
 
   /**
