@@ -18,7 +18,7 @@ COMPOSE_FILES="-f docker/docker-compose.yml -f docker/docker-compose-rest.yml"
 if [[ -n "$INSTANCE_OVERLAY" ]]; then
     COMPOSE_FILES="$COMPOSE_FILES -f $INSTANCE_OVERLAY/docker-compose-rest.yml -f $INSTANCE_OVERLAY/docker-compose.yml"
     # Optional settings of this instance only, e.g. https behind a gateway. Last, so its values win.
-    if [[ -f "$INSTANCE_OVERLAY/extra.yml" ]]; then
+    if (cd ../.. && [[ -f "$INSTANCE_OVERLAY/extra.yml" ]]); then
         COMPOSE_FILES="$COMPOSE_FILES -f $INSTANCE_OVERLAY/extra.yml"
     fi
     echo "Using instance overlay: [$INSTANCE_OVERLAY]"
@@ -55,8 +55,12 @@ if [[ -z "$USER_PASSWORD" ]]; then
     echo "ERROR: USER_PASSWORD is required but not set." >&2
     exit 1
 fi
+# Exit 2 marks a failed CLI command, which deploy.yml tolerates when an import follows.
 echo "Creating administrator user..."
-docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli create-administrator -e dspace.admin.dev@dataquest.sk -f admin -l user -p "${ADMIN_PASSWORD}" -c en
+if ! docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli create-administrator -e dspace.admin.dev@dataquest.sk -f admin -l user -p "${ADMIN_PASSWORD}" -c en; then
+    echo "ERROR: Failed to create the administrator." >&2
+    exit 2
+fi
 
 echo "Creating second administrator (tests may change or delete it)..."
 docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli create-administrator -e dspace.admin2.dev@dataquest.sk -f admin2 -l user -p "${ADMIN_PASSWORD}" -c en
@@ -67,10 +71,19 @@ for i in 1 2 3 4 5; do
 done
 
 echo "Creating regular user..."
-docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli user --add -m dspace.user.dev@dataquest.sk -g meno -s priezvisko -l en -p "${USER_PASSWORD}"
+USER_EMAIL=dspace.user.dev@dataquest.sk
+# On reruns, user --add can fail because the user already exists. Check the listing below instead.
+docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli user --add -m "$USER_EMAIL" -g meno -s priezvisko -l en -p "${USER_PASSWORD}"
+if ! users=$(docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli user --list) || [[ "$users" != *$'\t'"$USER_EMAIL/"* ]]; then
+    echo "ERROR: Could not verify the regular user $USER_EMAIL." >&2
+    exit 2
+fi
 
 echo "Checking DSpace version..."
-docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli version
+if ! docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli version; then
+    echo "ERROR: Failed to check the DSpace version." >&2
+    exit 2
+fi
 
 echo "====="
 echo "Logs"
