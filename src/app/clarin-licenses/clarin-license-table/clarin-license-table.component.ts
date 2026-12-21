@@ -644,6 +644,7 @@ export class ClarinLicenseTableComponent implements OnInit, OnDestroy {
         );
       }),
       getFirstCompletedRemoteData(),
+      takeUntil(this.ngUnsubscribe),
     ).subscribe((res: RemoteData<PaginatedList<ClarinLicense>>) => {
       this.licensesRD$.next(res);
       this.isLoading = false;

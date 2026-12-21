@@ -226,6 +226,16 @@ describe('ClarinLicenseTableComponent', () => {
     expect(component.licensesRD$.value.hasSucceeded).toBeTrue();
   });
 
+  it('should stop the running request when the component is destroyed', () => {
+    const answer$ = new Subject<any>();
+    (clarinLicenseDataService.searchBy as jasmine.Spy).and.returnValue(answer$);
+    component.searchLicenses();
+
+    fixture.destroy();
+
+    expect(answer$.observed).toBeFalse();
+  });
+
   it('should name the license in the checkbox of its row', () => {
     const checkbox = fixture.debugElement.query(By.css('tr[id^="clarin-license-row-"] input[type="checkbox"]'));
     expect(checkbox.nativeElement.getAttribute('aria-label')).toBe('clarin-license.table.select.aria');
