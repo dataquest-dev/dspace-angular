@@ -332,6 +332,8 @@ jobs:
           export DNAME=dspace${INSTANCE}
           echo "Creating DSpace administrator..."
           docker exec $DNAME /bin/bash -c "cd /dspace/bin && ./dspace create-administrator -e dspace.admin.dev@dataquest.sk -f admin -l user -p \"${ADMIN_PASSWORD}\" -c en"
+          echo "Creating second administrator (tests may change or delete it)..."
+          docker exec $DNAME /bin/bash -c "cd /dspace/bin && ./dspace create-administrator -e dspace.admin2.dev@dataquest.sk -f admin2 -l user -p \"${ADMIN_PASSWORD}\" -c en"
 
       - name: rebuild discovery index and run oai import
         run: |
