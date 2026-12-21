@@ -498,6 +498,8 @@ function saveToCache(req, page: any) {
     if (req.url.startsWith('/reload')) { return; }
     // Avoid caching not successful responses (status code different from 2XX status)
     if (hasNotSucceeded(req.res.statusCode)) { return; }
+    // Avoid caching pages with missing data, because a request to REST failed (see IncompletePageInterceptor)
+    if (req.res.locals.incompletePage) { return; }
 
     // Retrieve response headers to save, if any
     const headers = retrieveHeaders(req.res);

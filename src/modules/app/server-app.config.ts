@@ -40,6 +40,7 @@ import { coreEffects } from '../../app/core/core.effects';
 import { coreReducers } from '../../app/core/core.reducers';
 import { CoreState } from '../../app/core/core-state.model';
 import { ForwardClientIpInterceptor } from '../../app/core/forward-client-ip/forward-client-ip.interceptor';
+import { IncompletePageInterceptor } from '../../app/core/incomplete-page/incomplete-page.interceptor';
 import { LocaleService } from '../../app/core/locale/locale.service';
 import { ServerLocaleService } from '../../app/core/locale/server-locale.service';
 import { CookieService } from '../../app/core/services/cookie.service';
@@ -130,6 +131,12 @@ export const serverAppConfig: ApplicationConfig = mergeApplicationConfig({
     {
       provide: HTTP_INTERCEPTORS,
       useClass: ForwardClientIpInterceptor,
+      multi: true,
+    },
+    // register IncompletePageInterceptor as HttpInterceptor
+    {
+      provide: HTTP_INTERCEPTORS,
+      useClass: IncompletePageInterceptor,
       multi: true,
     },
     {

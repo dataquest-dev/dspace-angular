@@ -1,5 +1,7 @@
 import {
   ComponentFixture,
+  fakeAsync,
+  flush,
   TestBed,
   waitForAsync,
 } from '@angular/core/testing';
@@ -23,6 +25,7 @@ import { Item } from '../../core/shared/item.model';
 import { ClarinDateService } from '../clarin-date.service';
 import { DSONameServiceMock } from '../mocks/dso-name.service.mock';
 import { TranslateLoaderMock } from '../mocks/translate-loader.mock';
+import { createFailedRemoteDataObject$ } from '../remote-data.utils';
 import { ClarinItemBoxViewComponent } from './clarin-item-box-view.component';
 
 describe('ClarinItemBoxViewComponent', () => {
@@ -101,6 +104,14 @@ describe('ClarinItemBoxViewComponent', () => {
   it('Should create', () => {
     expect(component).toBeDefined();
   });
+
+  it('should not throw when the license cannot be loaded', fakeAsync(() => {
+    clarinLicenseServiceMock.searchBy.and.returnValue(createFailedRemoteDataObject$('error', 500));
+
+    (component as any).loadItemLicense();
+
+    expect(() => flush()).not.toThrow();
+  }));
 
   describe('itemTypeImage', () => {
     it('should be the picture of the item type', () => {
