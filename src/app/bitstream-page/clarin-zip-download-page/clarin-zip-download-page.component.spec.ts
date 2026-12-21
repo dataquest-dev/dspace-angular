@@ -116,7 +116,7 @@ describe('ClarinZipDownloadPageComponent', () => {
         { provide: BitstreamDataService, useValue: bitstreamService },
         { provide: BitstreamFormatDataService, useValue: bitstreamFormatService },
         { provide: ObjectCacheService, useValue: objectCache },
-        { provide: MatomoService, useValue: { appendVisitorIdToDownload: (url: string) => of(url) } },
+        { provide: MatomoService, useValue: { appendVisitorIdToDownload: (link: string) => of(link) } },
       ],
     })
       .compileComponents();
