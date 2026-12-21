@@ -45,6 +45,7 @@ import {
 } from '../../shared/remote-data.utils';
 import { HALEndpointServiceStub } from '../../shared/testing/hal-endpoint-service.stub';
 import { NotificationsServiceStub } from '../../shared/testing/notifications-service.stub';
+import { MatomoService } from '../../statistics/matomo.service';
 import { ClarinLicenseAgreementPageComponent } from './clarin-license-agreement-page.component';
 
 describe('ClarinLicenseAgreementPageComponent', () => {
@@ -77,6 +78,7 @@ describe('ClarinLicenseAgreementPageComponent', () => {
         { provide: HardRedirectService, useValue: jasmine.createSpyObj('hardRedirectService', ['redirect', 'getCurrentRoute']) },
         { provide: HtmlContentService, useValue: jasmine.createSpyObj('htmlContentService', { getHmtlContentByPathAndLocale: Promise.resolve('') }) },
         { provide: FileService, useValue: jasmine.createSpyObj('fileService', { retrieveFileDownloadLink: of('file-link') }) },
+        { provide: MatomoService, useValue: { appendVisitorIdToDownload: (url: string) => of(url) } },
         { provide: NotificationsService, useClass: NotificationsServiceStub },
         { provide: RequestService, useValue: getMockRequestService() },
         { provide: RemoteDataBuildService, useValue: getMockRemoteDataBuildService() },
@@ -166,6 +168,15 @@ describe('ClarinLicenseAgreementPageComponent', () => {
 
       expect(manageUrl()).toEqual('root-url/core/clarinusermetadata/manage?bitstreamUUID=bitstream-uuid&accessToken=a%2Bb');
       expect(hardRedirectService.redirect).toHaveBeenCalledWith('file-link?dtoken=download-token&accessToken=a%2Bb');
+    }));
+
+    it('should add the Matomo visitor id to the file url', fakeAsync(() => {
+      spyOn(TestBed.inject(MatomoService), 'appendVisitorIdToDownload').and.callFake((url: string) => of(url + '&trackerId=12345'));
+
+      component.accept();
+      flushMicrotasks();
+
+      expect(hardRedirectService.redirect).toHaveBeenCalledWith('file-link?dtoken=download-token&trackerId=12345');
     }));
 
     it('should download with only the dtoken without an access token', fakeAsync(() => {

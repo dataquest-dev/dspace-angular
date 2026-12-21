@@ -2,6 +2,7 @@ import { AsyncPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
   Component,
+  inject,
   Input,
   OnInit,
 } from '@angular/core';
@@ -77,6 +78,7 @@ import { NotificationsService } from '../../shared/notifications/notifications.s
 import { ClarinSafeHtmlPipe } from '../../shared/utils/clarin-safehtml.pipe';
 import { followLink } from '../../shared/utils/follow-link-config.model';
 import { VarDirective } from '../../shared/utils/var.directive';
+import { MatomoService } from '../../statistics/matomo.service';
 
 /**
  * The component shows the user's filled in user metadata and the user can fill in other required user metadata.
@@ -179,6 +181,8 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
    * Indicates when the submission is in progress and resets after completion
    */
   isLoading: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
+
+  private matomoService = inject(MatomoService);
 
   constructor(
     protected clarinLicenseResourceMappingService: ClarinLicenseResourceMappingService,
@@ -347,7 +351,7 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
       // Determine whether the URL already contains query parameters
       const separator = fileLink.includes('?') ? '&' : '?';
       const redirectUrl = isEmpty(params) ? fileLink : fileLink + separator + params.join('&');
-      this.hardRedirectService.redirect(redirectUrl);
+      this.hardRedirectService.redirect(await firstValueFrom(this.matomoService.appendVisitorIdToDownload(redirectUrl)));
     } catch (error) {
       this.notificationsService.error(this.translateService.instant('clarin-license-agreement-page.download-error'));
     }

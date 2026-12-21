@@ -37,7 +37,6 @@ import {
 } from '../../shared/empty.util';
 import { NotificationsService } from '../../shared/notifications/notifications.service';
 import { createSuccessfulRemoteDataObject$ } from '../../shared/remote-data.utils';
-import { MatomoService } from '../../statistics/matomo.service';
 import { ClarinBitstreamAuthorizationDeniedComponent } from '../clarin-bitstream-authorization-denied/clarin-bitstream-authorization-denied.component';
 import { ClarinBitstreamDownloadPageComponent } from '../clarin-bitstream-download-page/clarin-bitstream-download-page.component';
 import { ClarinBitstreamTokenExpiredComponent } from '../clarin-bitstream-token-expired/clarin-bitstream-token-expired.component';
@@ -76,10 +75,9 @@ export class ClarinZipDownloadPageComponent extends ClarinBitstreamDownloadPageC
     protected bitstreamDataService: BitstreamDataService,
     protected translateService: TranslateService,
     protected notificationsService: NotificationsService,
-    protected matomoService: MatomoService,
   ) {
     super(route, router, auth, authorizationService, hardRedirectService, requestService, rdbService, halService,
-      fileService, matomoService);
+      fileService);
   }
 
   ngOnInit(): void {

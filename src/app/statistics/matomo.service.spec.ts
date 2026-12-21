@@ -326,6 +326,33 @@ describe('MatomoService', () => {
 
       expect(await firstValueFrom(service.appendVisitorId(url))).toBe(url);
     });
+
+    it('should add the visitor id to a download only after Matomo has loaded', async () => {
+      const url = 'http://example.com/';
+      matomoTracker.getVisitorId.and.returnValue(Promise.resolve('12345'));
+      service.init();
+      consent(true);
+
+      expect(await firstValueFrom(service.appendVisitorIdToDownload(url))).toBe(url);
+
+      service.markAsLoaded();
+
+      expect(await firstValueFrom(service.appendVisitorIdToDownload(url))).toBe('http://example.com/?trackerId=12345');
+    });
+
+    it('should not hold a download when Matomo does not answer', fakeAsync(() => {
+      const url = 'http://example.com/';
+      let result: string;
+      matomoTracker.getVisitorId.and.returnValue(new Promise(() => undefined));
+      service.init();
+      consent(true);
+      service.markAsLoaded();
+
+      service.appendVisitorIdToDownload(url).subscribe((value: string) => result = value);
+      tick(1000);
+
+      expect(result).toBe(url);
+    }));
   });
 
   describe('per-item custom dimension', () => {

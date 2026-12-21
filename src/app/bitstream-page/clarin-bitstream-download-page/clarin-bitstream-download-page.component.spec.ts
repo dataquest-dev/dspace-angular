@@ -114,10 +114,8 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
     halService = jasmine.createSpyObj('halService', {
       getRootHref: 'rest-api',
     });
-    matomoService = jasmine.createSpyObj('matomoService', {
-      isMatomoScriptLoaded$: of(false),
-    });
-    matomoService.appendVisitorId = jasmine.createSpy('appendVisitorId').and.callFake((url: string) => of(url + '&trackerId=12345'));
+    matomoService = jasmine.createSpyObj('matomoService', ['appendVisitorIdToDownload']);
+    matomoService.appendVisitorIdToDownload.and.callFake((url: string) => of(url));
     // The CLARIN check refuses unless a test says otherwise
     rdbService = jasmine.createSpyObj('rdbService', {
       buildFromRequestUUID: of(createFailedRemoteDataObject(
@@ -241,7 +239,7 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
   });
 
   it('should add the Matomo visitor id to the file url of an anonymous user', () => {
-    matomoService.isMatomoScriptLoaded$.and.returnValue(of(true));
+    matomoService.appendVisitorIdToDownload.and.callFake((url: string) => of(url + '&trackerId=12345'));
     rdbService.buildFromRequestUUID.and.returnValue(of(createSuccessfulRemoteDataObject({})));
     activatedRoute.snapshot.queryParams = { dtoken: dtoken };
 
@@ -251,8 +249,9 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
   });
 
   it('should add the Matomo visitor id to the file link of a logged-in user', () => {
-    matomoService.isMatomoScriptLoaded$.and.returnValue(of(true));
+    matomoService.appendVisitorIdToDownload.and.callFake((url: string) => of(url + '&trackerId=12345'));
     authService.isAuthenticated.and.returnValue(of(true));
+    authorizationService.isAuthorized.and.returnValue(of(true));
     fileService.retrieveFileDownloadLink.and.returnValue(of(contentHref + '?authentication-token=short-lived'));
     rdbService.buildFromRequestUUID.and.returnValue(of(createSuccessfulRemoteDataObject({})));
 
