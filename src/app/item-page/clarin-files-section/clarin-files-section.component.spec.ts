@@ -9,11 +9,13 @@ import {
 import { Router } from '@angular/router';
 import { NgbModalModule } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
+import { of } from 'rxjs';
 
 import { BitstreamDataService } from '../../core/data/bitstream-data.service';
 import { BundleDataService } from '../../core/data/bundle-data.service';
 import { ConfigurationDataService } from '../../core/data/configuration-data.service';
 import { buildPaginatedList } from '../../core/data/paginated-list.model';
+import { LocaleService } from '../../core/locale/locale.service';
 import { MetadataBitstream } from '../../core/metadata/metadata-bitstream.model';
 import { RegistryService } from '../../core/registry/registry.service';
 import { Bitstream } from '../../core/shared/bitstream.model';
@@ -115,6 +117,7 @@ describe('ClarinFilesSectionComponent', () => {
         { provide: ConfigurationDataService, useValue: configurationServiceSpy },
         { provide: BitstreamDataService, useValue: bitstreamDataService },
         { provide: BundleDataService, useValue: bundleDataService },
+        { provide: LocaleService, useValue: { getCurrentLanguageCode: () => of('en') } },
       ],
     })
       .overrideComponent(ClarinFilesSectionComponent, {

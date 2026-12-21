@@ -409,6 +409,7 @@ describe('DsDynamicFormControlContainerComponent test suite', () => {
     const instant = spyOn(TestBed.inject(TranslateService), 'instant').and.returnValue('message');
     spyOnProperty(component, 'errorMessages').and.returnValue(['error.validation.pattern']);
     component.model.validators = { pattern: '[a-z]+' } as any;
+    (component as any).liveRegionErrorMessagesShownAlready = false;
 
     component.announceErrorMessages();
 
