@@ -22,6 +22,7 @@ import {
   Observable,
   of,
   Subject,
+  Subscription,
 } from 'rxjs';
 import {
   switchMap,
@@ -40,16 +41,14 @@ import { ClarinLicenseConfirmationSerializer } from '../../core/shared/clarin/cl
 import { ClarinLicenseLabel } from '../../core/shared/clarin/clarin-license-label.model';
 import { ClarinLicenseLabelExtendedSerializer } from '../../core/shared/clarin/clarin-license-label-extended-serializer';
 import { ClarinLicenseRequiredInfoSerializer } from '../../core/shared/clarin/clarin-license-required-info-serializer';
-import {
-  getFirstCompletedRemoteData,
-  getFirstSucceededRemoteData,
-} from '../../core/shared/operators';
+import { getFirstCompletedRemoteData } from '../../core/shared/operators';
 import { BtnDisabledDirective } from '../../shared/btn-disabled.directive';
 import { ConfirmationModalComponent } from '../../shared/confirmation-modal/confirmation-modal.component';
 import {
   hasNoValue,
   isNull,
 } from '../../shared/empty.util';
+import { ErrorComponent } from '../../shared/error/error.component';
 import { ThemedLoadingComponent } from '../../shared/loading/themed-loading.component';
 import { NotificationsService } from '../../shared/notifications/notifications.service';
 import { PaginationComponent } from '../../shared/pagination/pagination.component';
@@ -74,6 +73,7 @@ import { DefineLicenseLabelFormComponent } from './modal/define-license-label-fo
     ClarinExtendedLicensePipe,
     ClarinLicenseRequiredInfoPipe,
     CommonModule,
+    ErrorComponent,
     FormsModule,
     NgbDropdownModule,
     NgbTooltipModule,
@@ -123,6 +123,11 @@ export class ClarinLicenseTableComponent implements OnInit, OnDestroy {
    * If the request isn't processed show the loading bar.
    */
   isLoading = false;
+
+  /**
+   * The running request for the licenses. A new one stops it, so an old answer does not replace a newer one.
+   */
+  private licensesSubscription: Subscription;
 
   /**
    * License name typed into search input field, it is passed to the BE as searching value.
@@ -627,7 +632,8 @@ export class ClarinLicenseTableComponent implements OnInit, OnDestroy {
     const currentPagination$ = this.getCurrentPagination();
     const currentSort$ = this.getCurrentSort();
 
-    observableCombineLatest([currentPagination$, currentSort$]).pipe(
+    this.licensesSubscription?.unsubscribe();
+    this.licensesSubscription = observableCombineLatest([currentPagination$, currentSort$]).pipe(
       switchMap(([currentPagination, currentSort]) => {
         return this.clarinLicenseService.searchBy('byNameLike', {
           currentPage: pageOverride ?? currentPagination.currentPage,
@@ -637,7 +643,7 @@ export class ClarinLicenseTableComponent implements OnInit, OnDestroy {
         }, false,
         );
       }),
-      getFirstSucceededRemoteData(),
+      getFirstCompletedRemoteData(),
     ).subscribe((res: RemoteData<PaginatedList<ClarinLicense>>) => {
       this.licensesRD$.next(res);
       this.isLoading = false;

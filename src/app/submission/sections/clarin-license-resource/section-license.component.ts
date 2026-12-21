@@ -26,6 +26,7 @@ import {
 import {
   distinctUntilChanged,
   filter,
+  map,
 } from 'rxjs/operators';
 import {
   FindListOptions,
@@ -48,10 +49,7 @@ import { ClarinLicense } from '../../../core/shared/clarin/clarin-license.model'
 import { ConfigurationProperty } from '../../../core/shared/configuration-property.model';
 import { Item } from '../../../core/shared/item.model';
 import { MetadataValue } from '../../../core/shared/metadata.models';
-import {
-  getFirstCompletedRemoteData,
-  getFirstSucceededRemoteListPayload,
-} from '../../../core/shared/operators';
+import { getFirstCompletedRemoteData } from '../../../core/shared/operators';
 import { SubmissionObject } from '../../../core/submission/models/submission-object.model';
 import { normalizeSectionData } from '../../../core/submission/submission-response-parsing.service';
 import { HELP_DESK_PROPERTY } from '../../../item-page/tombstone/tombstone.constants';
@@ -63,6 +61,7 @@ import {
   isNotUndefined,
   isUndefined,
 } from '../../../shared/empty.util';
+import { ErrorComponent } from '../../../shared/error/error.component';
 import { FormService } from '../../../shared/form/form.service';
 import { SubmissionService } from '../../submission.service';
 import parseSectionErrors from '../../utils/parseSectionErrors';
@@ -80,6 +79,7 @@ import { License4Selector } from './license-4-selector.model';
   templateUrl: './section-license.component.html',
   imports: [
     CommonModule,
+    ErrorComponent,
     NgbCollapseModule,
     NgbDropdownModule,
     RouterLink,
@@ -132,6 +132,11 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
    * Filtered licenses4Selector - after searching.
    */
   filteredLicenses4Selector: License4Selector[] = [];
+
+  /**
+   * Whether the licenses could not be loaded.
+   */
+  licensesLoadFailed = false;
 
   /**
    * `Select a License` placeholder for the license dropdown button.
@@ -566,7 +571,8 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
   /**
    * Map licenses from BE to the object list.
    */
-  private async loadLicenses4Selector(): Promise<any> {
+  async loadLicenses4Selector(): Promise<any> {
+    this.licensesLoadFailed = false;
     // Show PUB licenses as first.
     const pubLicense4SelectorArray = [];
     // Then show ACA and RES licenses.
@@ -602,7 +608,13 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
     // Load all licenses
     options.elementsPerPage = MAX_PAGE_SIZE;
     return this.clarinLicenseService.findAll(options, false)
-      .pipe(getFirstSucceededRemoteListPayload())
+      .pipe(
+        getFirstCompletedRemoteData(),
+        map((licensesRD: RemoteData<PaginatedList<ClarinLicense>>) => {
+          this.licensesLoadFailed = licensesRD.hasFailed;
+          return licensesRD.payload?.page;
+        }),
+      )
       .toPromise();
   }
 

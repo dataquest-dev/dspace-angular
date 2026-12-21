@@ -2032,6 +2032,9 @@
   // "clarin-license.table.required-user-info": "Required user info",
   "clarin-license.table.required-user-info": "Požadované informace o uživateli",
 
+  // "clarin-license.table.select.aria": "Select license {{name}}",
+  "clarin-license.table.select.aria": "Vybrat licenci {{name}}",
+
   // "clarin.auth-failed.button.login": "Redirect to login",
   "clarin.auth-failed.button.login": "Přesměrování na přihlášení",
 
@@ -9732,6 +9735,9 @@
 
   // "submission.sections.clarin-license.head.read-accept": "Read and accept the ",
   "submission.sections.clarin-license.head.read-accept": "Přečtěte si a přijměte",
+
+  // "submission.sections.clarin-license.load-again": "Load the licenses again",
+  "submission.sections.clarin-license.load-again": "Načíst licence znovu",
 
   // "submission.sections.clarin-license.toggle.off-text": "Click to accept",
   "submission.sections.clarin-license.toggle.off-text": "Klikněte pro přijetí",
