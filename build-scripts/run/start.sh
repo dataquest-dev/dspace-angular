@@ -62,7 +62,7 @@ echo "Creating second administrator (tests may change or delete it)..."
 docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli create-administrator -e dspace.admin2.dev@dataquest.sk -f admin2 -l user -p "${ADMIN_PASSWORD}" -c en
 
 echo "Creating one administrator per tester (a logout ends every session of an account)..."
-for i in 1 2 3 4; do
+for i in 1 2 3 4 5; do
     docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli create-administrator -e dspace.tester$i.dev@dataquest.sk -f tester$i -l user -p "${ADMIN_PASSWORD}" -c en
 done
 
