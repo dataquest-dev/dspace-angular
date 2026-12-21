@@ -412,6 +412,20 @@ describe('FileDescriptionComponent', () => {
       expect(panel().classList.contains('show')).toBeTrue();
     });
 
+    it('renders the content of an HTML file only when the panel is open', () => {
+      const content = (): HTMLElement => panel().querySelector('.html-content');
+      component.fileInput.format = 'text/html';
+      component.fileInput.fileInfo = [Object.assign(new FileInfo(), { content: '<p class="html-content">text</p>' })];
+      fixture.detectChanges();
+
+      expect(content()).toBeNull();
+
+      previewButton().click();
+      fixture.detectChanges();
+
+      expect(content().textContent).toEqual('text');
+    });
+
     it('opens the preview panel from the keyboard', () => {
       expect(previewButton().getAttribute('tabindex'))
         .withContext('the Preview control is not reachable with Tab')
