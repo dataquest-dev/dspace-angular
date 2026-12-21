@@ -1,6 +1,7 @@
 import { AsyncPipe } from '@angular/common';
 import {
   Component,
+  inject,
   OnInit,
 } from '@angular/core';
 import {
@@ -54,6 +55,7 @@ import {
   isNotEmpty,
   isUndefined,
 } from '../../shared/empty.util';
+import { MatomoService } from '../../statistics/matomo.service';
 import { ClarinBitstreamAuthorizationDeniedComponent } from '../clarin-bitstream-authorization-denied/clarin-bitstream-authorization-denied.component';
 import { ClarinBitstreamTokenExpiredComponent } from '../clarin-bitstream-token-expired/clarin-bitstream-token-expired.component';
 import { ClarinLicenseAgreementPageComponent } from '../clarin-license-agreement-page/clarin-license-agreement-page.component';
@@ -85,6 +87,8 @@ export class ClarinBitstreamDownloadPageComponent implements OnInit {
   zipDownloadLink: BehaviorSubject<string> = new BehaviorSubject('');
   dtoken: string;
   accessToken: string;
+
+  private matomoService = inject(MatomoService);
 
   constructor(
     protected route: ActivatedRoute,
@@ -162,12 +166,12 @@ export class ClarinBitstreamDownloadPageComponent implements OnInit {
       // bitstreamURL = 'http://localhost:8080/server/api/core/bitstreams/d9a41f84-a470-495a-8821-20e0a18e9276/content';
       if ((isAuthorized || isAuthorizedByClarin) && isLoggedIn && isNotEmpty(fileLink)) {
         this.downloadStatus.next(RequestEntryState.Success);
-        this.redirectToContent(fileLink);
+        this.matomoService.appendVisitorIdToDownload(fileLink).subscribe((url: string) => this.redirectToContent(url));
       } else if ((isAuthorized || isAuthorizedByClarin) && !isLoggedIn) {
         this.downloadStatus.next(RequestEntryState.Success);
         // Server-side too, so crawlers get a 302. Logged-in users keep the client-side
         // redirect: a server 302 right after login left the browser on the login page.
-        this.hardRedirectService.redirect(bitstreamURL);
+        this.matomoService.appendVisitorIdToDownload(bitstreamURL).subscribe((url: string) => this.hardRedirectService.redirect(url));
       } else if (!(isAuthorized || isAuthorizedByClarin) && isLoggedIn &&
         this.downloadStatus.value === (RequestEntryState.Error as string)) {
         // this.downloadStatus is `ERROR` - no CLARIN exception is thrown up

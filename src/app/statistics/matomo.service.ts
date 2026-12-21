@@ -16,8 +16,12 @@ import {
   ReplaySubject,
 } from 'rxjs';
 import {
+  catchError,
+  first,
   map,
+  switchMap,
   take,
+  timeout,
 } from 'rxjs/operators';
 
 import { environment } from '../../environments/environment';
@@ -180,6 +184,24 @@ export class MatomoService {
         map(visitorId => this.appendTrackerId(url, visitorId)),
         take(1),
       );
+  }
+
+  /**
+   * Appends the Matomo visitor ID to the address of a file, so the download belongs to the visitor of the page view.
+   * With consent the download waits for Matomo to load, but not longer than a second.
+   * @param url - The address of the file.
+   * @returns An Observable that emits the address, with the visitor ID when Matomo knows it.
+   */
+  appendVisitorIdToDownload(url: string): Observable<string> {
+    if (!this.consent) {
+      return of(url);
+    }
+    return this.status$.pipe(
+      first((status) => status !== 'loading'),
+      switchMap((status) => status === 'loaded' ? this.appendVisitorId(url) : of(url)),
+      timeout(1000),
+      catchError(() => of(url)),
+    );
   }
 
   /**
