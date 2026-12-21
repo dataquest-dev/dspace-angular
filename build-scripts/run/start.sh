@@ -14,7 +14,7 @@ source $ENVFILE
 # the machine, so this `up` would fight whichever instance already owns them. When
 # INSTANCE_OVERLAY points at /opt/dspace-envs/<instance>, bring the containers up through that
 # overlay too: its `ports: !override` replaces the fixed ports with instance-scoped ones.
-COMPOSE_FILES="-f docker/docker-compose.yml -f docker/docker-compose-rest.yml"
+COMPOSE_FILES="-f docker/docker-compose.yml -f docker/docker-compose-rest.yml -f docker/docker-compose-mailpit.yml"
 if [[ -n "$INSTANCE_OVERLAY" ]]; then
     COMPOSE_FILES="$COMPOSE_FILES -f $INSTANCE_OVERLAY/docker-compose-rest.yml -f $INSTANCE_OVERLAY/docker-compose.yml"
     # Optional settings of this instance only, e.g. https behind a gateway. Last, so its values win.

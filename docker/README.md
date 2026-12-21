@@ -50,6 +50,8 @@ A default/demo version of this image is built *automatically*.
   - Starts DSpace Angular with Docker Compose from the current branch.  This file assumes that a DSpace REST instance will also be started in Docker.
 - docker-compose-rest.yml
   - Runs a published instance of the DSpace REST API - persists data in Docker volumes
+- docker-compose-mailpit.yml
+  - Catches every mail the backend sends, for test instances. No mail leaves the instance. Read them on port `MAILPIT_PORT` (18025) as `admin` with `ADMIN_PASSWORD`.
 - docker-compose-ci.yml
   - Runs a published instance of the DSpace REST API for CI testing.  The database is re-populated from a SQL dump on each startup.
 - cli.yml

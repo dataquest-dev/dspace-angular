@@ -197,7 +197,7 @@ jobs:
           cd ../..
           EXTRA=""
           if [ -f "$CONFIG_PATH/extra.yml" ]; then EXTRA="-f $CONFIG_PATH/extra.yml"; fi
-          docker compose --env-file $ENVFILE -p dspace-$INSTANCE -f docker/docker-compose.yml -f docker/docker-compose-rest.yml -f $CONFIG_PATH/docker-compose-rest.yml -f $CONFIG_PATH/docker-compose.yml $EXTRA up -d --no-build --remove-orphans
+          docker compose --env-file $ENVFILE -p dspace-$INSTANCE -f docker/docker-compose.yml -f docker/docker-compose-rest.yml -f docker/docker-compose-mailpit.yml -f $CONFIG_PATH/docker-compose-rest.yml -f $CONFIG_PATH/docker-compose.yml $EXTRA up -d --no-build --remove-orphans
           # Volumes made by the older root image hold root-owned files, and DSpace now runs as `dspace`.
           # Restart, because the webapp has already started without write access to its logs.
           # Empty on an image without the dspace user. A failed `docker exec` fails the step, so it never reads as clean.
