@@ -46,6 +46,7 @@ import { Item } from '../../../../../core/shared/item.model';
 import { ItemRequest } from '../../../../../core/shared/item-request.model';
 import { TranslateLoaderMock } from '../../../../../shared/mocks/translate-loader.mock';
 import {
+  createFailedRemoteDataObject$,
   createNoContentRemoteDataObject,
   createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
@@ -512,6 +513,16 @@ describe('FileDescriptionComponent', () => {
           fixture.detectChanges();
         }
         expect(findHtmlPreview).toHaveBeenCalledTimes(1);
+      });
+
+      it('asks again after a failed request', () => {
+        findHtmlPreview.and.returnValue(createFailedRemoteDataObject$('error', 500));
+
+        for (let i = 0; i < 3; i++) {
+          previewButton().click();
+          fixture.detectChanges();
+        }
+        expect(findHtmlPreview).toHaveBeenCalledTimes(2);
       });
     });
 

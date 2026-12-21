@@ -309,6 +309,7 @@ export class FileDescriptionComponent implements OnInit, OnDestroy, AfterViewIni
       getFirstCompletedRemoteData(),
     ).subscribe((fileRD: RemoteData<MetadataBitstream>) => {
       this.previewLoading = false;
+      this.htmlRequested = !fileRD.hasFailed;
       this.htmlContent = fileRD.payload?.fileInfo?.[0]?.content;
       // the item page has the OnPush strategy, so the response alone does not refresh the panel
       this.changeDetector.markForCheck();
