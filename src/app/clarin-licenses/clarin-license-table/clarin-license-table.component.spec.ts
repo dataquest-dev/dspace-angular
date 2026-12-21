@@ -8,15 +8,20 @@ import {
 } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
 import { By } from '@angular/platform-browser';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { RouterTestingModule } from '@angular/router/testing';
 import {
   NgbActiveModal,
   NgbModal,
   NgbTooltip,
 } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateModule } from '@ngx-translate/core';
+import {
+  TranslateModule,
+  TranslateService,
+} from '@ngx-translate/core';
 import {
   of,
+  Subject,
   throwError,
 } from 'rxjs';
 
@@ -145,6 +150,7 @@ describe('ClarinLicenseTableComponent', () => {
     await TestBed.configureTestingModule({
       imports: [
         CommonModule,
+        NoopAnimationsModule,
         ReactiveFormsModule,
         TranslateModule.forRoot(),
         RouterTestingModule.withRoutes([]),
@@ -193,6 +199,54 @@ describe('ClarinLicenseTableComponent', () => {
     (component as ClarinLicenseTableComponent).ngOnInit();
     expect((component as any).clarinLicenseService.searchBy).toHaveBeenCalled();
     expect((component as ClarinLicenseTableComponent).licensesRD$).not.toBeNull();
+  });
+
+  it('should show an error when the licenses cannot be loaded and load them with a new search', () => {
+    const error = () => fixture.debugElement.query(By.css('ds-error'));
+    (clarinLicenseDataService.searchBy as jasmine.Spy).and.returnValue(createFailedRemoteDataObject$());
+    component.searchLicenses();
+    fixture.detectChanges();
+
+    expect(component.isLoading).toBeFalse();
+    expect(error()).not.toBeNull();
+
+    (clarinLicenseDataService.searchBy as jasmine.Spy).and.returnValue(mockLicenseRD$);
+    component.searchLicenses();
+    fixture.detectChanges();
+
+    expect(error()).toBeNull();
+    expect(fixture.debugElement.query(By.css('tr[id^="clarin-license-row-"]'))).not.toBeNull();
+  });
+
+  it('should ignore an old answer that comes after a newer one', () => {
+    const oldAnswer$ = new Subject<any>();
+    (clarinLicenseDataService.searchBy as jasmine.Spy).and.returnValues(oldAnswer$, mockLicenseRD$);
+    component.searchLicenses();
+    component.searchLicenses();
+
+    oldAnswer$.next(createFailedRemoteDataObject());
+
+    expect(component.licensesRD$.value.hasSucceeded).toBeTrue();
+  });
+
+  it('should stop the running request when the component is destroyed', () => {
+    const answer$ = new Subject<any>();
+    (clarinLicenseDataService.searchBy as jasmine.Spy).and.returnValue(answer$);
+    component.searchLicenses();
+
+    fixture.destroy();
+
+    expect(answer$.observed).toBeFalse();
+  });
+
+  it('should name the license in the checkbox of its row', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { 'clarin-license.table.select.aria': 'Select license {{name}}' });
+    translate.use('en');
+    fixture.detectChanges();
+
+    const checkbox = fixture.debugElement.query(By.css('tr[id^="clarin-license-row-"] input[type="checkbox"]'));
+    expect(checkbox.nativeElement.getAttribute('aria-label')).toBe(`Select license ${mockLicense.name}`);
   });
 
   it('should create new clarin license and reload the licenses table', () => {

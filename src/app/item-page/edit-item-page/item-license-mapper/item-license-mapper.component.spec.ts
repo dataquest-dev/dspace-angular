@@ -105,6 +105,13 @@ describe('ItemLicenseMapperComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('should have a button to remove the license', () => {
+    spyOn(component, 'removeLicense');
+    fixture.nativeElement.querySelector('.alert-info button').click();
+
+    expect(component.removeLicense).toHaveBeenCalled();
+  });
+
   describe('updateLicense', () => {
     beforeEach(() => {
       component.selectedLicenseId = 5;
@@ -182,7 +189,7 @@ describe('ItemLicenseMapperComponent', () => {
     it('should detach the license after it is removed', () => {
       initWithCurrentLicense(of(currentLicenseRD));
 
-      clickOn('a.text-info');
+      clickOn('button.text-info');
       expectUpdateDisabled(false);
       clickOn('button.btn-primary');
 
@@ -194,7 +201,7 @@ describe('ItemLicenseMapperComponent', () => {
       const response$ = new Subject<any>();
       initWithCurrentLicense(response$);
 
-      clickOn('a.text-info');
+      clickOn('button.text-info');
       response$.next(currentLicenseRD);
 
       expect(component.currentLicense.value).toBeNull();

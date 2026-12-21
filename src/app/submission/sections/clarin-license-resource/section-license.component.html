@@ -42,6 +42,14 @@
         {{'submission.sections.clarin-license.head.license-not-supported-message' | translate}}
       </div>
     </div>
+    @if (licensesLoadFailed) {
+      <div class="col-md-12">
+        <ds-error message="{{'clarin.license.all-page.load-error' | translate}}"></ds-error>
+        <button type="button" class="btn btn-secondary mb-3" (click)="loadLicenses4Selector()">
+          {{'submission.sections.clarin-license.load-again' | translate}}
+        </button>
+      </div>
+    }
     <div class="col-md-12">
       <div class="form-group mb-0">
         <div class="input-group" ngbDropdown>

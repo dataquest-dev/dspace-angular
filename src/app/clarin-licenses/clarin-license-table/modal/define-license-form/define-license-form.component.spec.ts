@@ -118,6 +118,21 @@ describe('DefineLicenseFormComponent', () => {
     expect((component as any).extendedClarinLicenseLabelOptions?.length).toBe(1);
   });
 
+  it('should have a label for every field', () => {
+    const fields = Array.from<HTMLInputElement>(fixture.nativeElement.querySelectorAll('input, select'));
+
+    expect(fields.length).toBeGreaterThan(5);
+    expect(fields.filter((field) => !field.labels[0]?.textContent.trim()).map((field) => field.outerHTML)).toEqual([]);
+  });
+
+  it('should check a box when its text is clicked', () => {
+    const checkbox: HTMLInputElement = fixture.nativeElement.querySelector('input[formArrayName="extendedClarinLicenseLabels"]');
+    checkbox.labels[0].click();
+
+    expect(checkbox.checked).toBeTrue();
+    expect(component.clarinLicenseForm.value.extendedClarinLicenseLabels.map((label) => label.id)).toEqual([1]);
+  });
+
   it('after clicking on submit button the active modal should call close function ' +
     'with clarinLicenseForm values', () => {
     (component as DefineLicenseFormComponent).submitForm();
