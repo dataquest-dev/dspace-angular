@@ -8,7 +8,7 @@ describe('getSsrCacheKey', () => {
     return { url: '/static/about', protocol, get: () => host, cookies, headers: { 'accept-language': acceptLanguage } } as unknown as Request;
   }
 
-  const keyFor = (acceptLanguage: string, cookies = {}) => getSsrCacheKey(request('https', 'repo.example', cookies, acceptLanguage));
+  const keyFor = (acceptLanguage?: string, cookies = {}) => getSsrCacheKey(request('https', 'repo.example', cookies, acceptLanguage));
 
   it('should separate renders for different language cookies', () => {
     expect(getSsrCacheKey(request('https', 'repo.example', { [LANG_COOKIE]: 'cs' })))
