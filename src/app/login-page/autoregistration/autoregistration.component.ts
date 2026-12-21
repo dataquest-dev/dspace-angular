@@ -41,6 +41,7 @@ import {
 } from '../../core/shared/operators';
 import { getBaseUrl } from '../../shared/clarin-shared-util';
 import { isEmpty } from '../../shared/empty.util';
+import { NotificationOptions } from '../../shared/notifications/models/notification-options.model';
 import { NotificationsService } from '../../shared/notifications/notifications.service';
 
 /**
@@ -144,6 +145,8 @@ export class AutoregistrationComponent implements OnInit {
         if (responseRD$.hasSucceeded) {
           // Call autologin
           this.sendAutoLoginRequest();
+        } else if (responseRD$.statusCode === 404) {
+          this.openLoginPage('clarin.autoregistration.token.not.valid.message');
         } else if (responseRD$.statusCode === 403) {
           // The e-mail belongs to an account that must not be connected to this login.
           this.openDuplicateUserPage();
@@ -200,9 +203,9 @@ export class AutoregistrationComponent implements OnInit {
     const response = this.rdbService.buildFromRequestUUID(requestId);
     response.pipe(getFirstCompletedRemoteData())
       .subscribe(responseRD$ => {
-        if (responseRD$.hasSucceeded) {
-          const token = Object.values(responseRD$?.payload).join('');
-          const authToken = new AuthTokenInfo(token);
+        const authToken = new AuthTokenInfo(Object.values(responseRD$?.payload ?? '').join(''));
+        // Without a session of the identity provider the web server answers with an HTML page, not with a token.
+        if (responseRD$.hasSucceeded && authToken.expires) {
           this.store.dispatch(new AuthenticatedAction(authToken));
           this.deleteVerificationToken();
           // Use hard redirect to load all components from the beginning as the logged-in user. Because some components
@@ -213,9 +216,17 @@ export class AutoregistrationComponent implements OnInit {
             : `${this.baseUrl}/home`;
           this.hardRedirectService.redirect(redirectUrl);
         } else {
-          this.notificationService.error(this.translateService.instant('clarin.autologin.error.message'));
+          this.openLoginPage('clarin.autologin.error.message');
         }
       });
+  }
+
+  /**
+   * Open the login page with a message that has no time limit, unless the user set one in the accessibility settings.
+   */
+  private openLoginPage(messageKey: string) {
+    this.notificationService.info(this.translateService.instant(messageKey), null, new NotificationOptions(-1));
+    void this.router.navigate(['/login'], { replaceUrl: true });
   }
 
   /**

@@ -2080,8 +2080,8 @@
   // "clarin.auth-failed.warning.reason.message": "Reason!",
   "clarin.auth-failed.warning.reason.message": "Důvod!",
 
-  // "clarin.autologin.error.message": "Something went wrong, the user cannot be signed in automatically.",
-  "clarin.autologin.error.message": "Něco se pokazilo, uživatele nelze automaticky přihlásit.",
+  // "clarin.autologin.error.message": "Your account is ready, but we could not log you in automatically. Please log in.",
+  "clarin.autologin.error.message": "Váš účet je připraven, ale nepodařilo se vás automaticky přihlásit. Přihlaste se prosím.",
 
   // "clarin.autoregistration.button.continue.to.login": "Continue to login",
   "clarin.autoregistration.button.continue.to.login": "Pokračovat v přihlašování",
@@ -2107,8 +2107,8 @@
   // "clarin.autoregistration.table.value": "Value",
   "clarin.autoregistration.table.value": "Hodnota",
 
-  // "clarin.autoregistration.token.not.valid.message": "Verification token is not valid.",
-  "clarin.autoregistration.token.not.valid.message": "Ověřovací token není platný.",
+  // "clarin.autoregistration.token.not.valid.message": "The link from the e-mail is not valid or was already used. If you have an account, please log in.",
+  "clarin.autoregistration.token.not.valid.message": "Odkaz z e-mailu není platný nebo už byl použit. Pokud máte účet, přihlaste se prosím.",
 
   // "clarin.autoregistration.welcome.message": "Welcome to",
   "clarin.autoregistration.welcome.message": "Vítejte v",
