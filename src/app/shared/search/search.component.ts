@@ -66,6 +66,9 @@ import {
 } from '../empty.util';
 import { HostWindowService } from '../host-window.service';
 import { CollectionElementLinkType } from '../object-collection/collection-element-link.type';
+import { ClaimedApprovedTaskSearchResult } from '../object-collection/shared/claimed-approved-task-search-result.model';
+import { ClaimedDeclinedTaskSearchResult } from '../object-collection/shared/claimed-declined-task-search-result.model';
+import { ClaimedDeclinedTaskTaskSearchResult } from '../object-collection/shared/claimed-declined-task-task-search-result.model';
 import { ListableObject } from '../object-collection/shared/listable-object.model';
 import { ThemedSearchFormComponent } from '../search-form/themed-search-form.component';
 import { PageWithSidebarComponent } from '../sidebar/page-with-sidebar.component';
@@ -480,10 +483,14 @@ export class SearchComponent implements OnDestroy, OnInit {
   }
 
   /**
-   * Emit event to refresh filter content
-   * @param $event
+   * Refresh the filters after an object in the list changed, and the results when a workflow task was finished
+   * @param $event the changed object
    */
   public onContentChange($event: any) {
+    if ($event instanceof ClaimedApprovedTaskSearchResult || $event instanceof ClaimedDeclinedTaskSearchResult
+      || $event instanceof ClaimedDeclinedTaskTaskSearchResult) {
+      this.retrieveSearchResults(this.lastSearchOptions, true);
+    }
     this.retrieveFilters(this.lastSearchOptions);
     this.refreshFilters.next(true);
   }
@@ -519,9 +526,10 @@ export class SearchComponent implements OnDestroy, OnInit {
   /**
    * Retrieve search result by the given search options
    * @param searchOptions
+   * @param afterFinishedTask whether to skip the cache, and to open the previous page when this one is empty now
    * @private
    */
-  private retrieveSearchResults(searchOptions: PaginatedSearchOptions) {
+  private retrieveSearchResults(searchOptions: PaginatedSearchOptions, afterFinishedTask = false) {
     this.resultsRD$.next(null);
     this.lastSearchOptions = searchOptions;
     const followLinks = [
@@ -544,14 +552,22 @@ export class SearchComponent implements OnDestroy, OnInit {
       }
     }
 
-    this.service.search(
+    const sub = this.service.search(
       searchOptionsWithHidden,
       undefined,
-      this.useCachedVersionIfAvailable,
+      this.useCachedVersionIfAvailable && !afterFinishedTask,
       true,
       ...followLinks,
     ).pipe(getFirstCompletedRemoteData())
       .subscribe((results: RemoteData<SearchObjects<DSpaceObject>>) => {
+        if (afterFinishedTask && searchOptions !== this.lastSearchOptions) {
+          return;
+        }
+        const page = searchOptions.pagination?.currentPage;
+        if (afterFinishedTask && page > 1 && results.payload?.page?.length === 0) {
+          void this.router.navigate([], { queryParams: { [`${this.paginationId}.page`]: page - 1 }, queryParamsHandling: 'merge' });
+          return;
+        }
         if (results.hasSucceeded) {
           if (this.trackStatistics) {
             this.service.trackSearch(searchOptionsWithHidden, results.payload);
@@ -562,6 +578,9 @@ export class SearchComponent implements OnDestroy, OnInit {
         }
         this.resultsRD$.next(results);
       });
+    if (afterFinishedTask) {
+      this.subs.push(sub);
+    }
   }
 
   /**
