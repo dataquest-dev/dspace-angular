@@ -256,6 +256,7 @@ export class ClarinLicenseTableComponent implements OnInit, OnDestroy {
 
     // pass the actual clarin license values to the define-clarin-license modal
     const editLicenseModalRef = this.modalService.open(DefineLicenseFormComponent, { centered: true });
+    editLicenseModalRef.componentInstance.titleKey = 'clarin-license.button.edit-license';
     editLicenseModalRef.componentInstance.name = this.selectedLicense.name;
     editLicenseModalRef.componentInstance.definition = this.selectedLicense.definition;
     editLicenseModalRef.componentInstance.confirmation = this.selectedLicense.confirmation;
@@ -369,7 +370,7 @@ export class ClarinLicenseTableComponent implements OnInit, OnDestroy {
     reader.onerror = (evt) => {
       this.notifyOperationStatus(null, successfulMessageContentDef, errorMessageContentDef);
     };
-    reader.onloadend = (evt) => {
+    reader.onload = (evt) => {
       if (evt.target.readyState === FileReader.DONE) {
         const arrayBuffer = evt.target.result;
         if (arrayBuffer instanceof ArrayBuffer) {
@@ -481,7 +482,7 @@ export class ClarinLicenseTableComponent implements OnInit, OnDestroy {
       reader.onerror = () => {
         this.notifyOperationStatus(null, successMsg, errorMsg);
       };
-      reader.onloadend = (evt) => {
+      reader.onload = (evt) => {
         if (evt.target.readyState === FileReader.DONE) {
           const buf = evt.target.result;
           const bytes: number[] = [];

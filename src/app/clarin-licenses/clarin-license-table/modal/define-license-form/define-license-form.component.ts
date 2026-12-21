@@ -56,6 +56,12 @@ export class DefineLicenseFormComponent implements OnInit {
   }
 
   /**
+   * The i18n key of the modal title
+   */
+  @Input()
+  titleKey = 'clarin-license.define-license-form.form-name';
+
+  /**
    * The `name` of the Clarin License
    */
   @Input()
