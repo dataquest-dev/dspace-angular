@@ -323,8 +323,8 @@ jobs:
             echo "Assetstore path is empty. Not copying assetstore."
           else
             docker cp "$ASSETSTORE_PATH" $DNAME:/dspace/
-            # Only a missing dspace user should skip chown. Fail on exec or chown errors.
-            docker exec -u root $DNAME sh -c "id dspace >/dev/null 2>&1 || exit 0; chown -R dspace:dspace /dspace/assetstore"
+            # Only a missing dspace user (`id` returns 1) skips chown. Any other error fails the step.
+            docker exec -u root $DNAME sh -c 'id dspace >/dev/null 2>&1; rc=$?; [ $rc -eq 1 ] && exit 0; [ $rc -eq 0 ] && chown -R dspace:dspace /dspace/assetstore'
           fi
 
       - name: create administrator
