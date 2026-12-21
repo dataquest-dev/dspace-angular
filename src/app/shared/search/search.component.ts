@@ -489,13 +489,7 @@ export class SearchComponent implements OnDestroy, OnInit {
   public onContentChange($event: any) {
     if ($event instanceof ClaimedApprovedTaskSearchResult || $event instanceof ClaimedDeclinedTaskSearchResult
       || $event instanceof ClaimedDeclinedTaskTaskSearchResult) {
-      const page = this.lastSearchOptions.pagination.currentPage;
-      if (page > 1 && this.resultsRD$.value?.payload?.page?.length === 1) {
-        // It was the only task on the last page
-        void this.router.navigate([], { queryParams: { [`${this.paginationId}.page`]: page - 1 }, queryParamsHandling: 'merge' });
-      } else {
-        this.retrieveSearchResults(this.lastSearchOptions, false);
-      }
+      this.retrieveSearchResults(this.lastSearchOptions, true);
     }
     this.retrieveFilters(this.lastSearchOptions);
     this.refreshFilters.next(true);
@@ -532,10 +526,10 @@ export class SearchComponent implements OnDestroy, OnInit {
   /**
    * Retrieve search result by the given search options
    * @param searchOptions
-   * @param useCachedVersionIfAvailable
+   * @param afterFinishedTask whether to skip the cache, and to open the previous page when this one is empty now
    * @private
    */
-  private retrieveSearchResults(searchOptions: PaginatedSearchOptions, useCachedVersionIfAvailable = this.useCachedVersionIfAvailable) {
+  private retrieveSearchResults(searchOptions: PaginatedSearchOptions, afterFinishedTask = false) {
     this.resultsRD$.next(null);
     this.lastSearchOptions = searchOptions;
     const followLinks = [
@@ -561,11 +555,16 @@ export class SearchComponent implements OnDestroy, OnInit {
     this.service.search(
       searchOptionsWithHidden,
       undefined,
-      useCachedVersionIfAvailable,
+      this.useCachedVersionIfAvailable && !afterFinishedTask,
       true,
       ...followLinks,
     ).pipe(getFirstCompletedRemoteData())
       .subscribe((results: RemoteData<SearchObjects<DSpaceObject>>) => {
+        const page = searchOptions.pagination?.currentPage;
+        if (afterFinishedTask && page > 1 && results.payload?.page?.length === 0) {
+          void this.router.navigate([], { queryParams: { [`${this.paginationId}.page`]: page - 1 }, queryParamsHandling: 'merge' });
+          return;
+        }
         if (results.hasSucceeded) {
           if (this.trackStatistics) {
             this.service.trackSearch(searchOptionsWithHidden, results.payload);

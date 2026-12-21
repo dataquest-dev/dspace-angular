@@ -51,6 +51,8 @@ import { XSRFService } from '../../core/xsrf/xsrf.service';
 import { SEARCH_CONFIG_SERVICE } from '../../my-dspace-page/my-dspace-configuration.service';
 import { HostWindowService } from '../host-window.service';
 import { ClaimedApprovedTaskSearchResult } from '../object-collection/shared/claimed-approved-task-search-result.model';
+import { ClaimedDeclinedTaskSearchResult } from '../object-collection/shared/claimed-declined-task-search-result.model';
+import { ClaimedDeclinedTaskTaskSearchResult } from '../object-collection/shared/claimed-declined-task-task-search-result.model';
 import { ClaimedTaskSearchResult } from '../object-collection/shared/claimed-task-search-result.model';
 import { PaginationComponentOptions } from '../pagination/pagination-component-options.model';
 import {
@@ -356,23 +358,33 @@ describe('SearchComponent', () => {
     expect(searchSpy).not.toHaveBeenCalled();
     expect(comp.refreshFilters.next).toHaveBeenCalledTimes(1);
 
-    comp.onContentChange(new ClaimedApprovedTaskSearchResult());
+    [new ClaimedApprovedTaskSearchResult(), new ClaimedDeclinedTaskSearchResult(), new ClaimedDeclinedTaskTaskSearchResult()].forEach((finishedTask) => {
+      searchSpy.calls.reset();
+      comp.onContentChange(finishedTask);
 
-    expect(searchSpy.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ configuration: 'default' }));
-    expect(searchSpy.calls.mostRecent().args[2]).toBeFalse();
-    expect(comp.refreshFilters.next).toHaveBeenCalledTimes(2);
+      expect(searchSpy).toHaveBeenCalledTimes(1);
+      expect(searchSpy.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ configuration: 'default' }));
+      expect(searchSpy.calls.mostRecent().args[2]).toBeFalse();
+    });
+    expect(comp.refreshFilters.next).toHaveBeenCalledTimes(4);
   }));
 
-  it('should go to the previous page when the only task on the last page was finished', fakeAsync(() => {
+  it('should open the previous page only when the last page is empty after a workflow task was finished', fakeAsync(() => {
     fixture.detectChanges();
     tick(100);
     const navigateSpy = spyOn((comp as any).router, 'navigate');
+    const searchSpy = searchServiceStub.search as jasmine.Spy;
     comp.lastSearchOptions = new PaginatedSearchOptions({ pagination: Object.assign(new PaginationComponentOptions(), { currentPage: 3 }) });
-    comp.resultsRD$.next(createSuccessfulRemoteDataObject({ page: [new ClaimedTaskSearchResult()] } as any));
 
     comp.onContentChange(new ClaimedApprovedTaskSearchResult());
 
-    expect(navigateSpy).toHaveBeenCalledWith([], { queryParams: { [`${paginationId}.page`]: 2 }, queryParamsHandling: 'merge' });
+    expect(navigateSpy).not.toHaveBeenCalled();
+
+    searchSpy.and.returnValue(createSuccessfulRemoteDataObject$({ page: [] } as any));
+    comp.onContentChange(new ClaimedApprovedTaskSearchResult());
+    searchSpy.and.returnValue(mockResultsRD$);
+
+    expect(navigateSpy).toHaveBeenCalledOnceWith([], { queryParams: { [`${paginationId}.page`]: 2 }, queryParamsHandling: 'merge' });
   }));
 
   describe('when the open sidebar button is clicked in mobile view', () => {
