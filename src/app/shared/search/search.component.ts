@@ -489,7 +489,13 @@ export class SearchComponent implements OnDestroy, OnInit {
   public onContentChange($event: any) {
     if ($event instanceof ClaimedApprovedTaskSearchResult || $event instanceof ClaimedDeclinedTaskSearchResult
       || $event instanceof ClaimedDeclinedTaskTaskSearchResult) {
-      this.retrieveSearchResults(this.lastSearchOptions, false);
+      const page = this.lastSearchOptions.pagination.currentPage;
+      if (page > 1 && this.resultsRD$.value?.payload?.page?.length === 1) {
+        // It was the only task on the last page
+        void this.router.navigate([], { queryParams: { [`${this.paginationId}.page`]: page - 1 }, queryParamsHandling: 'merge' });
+      } else {
+        this.retrieveSearchResults(this.lastSearchOptions, false);
+      }
     }
     this.retrieveFilters(this.lastSearchOptions);
     this.refreshFilters.next(true);

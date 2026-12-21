@@ -363,6 +363,18 @@ describe('SearchComponent', () => {
     expect(comp.refreshFilters.next).toHaveBeenCalledTimes(2);
   }));
 
+  it('should go to the previous page when the only task on the last page was finished', fakeAsync(() => {
+    fixture.detectChanges();
+    tick(100);
+    const navigateSpy = spyOn((comp as any).router, 'navigate');
+    comp.lastSearchOptions = new PaginatedSearchOptions({ pagination: Object.assign(new PaginationComponentOptions(), { currentPage: 3 }) });
+    comp.resultsRD$.next(createSuccessfulRemoteDataObject({ page: [new ClaimedTaskSearchResult()] } as any));
+
+    comp.onContentChange(new ClaimedApprovedTaskSearchResult());
+
+    expect(navigateSpy).toHaveBeenCalledWith([], { queryParams: { [`${paginationId}.page`]: 2 }, queryParamsHandling: 'merge' });
+  }));
+
   describe('when the open sidebar button is clicked in mobile view', () => {
 
     beforeEach(() => {
