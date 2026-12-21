@@ -60,9 +60,7 @@ services:
     container_name: dspacedb
     image: "${DOCKER_REGISTRY:-docker.io}/${DOCKER_OWNER:-dspace}/dspace-postgres-loadsql:${DSPACE_VER:-dspace-9_x}"
     environment:
-      # This LOADSQL should be kept in sync with the LOADSQL in
-      # https://github.com/DSpace/DSpace/blob/main/dspace/src/main/docker-compose/db.entities.yml
-      # This SQL is available from https://github.com/DSpace-Labs/AIP-Files/releases/tag/demo-entities-data
+      # CLARIN test data. The vanilla demo dump cannot be migrated to the CLARIN schema.
       LOADSQL: https://github.com/dataquest-dev/DSpace/releases/download/data/dspace-test-database-dump_29.1.2024.sql
       PGDATA: /pgdata
       POSTGRES_DB: dspace
