@@ -110,6 +110,18 @@ export class DsDynamicSponsorAutocompleteComponent extends DsDynamicAutocomplete
   }
 
   /**
+   * A picked suggestion is an object, not a typed text, and updateModel has already sent the whole sponsor.
+   * Sending it again would leave only its name.
+   */
+  onBlur(event: Event) {
+    if (this.currentValue instanceof Object) {
+      this.blur.emit(event);
+    } else {
+      super.onBlur(event);
+    }
+  }
+
+  /**
    * From suggestion update model: 1. openAIRE -> compose input from suggestion value,
    *                               2. metadata suggestion -> update as suggestion value.
    * @param updateValue

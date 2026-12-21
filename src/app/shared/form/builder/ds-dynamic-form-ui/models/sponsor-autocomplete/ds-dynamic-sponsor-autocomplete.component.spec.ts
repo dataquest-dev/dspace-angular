@@ -169,6 +169,22 @@ describe('DsDynamicSponsorAutocompleteComponent test suite', () => {
           'autocomplete_in_complex_input;euFunds;EC/H2020/825460;European Commission;Test project;info:eu-repo/grantAgreement/EC/H2020/825460');
       });
 
+      it('should keep the whole picked project when the user leaves the field', () => {
+        const project = Object.assign(new ExternalSourceEntry(), {
+          id: 'info:eu-repo/grantAgreement/EC/H2020/825460',
+          value: 'Test project',
+          metadata: { 'project.funder.name': [{ value: 'European Commission' }] },
+        });
+        autComp.onSelectItem({ item: project } as any);
+        autComp.currentValue = project;
+        spyOn(autComp.change, 'emit');
+
+        autComp.onBlur(new Event('blur'));
+
+        expect(autComp.change.emit).not.toHaveBeenCalled();
+        expect(autComp.model.value as any).toBe(autComp.composeSponsorInput(project));
+      });
+
       it('should init component properly', () => {
         expect(autComp.model.value).toEqual([]);
       });
