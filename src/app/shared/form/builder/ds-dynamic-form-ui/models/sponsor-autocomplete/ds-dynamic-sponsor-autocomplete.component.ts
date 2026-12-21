@@ -26,7 +26,6 @@ import {
   map,
   merge,
   switchMap,
-  take,
   tap,
 } from 'rxjs/operators';
 
@@ -60,7 +59,11 @@ import {
   SEPARATOR,
   SPONSOR_METADATA_NAME,
 } from '../ds-dynamic-complex.model';
-import { DEFAULT_EU_FUNDING_TYPES } from './ds-dynamic-sponsor-autocomplete.model';
+import {
+  DEFAULT_EU_FUNDING_TYPES,
+  DEFAULT_EU_STORAGE_VALUE,
+  DEFAULT_NONE_STORAGE_VALUE,
+} from './ds-dynamic-sponsor-autocomplete.model';
 
 /**
  * Component representing a sponsor autocomplete input field in the complex input type.
@@ -207,13 +210,13 @@ export class DsDynamicSponsorAutocompleteComponent extends DsDynamicAutocomplete
   composeSponsorInput(updateValue) {
     // set prefix to distinguish composed complex input in the complex.model.ts - get method
     let newValue = AUTOCOMPLETE_COMPLEX_PREFIX + SEPARATOR;
-    let fundingType = this.loadNoneSponsorFundingType();
+    let fundingType = DEFAULT_NONE_STORAGE_VALUE;
     let fundingProjectCode = '';
     let fundingOrganization = updateValue?.metadata?.['project.funder.name']?.[0]?.value;
     let fundingProjectName = updateValue?.value;
 
     if (updateValue?.id.startsWith(EU_PROJECT_PREFIX)) {
-      fundingType = this.loadEUFundingType();
+      fundingType = DEFAULT_EU_STORAGE_VALUE;
       fundingProjectCode = this.getProjectCodeFromId(updateValue?.id);
     }
 
@@ -230,34 +233,6 @@ export class DsDynamicSponsorAutocompleteComponent extends DsDynamicAutocomplete
     }
 
     return newValue;
-  }
-
-  /**
-   * Load EU sponsor string e.g.`EU` from the `en.json5` messages file.
-   * @private
-   */
-  private loadEUFundingType() {
-    let euFundingType = null;
-    this.translateService.get('autocomplete.suggestion.sponsor.eu')
-      .pipe(take(1))
-      .subscribe( ft => {
-        euFundingType = ft;
-      });
-    return euFundingType;
-  }
-
-  /**
-   * Load None sponsor string e.g.`N/A` from the `en.json5` messages file.
-   * @private
-   */
-  private loadNoneSponsorFundingType() {
-    let noneFundingType = null;
-    this.translateService.get('autocomplete.suggestion.sponsor.empty')
-      .pipe(take(1))
-      .subscribe( ft => {
-        noneFundingType = ft;
-      });
-    return noneFundingType;
   }
 
   /**

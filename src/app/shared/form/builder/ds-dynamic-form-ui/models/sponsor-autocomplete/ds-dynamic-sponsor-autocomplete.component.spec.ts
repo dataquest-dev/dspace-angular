@@ -31,6 +31,7 @@ import { ConfigurationDataService } from '../../../../../../core/data/configurat
 import { LookupRelationService } from '../../../../../../core/data/lookup-relation.service';
 import { MetadataValueDataService } from '../../../../../../core/data/metadata-value-data.service';
 import { RequestService } from '../../../../../../core/data/request.service';
+import { ExternalSourceEntry } from '../../../../../../core/shared/external-source-entry.model';
 import { HALEndpointService } from '../../../../../../core/shared/hal-endpoint.service';
 import { VocabularyService } from '../../../../../../core/submission/vocabularies/vocabulary.service';
 import { getMockRemoteDataBuildService } from '../../../../../mocks/remote-data-build.service.mock';
@@ -155,6 +156,17 @@ describe('DsDynamicSponsorAutocompleteComponent test suite', () => {
       afterEach(() => {
         autFixture.destroy();
         autComp = null;
+      });
+
+      it('should store the funding type of a picked EU project, not its label', () => {
+        const project = Object.assign(new ExternalSourceEntry(), {
+          id: 'info:eu-repo/grantAgreement/EC/H2020/825460',
+          value: 'Test project',
+          metadata: { 'project.funder.name': [{ value: 'European Commission' }] },
+        });
+
+        expect(autComp.composeSponsorInput(project)).toBe(
+          'autocomplete_in_complex_input;euFunds;EC/H2020/825460;European Commission;Test project;info:eu-repo/grantAgreement/EC/H2020/825460');
       });
 
       it('should init component properly', () => {
