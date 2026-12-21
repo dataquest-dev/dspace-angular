@@ -316,7 +316,7 @@ describe('SubmissionSectionFormComponent test suite', () => {
       };
       compAsAny.formData = { 'dc.title': newTitle };
       formBuilderService.modelFromConfiguration.and.returnValue(testFormModel);
-      spyOn(sectionsServiceStub, 'updateSectionData');
+      sectionsServiceStub.updateSectionData.calls.reset();
 
       comp.initForm(saved, [], [], ['dc.title', 'dc.description']);
 

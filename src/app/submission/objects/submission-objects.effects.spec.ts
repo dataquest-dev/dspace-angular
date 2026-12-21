@@ -1044,6 +1044,41 @@ describe('SubmissionObjectEffects test suite', () => {
       expect(results).toEqual([SubmissionObjectActionTypes.SAVE_SUBMISSION_FORM_ERROR, SubmissionObjectActionTypes.SAVE_SUBMISSION_FORM_SUCCESS]);
     });
 
+    it('should give its answer to a later save of a section that has nothing left to send', () => {
+      const older = [{ ...mockSubmissionRestResponse[0], id: 'older' }];
+      const newer = [{ ...mockSubmissionRestResponse[0], id: 'newer' }];
+      const firstSection$ = new Subject<any>();
+      submissionJsonPatchOperationsServiceStub.jsonPatchByResourceID.and.returnValues(firstSection$, of(null));
+      submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType.and.returnValue(of(newer));
+      store.nextState(patches(null));
+      const saveSection = () => ({ type: SubmissionObjectActionTypes.SAVE_SUBMISSION_SECTION_FORM, payload: { submissionId, sectionId: 'traditionalpageone' } });
+      const actions$ = new Subject<any>();
+      actions = actions$;
+      const answers = [];
+      submissionObjectEffects.saveSection$.subscribe((action: any) => answers.push(action.payload.submissionObject));
+      submissionObjectEffects.saveSubmission$.subscribe();
+
+      actions$.next(saveSection());
+      actions$.next({ type: SubmissionObjectActionTypes.SAVE_SUBMISSION_FORM, payload: { submissionId } });
+      actions$.next(saveSection());
+      firstSection$.next(older);
+      firstSection$.complete();
+
+      expect(answers).toEqual([newer]);
+    });
+
+    it('should not ignore a Deposit of another submission', () => {
+      const first$ = new Subject<any>();
+      submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType.and.returnValues(first$, new Subject<any>());
+      store.nextState({ submission: { objects: { [submissionId]: {}, another: {} } } } as any);
+      actions = from([submissionId, 'another'].map((id) => ({ type: SubmissionObjectActionTypes.SAVE_AND_DEPOSIT_SUBMISSION, payload: { submissionId: id } })));
+
+      submissionObjectEffects.saveAndDeposit$.subscribe();
+      first$.complete();
+
+      expect(submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType.calls.mostRecent().args[1]).toBe('another');
+    });
+
     it('should ignore another click on Deposit while the first one is in progress', () => {
       submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType.and.returnValue(new Subject<any>());
       store.nextState(patches(null));
