@@ -1047,6 +1047,7 @@ describe('SubmissionObjectEffects test suite', () => {
     [
       { effect: 'saveSubmission$', type: SubmissionObjectActionTypes.SAVE_SUBMISSION_FORM },
       { effect: 'saveForLaterSubmission$', type: SubmissionObjectActionTypes.SAVE_FOR_LATER_SUBMISSION_FORM },
+      { effect: 'saveAndDeposit$', type: SubmissionObjectActionTypes.SAVE_AND_DEPOSIT_SUBMISSION },
     ].forEach(({ effect, type }) => {
       it(`should give the answer of ${effect} to a later save of a section that has nothing left to send`, () => {
         const older = [{ ...mockSubmissionRestResponse[0], id: 'older' }];
