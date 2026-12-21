@@ -234,6 +234,18 @@ describe('JsonPatchOperationsService test suite', () => {
 
   });
 
+  describe('getPendingPaths', () => {
+    it('should return the paths of the pending operations of the resource', () => {
+      const result = service.getPendingPaths(testJsonPatchResourceType, testJsonPatchResourceId);
+      expect(result).toBeObservable(hot('(x|)', { x: ['/testResourceType/testResourceId/testField'] }));
+    });
+
+    it('should return nothing when the resource has no operations', () => {
+      const result = service.getPendingPaths(testJsonPatchResourceType, 'anotherResourceId');
+      expect(result).toBeObservable(hot('(x|)', { x: [] }));
+    });
+  });
+
   describe('jsonPatchByResourceID', () => {
 
     it('should call submitJsonPatchOperations method', () => {
