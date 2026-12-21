@@ -3,6 +3,7 @@ import {
   TestBed,
 } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { of } from 'rxjs';
 
@@ -23,7 +24,7 @@ describe('ContactPageComponent', () => {
         ContactPageComponent,
       ],
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: 'contact', component: ContactPageComponent }]),
         { provide: ConfigurationDataService, useValue: mockConfigService },
       ],
     })
@@ -51,5 +52,11 @@ describe('ContactPageComponent', () => {
 
   it('should set emailToContact from service on init', () => {
     expect(component.emailToContact).toBe('test.email@example.com');
+  });
+
+  it('should link to the feedback form from /contact', async () => {
+    const harness = await RouterTestingHarness.create('/contact');
+
+    expect(harness.routeNativeElement.querySelector('a').getAttribute('href')).toBe('/info/feedback');
   });
 });
