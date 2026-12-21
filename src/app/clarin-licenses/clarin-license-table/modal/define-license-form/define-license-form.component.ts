@@ -1,6 +1,5 @@
 
 import {
-  AfterViewInit,
   Component,
   Input,
   OnInit,
@@ -23,10 +22,6 @@ import {
 import { ClarinLicenseLabel } from '../../../../core/shared/clarin/clarin-license-label.model';
 import { getFirstSucceededRemoteListPayload } from '../../../../core/shared/operators';
 import { BtnDisabledDirective } from '../../../../shared/btn-disabled.directive';
-import {
-  isNull,
-  isUndefined,
-} from '../../../../shared/empty.util';
 import { CharToEndPipe } from '../../../../shared/utils/char-to-end.pipe';
 import { ClarinLicenseCheckedPipe } from '../../../../shared/utils/clarin-license-checked.pipe';
 import { ClarinLicenseLabelRadioValuePipe } from '../../../../shared/utils/clarin-license-label-radio-value.pipe';
@@ -51,7 +46,7 @@ import { validateLicenseLabel } from './define-license-form-validator';
   templateUrl: './define-license-form.component.html',
   styleUrls: ['./define-license-form.component.scss'],
 })
-export class DefineLicenseFormComponent implements OnInit, AfterViewInit {
+export class DefineLicenseFormComponent implements OnInit {
 
   constructor(
     public activeModal: NgbActiveModal,
@@ -128,17 +123,6 @@ export class DefineLicenseFormComponent implements OnInit, AfterViewInit {
   }
 
   /**
-   * After init load loadArrayValuesToForm
-   */
-  ngAfterViewInit(): void {
-    // wait because the form is not loaded immediately after init - do not know why
-    setTimeout(() => {
-      this.loadArrayValuesToForm();
-    },
-    500);
-  }
-
-  /**
    * Create the clarin license input fields form with init values which are passed from the clarin-license-table
    * @private
    */
@@ -148,28 +132,8 @@ export class DefineLicenseFormComponent implements OnInit, AfterViewInit {
       definition: [this.definition, Validators.required],
       confirmation: this.confirmation,
       clarinLicenseLabel: [this.clarinLicenseLabel, validateLicenseLabel()],
-      extendedClarinLicenseLabels: new FormArray([]),
-      requiredInfo: new FormArray([]),
-    });
-  }
-
-  /**
-   * Show the selected extended clarin license labels and the required info in the form.
-   * if the admin is editing the clarin license he must see which extended clarin license labels/required info
-   * are selected.
-   * @private
-   */
-  private loadArrayValuesToForm() {
-    // add passed extendedClarinLicenseLabels to the form because add them to the form in the init is a problem
-    const extendedClarinLicenseLabels = (this.clarinLicenseForm.controls.extendedClarinLicenseLabels).value as any[];
-    this.extendedClarinLicenseLabels?.forEach(extendedClarinLicenseLabel => {
-      extendedClarinLicenseLabels.push(extendedClarinLicenseLabel);
-    });
-
-    // add passed requiredInfo to the form because add them to the form in the init is a problem
-    const requiredInfoOptions = (this.clarinLicenseForm.controls.requiredInfo).value as any[];
-    this.requiredInfo?.forEach(requiredInfo => {
-      requiredInfoOptions.push(requiredInfo);
+      extendedClarinLicenseLabels: this.formBuilder.array(this.extendedClarinLicenseLabels ?? []),
+      requiredInfo: this.formBuilder.array(this.requiredInfo ?? []),
     });
   }
 
@@ -187,23 +151,14 @@ export class DefineLicenseFormComponent implements OnInit, AfterViewInit {
    * @param checkBoxValue
    */
   changeCheckboxValue(event: any, formName: string, checkBoxValue) {
-    let form = null;
-
-    Object.keys(this.clarinLicenseForm.controls).forEach( (key, index) => {
-      if (key === formName) {
-        form = (this.clarinLicenseForm.controls[key])?.value as any[];
-      }
-    });
-
-    if (isUndefined(form) || isNull(form)) {
-      return;
-    }
+    // Change the controls, not the value. Angular creates the value from the controls again when an input is rendered.
+    const form = this.clarinLicenseForm.controls[formName] as FormArray;
 
     if (event.target.checked) {
-      form.push(checkBoxValue);
+      form.push(this.formBuilder.control(checkBoxValue));
     } else {
       // Required Info needs to be checked by some other property, because id is glitching
-      const index = form.findIndex(item =>
+      const index = form.value.findIndex(item =>
         item && (
           formName === 'requiredInfo'
             ? item.name === checkBoxValue.name
@@ -211,7 +166,7 @@ export class DefineLicenseFormComponent implements OnInit, AfterViewInit {
       );
 
       if (index !== -1) {
-        form.splice(index, 1);
+        form.removeAt(index);
       }
     }
   }

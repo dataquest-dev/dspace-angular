@@ -52,9 +52,9 @@ export class RequestEffects {
     }),
     filter((entry: RequestEntry) => hasValue(entry)),
     withLatestFrom(this.xsrfService.tokenInitialized$),
-    // If it's a GET request, or we have an XSRF token, dispatch it immediately
+    // If it's a GET or HEAD request, or we have an XSRF token, dispatch it immediately
     // Otherwise wait for the XSRF token first
-    filter(([entry, tokenInitialized]: [RequestEntry, boolean]) => entry.request.method === RestRequestMethod.GET || tokenInitialized === true),
+    filter(([entry, tokenInitialized]: [RequestEntry, boolean]) => [RestRequestMethod.GET, RestRequestMethod.HEAD].includes(entry.request.method) || tokenInitialized === true),
     map(([entry, tokenInitialized]: [RequestEntry, boolean]) => entry.request),
     mergeMap((request: RestRequestWithResponseParser) => {
       let body = request.body;
