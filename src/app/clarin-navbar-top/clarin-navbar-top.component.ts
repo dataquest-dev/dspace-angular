@@ -14,6 +14,7 @@ import { AuthService } from '../core/auth/auth.service';
 import { EPerson } from '../core/eperson/models/eperson.model';
 import { LocaleService } from '../core/locale/locale.service';
 import { HALEndpointService } from '../core/shared/hal-endpoint.service';
+import { ImpersonateNavbarComponent } from '../shared/impersonate-navbar/impersonate-navbar.component';
 import { ScriptLoaderService } from './script-loader-service';
 
 /**
@@ -24,6 +25,7 @@ import { ScriptLoaderService } from './script-loader-service';
   templateUrl: './clarin-navbar-top.component.html',
   styleUrls: ['./clarin-navbar-top.component.scss'],
   imports: [
+    ImpersonateNavbarComponent,
     RouterLink,
     TranslateModule,
   ],
