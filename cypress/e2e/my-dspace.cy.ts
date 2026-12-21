@@ -278,5 +278,14 @@ describe('My DSpace page', () => {
     cy.get('@selectedItem').within(() => {
       cy.get('ds-claimed-task-actions').should('exist');
     });
+
+    //When the task is approved, the list of tasks is loaded again
+    cy.intercept('POST', '/server/api/workflow/claimedtasks/*').as('approve');
+    cy.get('@selectedItem').within(() => {
+      cy.get('ds-claimed-task-actions-approve button').click();
+    });
+    cy.wait('@approve');
+    cy.wait('@workflowSearch');
+    cy.get('ds-claimed-approved-search-result-list-element').should('not.exist');
   });
 });

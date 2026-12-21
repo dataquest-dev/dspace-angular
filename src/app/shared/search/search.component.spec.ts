@@ -50,6 +50,8 @@ import {
 import { XSRFService } from '../../core/xsrf/xsrf.service';
 import { SEARCH_CONFIG_SERVICE } from '../../my-dspace-page/my-dspace-configuration.service';
 import { HostWindowService } from '../host-window.service';
+import { ClaimedApprovedTaskSearchResult } from '../object-collection/shared/claimed-approved-task-search-result.model';
+import { ClaimedTaskSearchResult } from '../object-collection/shared/claimed-task-search-result.model';
 import { PaginationComponentOptions } from '../pagination/pagination-component-options.model';
 import {
   createSuccessfulRemoteDataObject,
@@ -342,18 +344,23 @@ describe('SearchComponent', () => {
     expect(comp.resultFound.emit).toHaveBeenCalledWith(expectedResults);
   }));
 
-  it('should reload the results without the cache and refresh the filters on content change', fakeAsync(() => {
+  it('should reload the results without the cache only when a workflow task was finished', fakeAsync(() => {
     fixture.detectChanges();
     tick(100);
     const searchSpy = searchServiceStub.search as jasmine.Spy;
-    expect(searchSpy.calls.mostRecent().args[2]).toBeTrue();
     spyOn(comp.refreshFilters, 'next');
+    searchSpy.calls.reset();
 
-    comp.onContentChange(null);
+    comp.onContentChange(new ClaimedTaskSearchResult());
+
+    expect(searchSpy).not.toHaveBeenCalled();
+    expect(comp.refreshFilters.next).toHaveBeenCalledTimes(1);
+
+    comp.onContentChange(new ClaimedApprovedTaskSearchResult());
 
     expect(searchSpy.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ configuration: 'default' }));
     expect(searchSpy.calls.mostRecent().args[2]).toBeFalse();
-    expect(comp.refreshFilters.next).toHaveBeenCalledWith(true);
+    expect(comp.refreshFilters.next).toHaveBeenCalledTimes(2);
   }));
 
   describe('when the open sidebar button is clicked in mobile view', () => {

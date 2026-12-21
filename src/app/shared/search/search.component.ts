@@ -66,6 +66,9 @@ import {
 } from '../empty.util';
 import { HostWindowService } from '../host-window.service';
 import { CollectionElementLinkType } from '../object-collection/collection-element-link.type';
+import { ClaimedApprovedTaskSearchResult } from '../object-collection/shared/claimed-approved-task-search-result.model';
+import { ClaimedDeclinedTaskSearchResult } from '../object-collection/shared/claimed-declined-task-search-result.model';
+import { ClaimedDeclinedTaskTaskSearchResult } from '../object-collection/shared/claimed-declined-task-task-search-result.model';
 import { ListableObject } from '../object-collection/shared/listable-object.model';
 import { ThemedSearchFormComponent } from '../search-form/themed-search-form.component';
 import { PageWithSidebarComponent } from '../sidebar/page-with-sidebar.component';
@@ -480,11 +483,14 @@ export class SearchComponent implements OnDestroy, OnInit {
   }
 
   /**
-   * Reload the results and the filters after an object in the list changed
-   * @param $event
+   * Refresh the filters after an object in the list changed, and the results when a workflow task was finished
+   * @param $event the changed object
    */
   public onContentChange($event: any) {
-    this.retrieveSearchResults(this.lastSearchOptions, false);
+    if ($event instanceof ClaimedApprovedTaskSearchResult || $event instanceof ClaimedDeclinedTaskSearchResult
+      || $event instanceof ClaimedDeclinedTaskTaskSearchResult) {
+      this.retrieveSearchResults(this.lastSearchOptions, false);
+    }
     this.retrieveFilters(this.lastSearchOptions);
     this.refreshFilters.next(true);
   }
