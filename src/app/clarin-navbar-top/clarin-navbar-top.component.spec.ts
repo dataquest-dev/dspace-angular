@@ -4,7 +4,6 @@ import {
 } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { provideMockStore } from '@ngrx/store/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { of } from 'rxjs';
 
@@ -31,6 +30,7 @@ describe('ClarinNavbarTopComponent', () => {
       isAuthenticated: of(authenticated),
       getAuthenticatedUserFromStore: of(EPersonMock),
       isImpersonating: impersonating,
+      stopImpersonatingAndRefresh: undefined,
     });
     scriptLoader = jasmine.createSpyObj('scriptLoaderService', { load: scriptsLoad });
     halService = jasmine.createSpyObj('halEndpointService', { getRootHref: ROOT_HREF });
@@ -45,7 +45,6 @@ describe('ClarinNavbarTopComponent', () => {
         { provide: AuthService, useValue: authService },
         { provide: HALEndpointService, useValue: halService },
         { provide: LocaleService, useValue: localeService },
-        provideMockStore({ initialState: { core: { auth: { authenticated } } } }),
         provideRouter([]),
       ],
     })
@@ -77,19 +76,19 @@ describe('ClarinNavbarTopComponent', () => {
     expect(component.authenticatedUser).toBeNull();
   });
 
-  it('should show the button to stop impersonating in the bar, after the user name', async () => {
+  it('should stop impersonating with the button after the logout link', async () => {
     await createComponent(true, Promise.resolve(), true);
-    const button: HTMLElement = fixture.nativeElement.querySelector('.clarin-top-header ds-impersonate-navbar button');
-    const userName: HTMLElement = fixture.nativeElement.querySelector('.clarin-logout-badge');
+    const button: HTMLElement = fixture.nativeElement.querySelector('.clarin-logout-badge a[href="/logout"] ~ button');
 
-    expect(button).not.toBeNull();
-    expect(userName.compareDocumentPosition(button)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    button.click();
+
+    expect(authService.stopImpersonatingAndRefresh).toHaveBeenCalled();
   });
 
   it('should not show the button to stop impersonating to a normally logged-in user', async () => {
     await createComponent(true, Promise.resolve());
 
-    expect(fixture.nativeElement.querySelector('ds-impersonate-navbar button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.clarin-logout-badge button')).toBeNull();
   });
 
   it('should publish the repository path the DiscoJuice script reads', async () => {

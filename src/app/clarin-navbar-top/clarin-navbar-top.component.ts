@@ -14,7 +14,6 @@ import { AuthService } from '../core/auth/auth.service';
 import { EPerson } from '../core/eperson/models/eperson.model';
 import { LocaleService } from '../core/locale/locale.service';
 import { HALEndpointService } from '../core/shared/hal-endpoint.service';
-import { ImpersonateNavbarComponent } from '../shared/impersonate-navbar/impersonate-navbar.component';
 import { ScriptLoaderService } from './script-loader-service';
 
 /**
@@ -25,7 +24,6 @@ import { ScriptLoaderService } from './script-loader-service';
   templateUrl: './clarin-navbar-top.component.html',
   styleUrls: ['./clarin-navbar-top.component.scss'],
   imports: [
-    ImpersonateNavbarComponent,
     RouterLink,
     TranslateModule,
   ],
@@ -43,6 +41,11 @@ export class ClarinNavbarTopComponent implements OnInit, AfterViewInit {
    * The current authenticated user. It is null if the user is not authenticated.
    */
   authenticatedUser = null;
+
+  /**
+   * True while an administrator impersonates the authenticated user.
+   */
+  isImpersonating = false;
 
   /**
    * Becomes true once the AAI/DiscoJuice scripts have loaded and DiscoJuice has bound its click
@@ -69,6 +72,7 @@ export class ClarinNavbarTopComponent implements OnInit, AfterViewInit {
       this.authService.getAuthenticatedUserFromStore().subscribe((user: EPerson) => {
         this.authenticatedUser = user;
       });
+      this.isImpersonating = this.authService.isImpersonating();
     } else {
       this.authenticatedUser = null;
     }
@@ -108,6 +112,13 @@ export class ClarinNavbarTopComponent implements OnInit, AfterViewInit {
 
   private loadRepositoryPath() {
     this.repositoryPath = this.halService.getRootHref();
+  }
+
+  /**
+   * Stop impersonating and return to the administrator.
+   */
+  stopImpersonating() {
+    this.authService.stopImpersonatingAndRefresh();
   }
 
   setLanguage(language) {
