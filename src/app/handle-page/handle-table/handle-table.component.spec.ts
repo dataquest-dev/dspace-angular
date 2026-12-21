@@ -219,6 +219,17 @@ describe('HandleTableComponent', () => {
     expect(component.handlesRD$.value.payload.page).toEqual([otherMockHandle]);
   });
 
+  it('should request page 1 only once when the route catches up with a search', () => {
+    const pagination$ = searchOnPage(2);
+    (handleDataService.findAll as jasmine.Spy).calls.reset();
+
+    pagination$.next({ ...defaultPagination, currentPage: 1 });
+
+    expect(handleDataService.findAll).not.toHaveBeenCalled();
+    expect(component.handlesRD$.value.payload.page).toEqual([mockHandle]);
+    expect(component.isLoading).toBeFalse();
+  });
+
   it('should follow route page changes after the search reset', () => {
     const pagination$ = searchOnPage(2);
     expect((handleDataService.findAll as jasmine.Spy).calls.mostRecent().args[0].currentPage).toBe(1);

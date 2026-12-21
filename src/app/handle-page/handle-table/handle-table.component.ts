@@ -12,12 +12,15 @@ import {
   TranslateModule,
   TranslateService,
 } from '@ngx-translate/core';
+import isEqual from 'lodash/isEqual';
 import {
   BehaviorSubject,
   combineLatest,
   Subscription,
 } from 'rxjs';
 import {
+  distinctUntilChanged,
+  map,
   switchMap,
   take,
 } from 'rxjs/operators';
@@ -210,18 +213,20 @@ export class HandleTableComponent implements OnInit, OnDestroy {
 
     this.handlesSub?.unsubscribe();
     this.handlesSub = combineLatest([currentPagination$, currentSort$]).pipe(
-      switchMap(([currentPagination, currentSort]) => {
+      map(([currentPagination, currentSort]) => {
         // Reset to page 1 until the route catches up with the search.
         if (currentPagination.currentPage === 1) {
           resetPage = false;
         }
-        return this.handleDataService.findAll({
+        return {
           currentPage: resetPage ? 1 : currentPagination.currentPage,
           elementsPerPage: currentPagination.pageSize,
           sort: { field: currentSort.field, direction: currentSort.direction },
-        }, false,
-        ).pipe(getFirstSucceededRemoteData());
+        };
       }),
+      // The route that catches up with the search asks for the same page again.
+      distinctUntilChanged(isEqual),
+      switchMap((options) => this.handleDataService.findAll(options, false).pipe(getFirstSucceededRemoteData())),
     ).subscribe((res: RemoteData<PaginatedList<Handle>>) => {
       this.handlesRD$.next(res);
       this.isLoading = false;
