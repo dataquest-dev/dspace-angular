@@ -430,7 +430,8 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
             }
             this.clarinLicense$.next(clarinLicense?.payload);
             // Load required info from ClarinLicense. We don't want to display SEND_TOKEN as an input field
-            this.requiredInfo$.next(clarinLicense?.payload?.requiredInfo?.filter((info) => info.name !== 'SEND_TOKEN'));
+            this.requiredInfo$.next(isEmpty(clarinLicense?.payload) ? null :
+              (clarinLicense.payload.requiredInfo ?? []).filter((info) => info.name !== 'SEND_TOKEN'));
           });
       });
   }

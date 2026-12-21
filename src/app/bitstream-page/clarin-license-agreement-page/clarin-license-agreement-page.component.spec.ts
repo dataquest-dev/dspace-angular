@@ -238,6 +238,49 @@ describe('ClarinLicenseAgreementPageComponent', () => {
       return names.map(name => Object.assign(new ClarinLicenseRequiredInfo(), { name }));
     }
 
+    function loadLicense(payload: { id: number, requiredInfo?: ClarinLicenseRequiredInfo[] } | undefined) {
+      component.requiredInfo$.next(null);
+      const mapping = { clarinLicense: createSuccessfulRemoteDataObject$(payload) };
+      (TestBed.inject(ClarinLicenseResourceMappingService).searchBy as jasmine.Spy)
+        .and.returnValue(createSuccessfulRemoteDataObject$(buildPaginatedList(null, [mapping])));
+
+      (component as any).loadResourceMappingAndClarinLicense();
+    }
+
+    function expectOnlyIpSent() {
+      expect(component.requiredInfo$.value).toEqual([]);
+
+      component.accept();
+      flushMicrotasks();
+
+      expect(TestBed.inject(NotificationsService).error)
+        .not.toHaveBeenCalledWith('clarin.license.agreement.notification.error.required.info');
+      expect(requestService.send).toHaveBeenCalledTimes(1);
+      const metadata = requestService.send.calls.any() ? sentMetadata() : [];
+      expect(metadata.map(entry => [entry.metadataKey, entry.metadataValue])).toEqual([['IP', '127.0.0.1']]);
+    }
+
+    it('should send only the IP when the loaded licence has null requiredInfo', fakeAsync(() => {
+      loadLicense({ id: 1, requiredInfo: null });
+      expectOnlyIpSent();
+    }));
+
+    it('should send only the IP when the loaded licence omits requiredInfo', fakeAsync(() => {
+      loadLicense({ id: 1 });
+      expectOnlyIpSent();
+    }));
+
+    it('should report the load error and send nothing when the licence payload is missing', fakeAsync(() => {
+      loadLicense(undefined);
+      expect(component.requiredInfo$.value).toBeNull();
+      expect(component.error$.value).toContain('Cannot load the License');
+
+      component.accept();
+      flushMicrotasks();
+
+      expect(requestService.send).not.toHaveBeenCalled();
+    }));
+
     it('should send nothing and keep the stored metadata while the licence requirements are still loading', fakeAsync(() => {
       component.userMetadata$.next(userMetadata([{ metadataKey: 'NAME', metadataValue: 'Jane Tester' }]));
       component.requiredInfo$.next(null);
