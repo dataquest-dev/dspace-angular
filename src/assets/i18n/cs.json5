@@ -5902,6 +5902,12 @@
   // "item.refbox.citation.cmdi.button": "cmdi",
   "item.refbox.citation.cmdi.button": "cmdi",
 
+  // "item.refbox.citation.copy.button": "Copy citation",
+  "item.refbox.citation.copy.button": "Kopírovat citaci",
+
+  // "item.page.identifier.copy.button": "Copy identifier",
+  "item.page.identifier.copy.button": "Kopírovat identifikátor",
+
   // "item.refbox.citation.featured-service.message": "Please use the following text to cite this item or export to a predefined format:",
   "item.refbox.citation.featured-service.message": "Pro citování této položky použijte následující text nebo ji exportujte do předdefinovaného formátu:",
 

@@ -434,8 +434,8 @@ export class DsDynamicFormControlContainerComponent extends DynamicFormControlCo
    */
   protected forceShowErrorDetection() {
     if (this.showErrorMessages) {
-      // a group updates its own inputs; re-creating it would drop the input the user is typing in
-      if (this.model.type !== DYNAMIC_FORM_CONTROL_TYPE_GROUP) {
+      // a group and a date update their own inputs; re-creating them would drop the input the user is in
+      if (this.model.type !== DYNAMIC_FORM_CONTROL_TYPE_GROUP && !this.isDateField) {
         this.destroyFormControlComponent();
         this.createFormControlComponent();
         this.ariaLabelPending = true;
@@ -455,7 +455,7 @@ export class DsDynamicFormControlContainerComponent extends DynamicFormControlCo
       this.errorMessages.forEach((errorMsg) => {
         // set timer based on the number of the invalid inputs
         this.liveRegionService.setMessageTimeOutMs(timeoutMs);
-        const message = this.translateService.instant(errorMsg);
+        const message = this.translateService.instant(errorMsg, this.model.validators);
         this.liveRegionService.addMessage(message);
       });
       setTimeout(() => {

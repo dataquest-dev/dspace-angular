@@ -19,7 +19,8 @@
   font-size: 1.8em;
 }
 
-.clarin-ref-box-citation-buttons a {
+.clarin-ref-box-citation-buttons button {
+  border: none;
   padding: 0.2em 0.5em 0.1em;
   margin: 0 2px;
   font-weight: bold;
@@ -42,7 +43,7 @@
   text-align: right;
 }
 
-.clarin-ref-box-citation-buttons a:hover, .clarin-ref-box-citation-buttons a:focus {
+.clarin-ref-box-citation-buttons button:hover, .clarin-ref-box-citation-buttons button:focus {
   background-color: #808080;
   color: #ffffff;
   text-decoration: none;

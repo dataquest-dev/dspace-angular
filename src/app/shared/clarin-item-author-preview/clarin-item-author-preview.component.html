@@ -33,11 +33,12 @@
               </div>
             }
             <div class="item-author-wrapper">
-              <span (click)="toggleShowEveryAuthor()" class="clarin-font-size cursor-pointer">
+              <button type="button" class="clarin-font-size show-everyone" [attr.aria-expanded]="showEveryAuthor | async"
+                      (click)="toggleShowEveryAuthor()">
                 <i [hidden]="showEveryAuthor | async" class="fas fa-caret-right"></i>
                 <i [hidden]="(showEveryAuthor | async) !== true" class="fas fa-caret-down"></i>
                 {{'item.view.box.author.preview.show-everyone' | translate}}
-              </span>
+              </button>
               <div [hidden]="(showEveryAuthor | async) !== true">
                 @for (author of (itemAuthors | async); track author; let i = $index) {
                   <span>
