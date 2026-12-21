@@ -58,7 +58,6 @@ describe('DspaceRestResponseParsingService', () => {
       });
 
       it('should not warn when the self link only echoes the embed params of the request', () => {
-        // https://github.com/dataquest-dev/dspace-customers/issues/862
         const href = 'https://rest.api/core/bundles/9d18168a/bitstreams?page=0&embed=accessStatus&size=5';
         const response = service.callEnsureSelfLink(requestFor(href), responseWithSelfLink(href));
 
@@ -76,7 +75,6 @@ describe('DspaceRestResponseParsingService', () => {
       });
 
       it('should not warn when the self link only percent decoded a param value', () => {
-        // https://github.com/dataquest-dev/dspace-customers/issues/862
         const request = requestFor('https://rest.api/statistics/usagereports/search/object?page=-1&size=10&uri=https%3A%2F%2Frest.api%2Fcore%2Fsites%2F8f842a80');
         const response = service.callEnsureSelfLink(request, responseWithSelfLink(
           'https://rest.api/statistics/usagereports/search/object?page=-1&size=10&uri=https://rest.api/core/sites/8f842a80'));
