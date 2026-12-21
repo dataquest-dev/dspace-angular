@@ -5,7 +5,7 @@ const CMDI_TYPE = 'application/x-cmdi+xml';
 /**
  * Path of a handle, for example /handle/11234/1-1, but not /handle/uuid/<uuid>
  */
-export const HANDLE_PATH = /^\/handle\/(\d[^/]*\/.+)$/;
+export const HANDLE_PATH = /^\/handle\/(?!uuid\/)([^/]+\/.+)$/;
 
 /**
  * Whether the client wants the CMDI record of a handle instead of its page: ?format=cmdi, or CMDI preferred over HTML
