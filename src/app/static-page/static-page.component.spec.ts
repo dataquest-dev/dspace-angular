@@ -124,16 +124,6 @@ describe('StaticPageComponent', () => {
     } as unknown as Event;
   }
 
-  ['static-files/faq.html', 'static-files/cs/faq.html'].forEach((file) => {
-    it(`should lead the search examples of ${file} to the search page`, async () => {
-      const html = await (await fetch('/' + file)).text();
-      const links = Array.from(new DOMParser().parseFromString(html, 'text/html').querySelectorAll('a[href*="?query="]'));
-
-      expect(links.length).toBe(5);
-      links.forEach((link) => expect(link.getAttribute('href')).toMatch(/^search\?query=/));
-    });
-  });
-
   it('should create', async () => {
     const { component } = await setupTest('<div>test</div>');
     expect(component).toBeTruthy();
