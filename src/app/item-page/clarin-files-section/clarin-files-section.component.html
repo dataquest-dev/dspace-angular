@@ -3,7 +3,7 @@
   <h2 class="h6"><i class="fa fa-paperclip" aria-hidden="true"></i> {{'item.page.files.head' | translate}}</h2>
   <div class="pb-3">
     <span class="pe-1">
-      @if (canShowCurlDownload) {
+      @if (canShowCurlDownload | async) {
         <a class="btn btn-download" (click)="openCommandModal(commandModal)" style="text-decoration: none"
           >
           <i class="fa fa-download fa-3x" style="display: block">&nbsp;</i>
@@ -41,7 +41,7 @@
     <span>
       @if (
         (totalFileSizes | async) > (downloadZipMinFileSize | async) &&
-        (totalFileSizes | async) < (downloadZipMaxFileSize | async) &&
+        (totalFileSizes | async) <= (downloadZipMaxFileSize | async) &&
         (filesCount | async) >= (downloadZipMinFileCount | async)) {
         <a
           class="btn btn-download" id="download-all-button" (click)="downloadFiles()"

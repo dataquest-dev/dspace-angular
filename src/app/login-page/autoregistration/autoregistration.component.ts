@@ -147,10 +147,27 @@ export class AutoregistrationComponent implements OnInit {
           this.sendAutoLoginRequest();
         } else if (responseRD$.statusCode === 404) {
           this.openLoginPage('clarin.autoregistration.token.not.valid.message');
+        } else if (responseRD$.statusCode === 403) {
+          // The e-mail belongs to an account that must not be connected to this login.
+          this.openDuplicateUserPage();
         } else {
           // Show error message
           this.notificationService.error(this.translateService.instant('clarin.autoregistration.error.message'));
         }
+      });
+  }
+
+  /**
+   * Open the duplicate user page with the e-mail of the verification token, which may still be loading.
+   */
+  private openDuplicateUserPage() {
+    this.verificationTokenService.searchBy('byToken', this.createSearchOptions(this.verificationToken))
+      .pipe(getFirstCompletedRemoteData())
+      .subscribe(tokenRD => {
+        void this.router.navigate(['/login/duplicate-user'], {
+          queryParams: { email: tokenRD.payload?.page?.[0]?.email },
+          replaceUrl: true,
+        });
       });
   }
 

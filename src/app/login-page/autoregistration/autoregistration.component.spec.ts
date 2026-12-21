@@ -1,11 +1,15 @@
+import { Subject } from 'rxjs';
+
 import { AuthenticatedAction } from '../../core/auth/auth.actions';
 import { AuthTokenInfo } from '../../core/auth/models/auth-token-info.model';
 import { ClarinVerificationToken } from '../../core/shared/clarin/clarin-verification-token.model';
 import { NotificationOptions } from '../../shared/notifications/models/notification-options.model';
 import {
   createFailedRemoteDataObject$,
+  createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
 } from '../../shared/remote-data.utils';
+import { createPaginatedList } from '../../shared/testing/utils.test';
 import { AutoregistrationComponent } from './autoregistration.component';
 
 describe('AutoregistrationComponent', () => {
@@ -16,6 +20,7 @@ describe('AutoregistrationComponent', () => {
   let store;
   let hardRedirectService;
   let translateService;
+  let verificationTokenService;
 
   const expectLoginPage = (messageKey: string) => {
     expect(notificationsService.info).toHaveBeenCalledWith(messageKey, null, new NotificationOptions(-1));
@@ -28,6 +33,7 @@ describe('AutoregistrationComponent', () => {
     router = jasmine.createSpyObj('Router', ['navigate']);
     translateService = jasmine.createSpyObj('TranslateService', ['instant']);
     translateService.instant.and.callFake((key: string) => key);
+    verificationTokenService = jasmine.createSpyObj('ClarinVerificationTokenDataService', { searchBy: undefined, delete: createSuccessfulRemoteDataObject$({}) });
     store = jasmine.createSpyObj('Store', ['dispatch']);
     hardRedirectService = jasmine.createSpyObj('HardRedirectService', ['redirect']);
     component = new AutoregistrationComponent(
@@ -38,7 +44,7 @@ describe('AutoregistrationComponent', () => {
       notificationsService,
       translateService,
       null,
-      jasmine.createSpyObj('ClarinVerificationTokenDataService', { delete: createSuccessfulRemoteDataObject$({}) }),
+      verificationTokenService,
       store,
       hardRedirectService,
       router,
@@ -84,6 +90,40 @@ describe('AutoregistrationComponent', () => {
       expect(store.dispatch).not.toHaveBeenCalled();
       expect(hardRedirectService.redirect).not.toHaveBeenCalled();
       expectLoginPage('clarin.autologin.error.message');
+    });
+  });
+
+  describe('when the e-mail belongs to another account', () => {
+    beforeEach(() => {
+      rdbService.buildFromRequestUUID.and.returnValue(createFailedRemoteDataObject$('Forbidden', 403));
+    });
+
+    it('should open the duplicate user page after the e-mail is loaded', () => {
+      const tokenRD$ = new Subject();
+      verificationTokenService.searchBy.and.returnValue(tokenRD$);
+
+      component.autologin();
+      expect(router.navigate).not.toHaveBeenCalled();
+
+      const token = Object.assign(new ClarinVerificationToken(), { email: 'user@example.org' });
+      tokenRD$.next(createSuccessfulRemoteDataObject(createPaginatedList([token])));
+
+      expect(router.navigate).toHaveBeenCalledWith(['/login/duplicate-user'], {
+        queryParams: { email: 'user@example.org' },
+        replaceUrl: true,
+      });
+      expect(notificationsService.error).not.toHaveBeenCalled();
+    });
+
+    it('should open the duplicate user page also when the e-mail cannot be loaded', () => {
+      verificationTokenService.searchBy.and.returnValue(createFailedRemoteDataObject$('Server error', 500));
+
+      component.autologin();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/login/duplicate-user'], {
+        queryParams: { email: undefined },
+        replaceUrl: true,
+      });
     });
   });
 });
