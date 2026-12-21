@@ -17,6 +17,7 @@ import {
 import {
   find,
   map,
+  switchMap,
 } from 'rxjs/operators';
 
 import { DSONameService } from '../../../core/breadcrumbs/dso-name.service';
@@ -121,25 +122,34 @@ export class SidebarSearchListElementComponent<T extends SearchResult<K>, K exte
   }
 
   /**
-   * Get the title of the object's parent
-   * Retrieve the parent by using the object's parent link and retrieving its 'dc.title' metadata
+   * Get the titles of all the object's parents, from the top one to the nearest one: "Top > Sub > Parent"
    */
   getParentTitle(): Observable<string> {
-    return this.getParent().pipe(
-      map((parentRD: RemoteData<DSpaceObject>) => {
-        return hasValue(parentRD) && hasValue(parentRD.payload) ? this.dsoNameService.getName(parentRD.payload, true) : undefined;
-      }),
+    return this.getParentNames(this.dso).pipe(
+      map((names: string[]) => names.join(' > ')),
     );
   }
 
   /**
-   * Get the parent of the object
+   * Get the names of all the parents of an object, the top one first
    */
-  getParent(): Observable<RemoteData<DSpaceObject>> {
-    if (typeof (this.dso as any).getParentLinkKey === 'function') {
-      const propertyName = (this.dso as any).getParentLinkKey();
-      return this.linkService.resolveLink(this.dso, followLink(propertyName))[propertyName].pipe(
-        find((parentRD: RemoteData<ChildHALResource & DSpaceObject>) => parentRD.hasSucceeded || parentRD.statusCode === 204),
+  private getParentNames(object: DSpaceObject): Observable<string[]> {
+    return this.getParent(object).pipe(
+      switchMap((parentRD: RemoteData<DSpaceObject>) => hasValue(parentRD?.payload) ?
+        this.getParentNames(parentRD.payload).pipe(
+          map((names: string[]) => [...names, this.dsoNameService.getName(parentRD.payload, true)]),
+        ) : of([])),
+    );
+  }
+
+  /**
+   * Get the parent of an object
+   */
+  private getParent(object: DSpaceObject): Observable<RemoteData<DSpaceObject>> {
+    if (typeof (object as any).getParentLinkKey === 'function') {
+      const propertyName = (object as any).getParentLinkKey();
+      return this.linkService.resolveLink(object, followLink(propertyName))[propertyName].pipe(
+        find((parentRD: RemoteData<ChildHALResource & DSpaceObject>) => parentRD.hasCompleted),
       );
     }
     return of(undefined);

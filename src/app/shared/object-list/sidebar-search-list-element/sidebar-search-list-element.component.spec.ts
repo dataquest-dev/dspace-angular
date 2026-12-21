@@ -18,7 +18,10 @@ import { ChildHALResource } from '../../../core/shared/child-hal-resource.model'
 import { DSpaceObject } from '../../../core/shared/dspace-object.model';
 import { HALResource } from '../../../core/shared/hal-resource.model';
 import { mockTruncatableService } from '../../mocks/mock-trucatable.service';
-import { createSuccessfulRemoteDataObject$ } from '../../remote-data.utils';
+import {
+  createNoContentRemoteDataObject$,
+  createSuccessfulRemoteDataObject$,
+} from '../../remote-data.utils';
 import { SearchResult } from '../../search/models/search-result.model';
 import { TruncatableService } from '../../truncatable/truncatable.service';
 import { TruncatablePartComponent } from '../../truncatable/truncatable-part/truncatable-part.component';
@@ -40,11 +43,10 @@ export function createSidebarSearchListElementTests(
     let linkService;
 
     beforeEach(waitForAsync(() => {
-      linkService = jasmine.createSpyObj('linkService', {
-        resolveLink: Object.assign(new HALResource(), {
-          [object.indexableObject.getParentLinkKey()]: createSuccessfulRemoteDataObject$(parent),
-        }),
-      });
+      linkService = jasmine.createSpyObj('linkService', ['resolveLink']);
+      linkService.resolveLink.and.callFake((dso, { name }) => Object.assign(new HALResource(), {
+        [name]: dso === object.indexableObject ? createSuccessfulRemoteDataObject$(parent) : createNoContentRemoteDataObject$(),
+      }));
       TestBed.configureTestingModule({
         imports: [TranslateModule.forRoot(), RouterTestingModule.withRoutes([]), VarDirective],
         providers: [
