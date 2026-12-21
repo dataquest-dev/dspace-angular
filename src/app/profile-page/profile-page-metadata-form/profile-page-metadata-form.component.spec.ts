@@ -44,8 +44,6 @@ describe('ProfilePageMetadataFormComponent', () => {
   let translate;
   let configurationDataService;
 
-  const operations = [{ op: 'replace', path: '/metadata/eperson.firstname/0/value', value: 'Johnny' }];
-
   function init() {
     user = Object.assign(new EPerson(), {
       email: 'example@gmail.com',
@@ -73,7 +71,6 @@ describe('ProfilePageMetadataFormComponent', () => {
 
     patchResponse$ = new Subject();
     epersonService = jasmine.createSpyObj('epersonService', {
-      createPatchFromCache: of(operations),
       patch: patchResponse$,
     });
     notificationsService = jasmine.createSpyObj('notificationsService', {
@@ -162,8 +159,9 @@ describe('ProfilePageMetadataFormComponent', () => {
       });
 
       it('should send the change to the server right away', () => {
-        expect(epersonService.createPatchFromCache).toHaveBeenCalledWith(newUser);
-        expect(epersonService.patch).toHaveBeenCalledOnceWith(newUser, operations);
+        expect(epersonService.patch).toHaveBeenCalledOnceWith(newUser, [
+          { op: 'replace', path: '/metadata/eperson.firstname/0/value', value: 'Johnny' },
+        ]);
       });
 
       it('should show the success notification only after the server has answered', () => {
@@ -180,12 +178,19 @@ describe('ProfilePageMetadataFormComponent', () => {
 
         expect(notificationsService.success).not.toHaveBeenCalled();
         expect(notificationsService.error).toHaveBeenCalledTimes(1);
-        expect(component.formGroup.get('firstname').value).toEqual('John');
       });
 
-      it('should not send the change twice while the first request is running', () => {
-        component.updateProfile();
+      it('should keep the typed values after an error, so the user can try again', () => {
+        patchResponse$.next(createFailedRemoteDataObject());
 
+        expect(component.formGroup.get('firstname').value).toEqual('Johnny');
+        expect(component.updateProfile()).toEqual(true);
+        expect(epersonService.patch).toHaveBeenCalledTimes(2);
+      });
+
+      it('should not accept changes while the first request is running', () => {
+        expect(component.formGroup.disabled).toEqual(true);
+        expect(component.updateProfile()).toEqual(false);
         expect(epersonService.patch).toHaveBeenCalledTimes(1);
       });
     });

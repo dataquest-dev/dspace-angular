@@ -13,14 +13,10 @@ import {
 } from '@ng-dynamic-forms/core';
 import { TranslateService } from '@ngx-translate/core';
 import cloneDeep from 'lodash/cloneDeep';
-import {
-  finalize,
-  switchMap,
-  take,
-} from 'rxjs/operators';
 
 import { LangConfig } from '../../../config/lang-config.interface';
 import { environment } from '../../../environments/environment';
+import { DSOChangeAnalyzer } from '../../core/data/dso-change-analyzer.service';
 import { EPersonDataService } from '../../core/eperson/eperson-data.service';
 import { EPerson } from '../../core/eperson/models/eperson.model';
 import { getFirstCompletedRemoteData } from '../../core/shared/operators';
@@ -125,14 +121,10 @@ export class ProfilePageMetadataFormComponent implements OnInit {
    */
   activeLangs: LangConfig[];
 
-  /**
-   * True while a change is on its way to the server
-   */
-  private saving = false;
-
   constructor(protected formBuilderService: FormBuilderService,
               protected translate: TranslateService,
               protected epersonService: EPersonDataService,
+              protected changeAnalyzer: DSOChangeAnalyzer<EPerson>,
               protected notificationsService: NotificationsService) {
   }
 
@@ -190,6 +182,7 @@ export class ProfilePageMetadataFormComponent implements OnInit {
    * Sends a patch request for updating the user's metadata when at least one value changed or got added/removed and the
    * form is valid.
    * Nothing happens when the form is invalid or no metadata changed.
+   * The form is disabled until the server has answered.
    *
    * Returns false when nothing happened.
    */
@@ -220,14 +213,11 @@ export class ProfilePageMetadataFormComponent implements OnInit {
       }
     });
 
-    if (changed && !this.saving) {
-      this.saving = true;
+    if (changed) {
       const updatedUser = Object.assign(cloneDeep(this.user), { metadata: newMetadata });
-      this.epersonService.createPatchFromCache(updatedUser).pipe(
-        take(1),
-        switchMap((operations) => this.epersonService.patch(updatedUser, operations)),
+      this.formGroup.disable();
+      this.epersonService.patch(updatedUser, this.changeAnalyzer.diff(this.user, updatedUser)).pipe(
         getFirstCompletedRemoteData(),
-        finalize(() => this.saving = false),
       ).subscribe((userRD) => {
         if (userRD.hasSucceeded) {
           this.user = userRD.payload;
@@ -237,6 +227,8 @@ export class ProfilePageMetadataFormComponent implements OnInit {
             this.translate.instant(this.NOTIFICATION_PREFIX + 'success.content'),
           );
         } else {
+          // enable the form again, with the values the user has typed
+          this.formGroup = this.formBuilderService.createFormGroup(this.formModel);
           this.notificationsService.error(
             this.translate.instant(this.NOTIFICATION_PREFIX + 'error.title'),
             this.translate.instant(this.NOTIFICATION_PREFIX + 'error.content'),
