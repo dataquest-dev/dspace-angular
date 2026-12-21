@@ -25,7 +25,10 @@ import { Item } from '../../core/shared/item.model';
 import { ClarinDateService } from '../clarin-date.service';
 import { DSONameServiceMock } from '../mocks/dso-name.service.mock';
 import { TranslateLoaderMock } from '../mocks/translate-loader.mock';
-import { createFailedRemoteDataObject$ } from '../remote-data.utils';
+import {
+  createFailedRemoteDataObject$,
+  createNoContentRemoteDataObject$,
+} from '../remote-data.utils';
 import { ClarinItemBoxViewComponent } from './clarin-item-box-view.component';
 
 describe('ClarinItemBoxViewComponent', () => {
@@ -107,6 +110,14 @@ describe('ClarinItemBoxViewComponent', () => {
 
   it('should not throw when the license cannot be loaded', fakeAsync(() => {
     clarinLicenseServiceMock.searchBy.and.returnValue(createFailedRemoteDataObject$('error', 500));
+
+    (component as any).loadItemLicense();
+
+    expect(() => flush()).not.toThrow();
+  }));
+
+  it('should not throw when no license has the name of the item license', fakeAsync(() => {
+    clarinLicenseServiceMock.searchBy.and.returnValue(createNoContentRemoteDataObject$());
 
     (component as any).loadItemLicense();
 
