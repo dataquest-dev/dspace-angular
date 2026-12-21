@@ -200,9 +200,9 @@ export class DsDatePickerComponent extends DynamicFormControlComponent implement
    */
   @HostListener('keydown.tab', ['$event'])
   onTabKeydown(event: KeyboardEvent) {
-    const activeElement = this._document.activeElement as HTMLElement;
+    const activeElement = this._document.activeElement as HTMLInputElement;
     const index = this.selectedFieldIndex(activeElement);
-    if (index < 0 || index === this.fields.length - 1) {
+    if (index < 0 || index === this.fields.length - 1 || !activeElement.value) {
       return;
     }
     activeElement.blur();

@@ -224,7 +224,10 @@ describe('DsDatePickerComponent test suite', () => {
       });
 
       it('should let the tab key leave the date', () => {
+        const blur = spyOn(dateComp, 'onBlur');
+
         expect(press('year', 'tab').defaultPrevented).toBeFalse();
+        expect(blur).not.toHaveBeenCalled();
         expect(document.activeElement.id).toBe(`${dateComp.model.id}_year`);
       });
 

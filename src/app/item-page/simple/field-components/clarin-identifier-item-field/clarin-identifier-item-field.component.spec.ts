@@ -80,7 +80,7 @@ describe('ClarinIdentifierItemFieldComponent', () => {
     fixture.detectChanges();
 
     const button: HTMLElement = fixture.nativeElement.querySelector('button');
-    expect(button.getAttribute('aria-label')).toBe('item.page.identifier.copy.button');
+    expect(button.getAttribute('aria-label')).toMatch(/^item\.page\.identifier\.copy\.button \S/);
     button.click();
     expect(copy).toHaveBeenCalledWith(DOI_VALUE);
   });
