@@ -16,12 +16,10 @@ import cloneDeep from 'lodash/cloneDeep';
 
 import { LangConfig } from '../../../config/lang-config.interface';
 import { environment } from '../../../environments/environment';
+import { DSOChangeAnalyzer } from '../../core/data/dso-change-analyzer.service';
 import { EPersonDataService } from '../../core/eperson/eperson-data.service';
 import { EPerson } from '../../core/eperson/models/eperson.model';
-import {
-  getFirstSucceededRemoteData,
-  getRemoteDataPayload,
-} from '../../core/shared/operators';
+import { getFirstCompletedRemoteData } from '../../core/shared/operators';
 import {
   hasValue,
   isNotEmpty,
@@ -126,6 +124,7 @@ export class ProfilePageMetadataFormComponent implements OnInit {
   constructor(protected formBuilderService: FormBuilderService,
               protected translate: TranslateService,
               protected epersonService: EPersonDataService,
+              protected changeAnalyzer: DSOChangeAnalyzer<EPerson>,
               protected notificationsService: NotificationsService) {
   }
 
@@ -183,10 +182,15 @@ export class ProfilePageMetadataFormComponent implements OnInit {
    * Sends a patch request for updating the user's metadata when at least one value changed or got added/removed and the
    * form is valid.
    * Nothing happens when the form is invalid or no metadata changed.
+   * The form is disabled until the server has answered.
    *
    * Returns false when nothing happened.
    */
   updateProfile(): boolean {
+    if (this.formGroup.disabled) {
+      // the previous change is still being saved
+      return true;
+    }
     if (!this.formGroup.valid) {
       return false;
     }
@@ -214,16 +218,26 @@ export class ProfilePageMetadataFormComponent implements OnInit {
     });
 
     if (changed) {
-      this.epersonService.update(Object.assign(cloneDeep(this.user), { metadata: newMetadata })).pipe(
-        getFirstSucceededRemoteData(),
-        getRemoteDataPayload(),
-      ).subscribe((user) => {
-        this.user = user;
-        this.setFormValues();
-        this.notificationsService.success(
-          this.translate.instant(this.NOTIFICATION_PREFIX + 'success.title'),
-          this.translate.instant(this.NOTIFICATION_PREFIX + 'success.content'),
-        );
+      const updatedUser = Object.assign(cloneDeep(this.user), { metadata: newMetadata });
+      this.formGroup.disable();
+      this.epersonService.patch(updatedUser, this.changeAnalyzer.diff(this.user, updatedUser)).pipe(
+        getFirstCompletedRemoteData(),
+      ).subscribe((userRD) => {
+        this.formGroup.enable();
+        this.formGroup.get('email').disable();
+        if (userRD.hasSucceeded) {
+          this.user = userRD.payload;
+          this.setFormValues();
+          this.notificationsService.success(
+            this.translate.instant(this.NOTIFICATION_PREFIX + 'success.title'),
+            this.translate.instant(this.NOTIFICATION_PREFIX + 'success.content'),
+          );
+        } else {
+          this.notificationsService.error(
+            this.translate.instant(this.NOTIFICATION_PREFIX + 'error.title'),
+            this.translate.instant(this.NOTIFICATION_PREFIX + 'error.content'),
+          );
+        }
       });
     }
 
