@@ -235,6 +235,7 @@ jobs:
       DUMP_PATH: ${{inputs.DUMP_PATH}}
       ASSETSTORE_PATH: ${{inputs.ASSETSTORE_PATH}}
       ADMIN_PASSWORD: ${{ secrets.DSPACE_ADMIN_PASSWORD }}
+      USER_PASSWORD: ${{ secrets.DSPACE_USER_PASSWORD }}
     steps:
       - uses: actions/checkout@v6
 
@@ -338,6 +339,8 @@ jobs:
           for i in 1 2 3 4 5; do
             docker exec $DNAME /dspace/bin/dspace create-administrator -e dspace.tester$i.dev@dataquest.sk -f tester$i -l user -p "${ADMIN_PASSWORD}" -c en
           done
+          echo "Creating regular user..."
+          docker exec $DNAME /dspace/bin/dspace user --add -m dspace.user.dev@dataquest.sk -g meno -s priezvisko -l en -p "${USER_PASSWORD}"
 
       - name: rebuild discovery index and run oai import
         run: |
