@@ -19,8 +19,10 @@ import {
 } from 'rxjs';
 import {
   map,
+  skip,
   switchMap,
   take,
+  takeUntil,
 } from 'rxjs/operators';
 
 import {
@@ -47,13 +49,14 @@ import {
   getFirstCompletedRemoteData,
   getFirstSucceededRemoteListPayload,
 } from '../../../core/shared/operators';
-import { isNull } from '../../../shared/empty.util';
+import { BtnDisabledDirective } from '../../../shared/btn-disabled.directive';
 import { NotificationsService } from '../../../shared/notifications/notifications.service';
 import { getItemPageRoute } from '../../item-page-routing-paths';
 
 @Component({
   imports: [
     AsyncPipe,
+    BtnDisabledDirective,
     FormsModule,
     RouterLink,
     TranslateModule,
@@ -82,6 +85,11 @@ export class ItemLicenseMapperComponent implements OnInit {
    * The selected license id to attach to the item.
    */
   selectedLicenseId: number = null;
+
+  /**
+   * If the user removed the current license and the change is not saved yet.
+   */
+  licenseRemoved = false;
 
   /**
    * The current item UUID.
@@ -160,28 +168,36 @@ export class ItemLicenseMapperComponent implements OnInit {
     this.clarinLicenseService.searchBy('byName', options, false)
       .pipe(
         getFirstCompletedRemoteData(),
-        switchMap((clList: RemoteData<PaginatedList<ClarinLicense>>) => clList?.payload?.page),
+        switchMap((clList: RemoteData<PaginatedList<ClarinLicense>>) => clList?.payload?.page ?? []),
+        // A late response must not overwrite the license which the user has already changed
+        takeUntil(this.currentLicense.pipe(skip(1))),
       ).subscribe((license) => {
         this.currentLicense.next(license);
       });
   }
 
   removeLicense() {
+    this.licenseRemoved = true;
     this.selectedLicenseId = null;
     this.currentLicense.next(null);
+  }
+
+  /**
+   * If the user selected a new license or removed the current one.
+   */
+  hasChange(): boolean {
+    return this.selectedLicenseId !== null || this.licenseRemoved;
   }
 
   /**
    * Update item's metadata and bitstream with new license and show notification on success/failure.
    */
   updateLicense() {
-    if (isNull(this.currentLicense.value) && isNull(this.selectedLicenseId)) {
-      // Update bitstream license with none license - just detach license. `-1` is a special value for no license.
-      this.sendUpdateRequest(-1);
-    } else {
-      // Update bitstream license with new license - detach old license and attach a new license.
-      this.sendUpdateRequest(this.selectedLicenseId);
+    if (!this.hasChange()) {
+      return;
     }
+    // Attach the selected license, or only detach the current one. `-1` is a special value for no license.
+    this.sendUpdateRequest(this.selectedLicenseId ?? -1);
   }
 
   /**
@@ -216,9 +232,13 @@ export class ItemLicenseMapperComponent implements OnInit {
       .subscribe((responseRD$: RemoteData<Item>) => {
         if (hasFailed(responseRD$.state)) {
           this.notificationsService.error(null, this.translateService.instant('item.edit.license.update.error'));
+          // The selected license may not exist anymore
+          this.loadAllLicenses();
           return;
         }
         // Update current license after successfully request
+        this.licenseRemoved = false;
+        this.selectedLicenseId = null;
         this.currentLicense.next(this.allLicenses.value.find(
           (license) => String(license.id) === String(licenseId)));
         this.notificationsService.success(null, this.translateService.instant('item.edit.license.update.success'));
