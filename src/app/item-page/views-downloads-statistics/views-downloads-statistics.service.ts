@@ -1,4 +1,7 @@
-import { HttpClient } from '@angular/common/http';
+import {
+  HttpBackend,
+  HttpClient,
+} from '@angular/common/http';
 import {
   Inject,
   Injectable,
@@ -54,11 +57,14 @@ export interface StatsData {
 export class ViewsDownloadsStatisticsService {
   private baseUrl: string;
   private endpoint: string;
+  private http: HttpClient;
 
   constructor(
-    private http: HttpClient,
+    httpBackend: HttpBackend,
     @Inject(APP_CONFIG) private appConfig: AppConfig,
   ) {
+    // Without the interceptors: a service on another host refuses the headers meant for the DSpace REST API.
+    this.http = new HttpClient(httpBackend);
     console.log('Statistics Config:', this.appConfig.statistics);
     this.baseUrl = this.appConfig.statistics?.baseUrl;
     this.endpoint = this.appConfig.statistics?.endpoint;
