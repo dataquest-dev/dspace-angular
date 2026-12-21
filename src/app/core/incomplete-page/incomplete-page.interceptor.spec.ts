@@ -2,25 +2,41 @@ import {
   HTTP_INTERCEPTORS,
   HttpClient,
   HttpErrorResponse,
+  HttpEvent,
+  HttpHandler,
+  HttpInterceptor,
   HttpRequest,
   HttpResponse,
   provideHttpClient,
+  withInterceptors,
   withInterceptorsFromDi,
 } from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
+import { Injectable } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
+  catchError,
+  Observable,
   of,
-  throwError,
 } from 'rxjs';
 
 import { RESPONSE } from '../../../express.tokens';
-import { IncompletePageInterceptor } from './incomplete-page.interceptor';
+import { incompletePageInterceptor } from './incomplete-page.interceptor';
 
-describe('IncompletePageInterceptor', () => {
+/**
+ * Turns every error into a response with the same status, as AuthInterceptor does for authentication requests.
+ */
+@Injectable()
+class ErrorToResponseInterceptor implements HttpInterceptor {
+  intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
+    return next.handle(req).pipe(catchError((error: unknown) => of(new HttpResponse({ status: (error as HttpErrorResponse).status }))));
+  }
+}
+
+describe('incompletePageInterceptor', () => {
   let http: HttpClient;
   let httpMock: HttpTestingController;
   let response: any;
@@ -30,9 +46,9 @@ describe('IncompletePageInterceptor', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: HTTP_INTERCEPTORS, useClass: IncompletePageInterceptor, multi: true },
+        { provide: HTTP_INTERCEPTORS, useClass: ErrorToResponseInterceptor, multi: true },
         { provide: RESPONSE, useValue: response },
-        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClient(withInterceptorsFromDi(), withInterceptors([incompletePageInterceptor])),
         provideHttpClientTesting(),
       ],
     });
@@ -52,7 +68,7 @@ describe('IncompletePageInterceptor', () => {
     expect(response.locals.incompletePage).toBeTrue();
   });
 
-  it('should mark the page when REST failed', () => {
+  it('should mark the page when REST failed, also when another interceptor turned the failure into a response', () => {
     get().flush('', { status: 503, statusText: 'Service Unavailable' });
 
     expect(response.locals.incompletePage).toBeTrue();
@@ -65,20 +81,7 @@ describe('IncompletePageInterceptor', () => {
   });
 
   it('should mark the page when the answer could not be read', () => {
-    const interceptor = new IncompletePageInterceptor(response);
-    const error = new HttpErrorResponse({ status: 200, error: new SyntaxError('Unexpected token') });
-
-    interceptor.intercept(new HttpRequest('GET', 'test-url'), { handle: () => throwError(() => error) })
-      .subscribe({ error: () => undefined });
-
-    expect(response.locals.incompletePage).toBeTrue();
-  });
-
-  it('should mark the page when a failure was turned into a response', () => {
-    const interceptor = new IncompletePageInterceptor(response);
-
-    interceptor.intercept(new HttpRequest('GET', 'test-url'), { handle: () => of(new HttpResponse({ status: 503 })) })
-      .subscribe();
+    get().error(new ProgressEvent('error'), { status: 200, statusText: 'OK' });
 
     expect(response.locals.incompletePage).toBeTrue();
   });
