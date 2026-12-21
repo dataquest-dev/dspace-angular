@@ -6,6 +6,7 @@ import {
 } from '@angular/core';
 import {
   ActivatedRoute,
+  Router,
   RouterLink,
 } from '@angular/router';
 import { Store } from '@ngrx/store';
@@ -101,6 +102,7 @@ export class AutoregistrationComponent implements OnInit {
     private verificationTokenService: ClarinVerificationTokenDataService,
     private store: Store<CoreState>,
     private hardRedirectService: HardRedirectService,
+    private router: Router,
   ) { }
 
   async ngOnInit(): Promise<void> {
@@ -142,6 +144,12 @@ export class AutoregistrationComponent implements OnInit {
         if (responseRD$.hasSucceeded) {
           // Call autologin
           this.sendAutoLoginRequest();
+        } else if (responseRD$.statusCode === 403) {
+          // The e-mail belongs to an account that must not be connected to this login.
+          void this.router.navigate(['/login/duplicate-user'], {
+            queryParams: { email: this.verificationToken$.value?.email },
+            replaceUrl: true,
+          });
         } else {
           // Show error message
           this.notificationService.error(this.translateService.instant('clarin.autoregistration.error.message'));
