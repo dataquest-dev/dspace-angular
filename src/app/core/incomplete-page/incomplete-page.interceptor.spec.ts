@@ -1,6 +1,9 @@
 import {
   HTTP_INTERCEPTORS,
   HttpClient,
+  HttpErrorResponse,
+  HttpRequest,
+  HttpResponse,
   provideHttpClient,
   withInterceptorsFromDi,
 } from '@angular/common/http';
@@ -9,6 +12,10 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import {
+  of,
+  throwError,
+} from 'rxjs';
 
 import { RESPONSE } from '../../../express.tokens';
 import { IncompletePageInterceptor } from './incomplete-page.interceptor';
@@ -47,6 +54,31 @@ describe('IncompletePageInterceptor', () => {
 
   it('should mark the page when REST failed', () => {
     get().flush('', { status: 503, statusText: 'Service Unavailable' });
+
+    expect(response.locals.incompletePage).toBeTrue();
+  });
+
+  it('should mark the page when REST asked to slow down', () => {
+    get().flush('', { status: 429, statusText: 'Too Many Requests' });
+
+    expect(response.locals.incompletePage).toBeTrue();
+  });
+
+  it('should mark the page when the answer could not be read', () => {
+    const interceptor = new IncompletePageInterceptor(response);
+    const error = new HttpErrorResponse({ status: 200, error: new SyntaxError('Unexpected token') });
+
+    interceptor.intercept(new HttpRequest('GET', 'test-url'), { handle: () => throwError(() => error) })
+      .subscribe({ error: () => undefined });
+
+    expect(response.locals.incompletePage).toBeTrue();
+  });
+
+  it('should mark the page when a failure was turned into a response', () => {
+    const interceptor = new IncompletePageInterceptor(response);
+
+    interceptor.intercept(new HttpRequest('GET', 'test-url'), { handle: () => of(new HttpResponse({ status: 503 })) })
+      .subscribe();
 
     expect(response.locals.incompletePage).toBeTrue();
   });
