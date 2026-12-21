@@ -205,7 +205,7 @@ export class AutoregistrationComponent implements OnInit {
   }
 
   /**
-   * Open the login page with a message that stays until the user closes it.
+   * Open the login page with a message that has no time limit, unless the user set one in the accessibility settings.
    */
   private openLoginPage(messageKey: string) {
     this.notificationService.info(this.translateService.instant(messageKey), null, new NotificationOptions(-1));
