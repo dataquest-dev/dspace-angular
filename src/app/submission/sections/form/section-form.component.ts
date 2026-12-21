@@ -500,6 +500,8 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
     // Rebuild the form once the server returns that row saved, so each subfield shows its own part.
     if (isSponsorOrAuthor && (event.model as DsDynamicAutocompleteModel).suggestionPicked) {
       this.pickedValue = { metadata, index: this.formOperationsService.getArrayIndexFromEvent(event), value: value?.value };
+    } else if (this.pickedValue?.metadata === metadata && this.pickedValue.index === this.formOperationsService.getArrayIndexFromEvent(event)) {
+      this.pickedValue = undefined;
     }
   }
 
