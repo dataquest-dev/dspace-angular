@@ -6,6 +6,7 @@ import {
 } from '@angular/core';
 import {
   ActivatedRoute,
+  Router,
   RouterLink,
 } from '@angular/router';
 import { Store } from '@ngrx/store';
@@ -101,6 +102,7 @@ export class AutoregistrationComponent implements OnInit {
     private verificationTokenService: ClarinVerificationTokenDataService,
     private store: Store<CoreState>,
     private hardRedirectService: HardRedirectService,
+    private router: Router,
   ) { }
 
   async ngOnInit(): Promise<void> {
@@ -142,10 +144,27 @@ export class AutoregistrationComponent implements OnInit {
         if (responseRD$.hasSucceeded) {
           // Call autologin
           this.sendAutoLoginRequest();
+        } else if (responseRD$.statusCode === 403) {
+          // The e-mail belongs to an account that must not be connected to this login.
+          this.openDuplicateUserPage();
         } else {
           // Show error message
           this.notificationService.error(this.translateService.instant('clarin.autoregistration.error.message'));
         }
+      });
+  }
+
+  /**
+   * Open the duplicate user page with the e-mail of the verification token, which may still be loading.
+   */
+  private openDuplicateUserPage() {
+    this.verificationTokenService.searchBy('byToken', this.createSearchOptions(this.verificationToken))
+      .pipe(getFirstCompletedRemoteData())
+      .subscribe(tokenRD => {
+        void this.router.navigate(['/login/duplicate-user'], {
+          queryParams: { email: tokenRD.payload?.page?.[0]?.email },
+          replaceUrl: true,
+        });
       });
   }
 
