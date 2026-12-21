@@ -18,7 +18,6 @@ import {
   Subscription,
 } from 'rxjs';
 import {
-  scan,
   switchMap,
   take,
 } from 'rxjs/operators';
@@ -195,32 +194,28 @@ export class HandleTableComponent implements OnInit, OnDestroy {
   /**
    * Load all handles based on the pagination and sorting options.
    */
-  getAllHandles() {
+  getAllHandles(resetPage = false) {
     this.handlesRD$ = new BehaviorSubject<RemoteData<PaginatedList<Handle>>>(null);
     this.isLoading = true;
 
     // load the current pagination and sorting options
     const currentPagination$ = this.getCurrentPagination();
     const currentSort$ = this.getCurrentSort();
-    const searchTerm$ = new BehaviorSubject<string>(this.searchQuery);
 
     this.handlesSub?.unsubscribe();
-    this.handlesSub = combineLatest([currentPagination$, currentSort$, searchTerm$]).pipe(
-      scan((prevState, [currentPagination, currentSort, searchTerm]) => {
-        // If search term has changed, reset to page 1; otherwise, keep current page
-        const currentPage = prevState.searchTerm !== searchTerm ? 1 : currentPagination.currentPage;
-        return { currentPage, currentPagination, currentSort, searchTerm };
-      }, { searchTerm: '', currentPage: 1, currentPagination: this.getCurrentPagination(),
-        currentSort: this.getCurrentSort() }),
-      switchMap(({ currentPage, currentPagination, currentSort, searchTerm }) => {
+    this.handlesSub = combineLatest([currentPagination$, currentSort$]).pipe(
+      switchMap(([currentPagination, currentSort]) => {
+        // Reset to page 1 until the route catches up with the search.
+        if (currentPagination.currentPage === 1) {
+          resetPage = false;
+        }
         return this.handleDataService.findAll({
-          currentPage: currentPage,
+          currentPage: resetPage ? 1 : currentPagination.currentPage,
           elementsPerPage: currentPagination.pageSize,
           sort: { field: currentSort.field, direction: currentSort.direction },
         }, false,
-        );
+        ).pipe(getFirstSucceededRemoteData());
       }),
-      getFirstSucceededRemoteData(),
     ).subscribe((res: RemoteData<PaginatedList<Handle>>) => {
       this.handlesRD$.next(res);
       this.isLoading = false;
@@ -489,7 +484,7 @@ export class HandleTableComponent implements OnInit, OnDestroy {
     // The results start on page 1. Replace the URL instead of adding a history entry,
     // because Back cannot restore the search filter, which is not in the URL.
     this.paginationService.updateRoute(this.options.id, { page: 1 }, {}, false, { replaceUrl: true });
-    this.getAllHandles();
+    this.getAllHandles(true);
   }
 
   private initializePaginationOptions() {

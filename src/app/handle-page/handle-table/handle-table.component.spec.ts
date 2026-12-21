@@ -8,6 +8,7 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import {
+  BehaviorSubject,
   of,
   Subject,
 } from 'rxjs';
@@ -180,6 +181,50 @@ describe('HandleTableComponent', () => {
     expect(paginationService.updateRoute).toHaveBeenCalledWith(paginationID, { page: 1 }, {}, false, { replaceUrl: true });
     expect((component as any).handleDataService.findAll).toHaveBeenCalledWith(
       jasmine.objectContaining({ currentPage: 1 }), false);
+  });
+
+  it('should load page 1 when a cleared search is submitted on a later page', () => {
+    paginationService.getCurrentPagination.and.returnValue(of({ ...defaultPagination, currentPage: 2 }));
+    component.ngOnInit();
+    component.searchOption = component.handleOption;
+    component.searchQuery = '';
+
+    component.searchHandles();
+
+    expect((handleDataService.findAll as jasmine.Spy).calls.mostRecent().args[0].currentPage).toBe(1);
+  });
+
+  const searchOnPage = (currentPage: number) => {
+    const pagination$ = new BehaviorSubject({ ...defaultPagination, currentPage });
+    paginationService.getCurrentPagination.and.returnValue(pagination$);
+    (handleDataService.findAll as jasmine.Spy).and.callFake((options) =>
+      createSuccessfulRemoteDataObject$(buildPaginatedList(new PageInfo(), [options.currentPage === 2 ? otherMockHandle : mockHandle])));
+    component.ngOnInit();
+    component.searchOption = component.handleOption;
+    component.searchQuery = mockHandle.handle;
+    component.searchHandles();
+    return pagination$;
+  };
+
+  it('should load the selected page of the search results', () => {
+    const pagination$ = searchOnPage(1);
+
+    component.onPageChange();
+    pagination$.next({ ...defaultPagination, currentPage: 2 });
+
+    expect((handleDataService.findAll as jasmine.Spy).calls.mostRecent().args[0].currentPage).toBe(2);
+    expect(component.handlesRD$.value.payload.page).toEqual([otherMockHandle]);
+  });
+
+  it('should follow route page changes after the search reset', () => {
+    const pagination$ = searchOnPage(2);
+    expect((handleDataService.findAll as jasmine.Spy).calls.mostRecent().args[0].currentPage).toBe(1);
+
+    pagination$.next({ ...defaultPagination, currentPage: 1 });
+    pagination$.next({ ...defaultPagination, currentPage: 2 });
+
+    expect((handleDataService.findAll as jasmine.Spy).calls.mostRecent().args[0].currentPage).toBe(2);
+    expect(component.handlesRD$.value.payload.page).toEqual([otherMockHandle]);
   });
 
   it('should not let a load that is still running overwrite the rows of a newer search', () => {
