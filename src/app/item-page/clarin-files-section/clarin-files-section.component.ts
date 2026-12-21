@@ -217,18 +217,21 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
       .findAllByBundle(bundle, { currentPage, elementsPerPage: MAX_PAGE_SIZE })
       .pipe(getPayloadOrFail());
 
+    // An entry removed between two requests shifts another one to a page that was already read.
+    const failOnChangedTotal = <T>(previous: PaginatedList<T>) => tap((next: PaginatedList<T>) => {
+      if (next.totalElements !== previous.totalElements) {
+        throw new Error('The files of the item changed while they were read');
+      }
+    });
+
     return getBundlePage(1).pipe(
-      expand((bundles) => bundles.currentPage < bundles.totalPages ? getBundlePage(bundles.currentPage + 1) : EMPTY),
+      expand((bundles) => bundles.currentPage < bundles.totalPages
+        ? getBundlePage(bundles.currentPage + 1).pipe(failOnChangedTotal(bundles)) : EMPTY),
       reduce((bundles, page) => [...bundles, ...page.page], [] as Bundle[]),
       concatMap((bundles) => bundles.filter((bundle) => bundle.name === 'ORIGINAL')),
       concatMap((bundle) => getPage(bundle, 1).pipe(
-        expand((files) => files.currentPage < files.totalPages ? getPage(bundle, files.currentPage + 1).pipe(
-          tap((nextPage) => {
-            if (nextPage.totalElements !== files.totalElements) {
-              throw new Error('The file count changed while reading the bundle');
-            }
-          }),
-        ) : EMPTY),
+        expand((files) => files.currentPage < files.totalPages
+          ? getPage(bundle, files.currentPage + 1).pipe(failOnChangedTotal(files)) : EMPTY),
       )),
       reduce((names, files) => [...names, ...files.page.map((file) => file.name)], []),
     );

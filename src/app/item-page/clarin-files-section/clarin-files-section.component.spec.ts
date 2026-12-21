@@ -267,6 +267,18 @@ describe('ClarinFilesSectionComponent', () => {
       expect(component.command).toBeUndefined();
     });
 
+    it('should report an error when the bundles change while their pages are read', () => {
+      const emptyPage = createSuccessfulRemoteDataObject$(
+        buildPaginatedList(new PageInfo({ elementsPerPage: 1, totalElements: 1, totalPages: 1, currentPage: 2 }), []));
+      bundleDataService.findAllByItem.and.returnValues(createBundlePage(1, 'ORIGINAL'), emptyPage);
+      bitstreamDataService.findAllByBundle.and.returnValue(createFilesPage(1, 1, 'first.txt'));
+
+      component.openCommandModal('content');
+
+      expect(component.commandFailed).toBeTrue();
+      expect(component.command).toBeUndefined();
+    });
+
     it('should report an error when the files change while their pages are read', () => {
       const emptyPage = createSuccessfulRemoteDataObject$(
         buildPaginatedList(new PageInfo({ elementsPerPage: 1, totalElements: 1, totalPages: 1, currentPage: 2 }), []));
