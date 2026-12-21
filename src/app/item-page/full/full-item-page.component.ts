@@ -53,6 +53,7 @@ import { WorkflowItem } from '../../core/submission/models/workflowitem.model';
 import { ClaimedTaskDataService } from '../../core/tasks/claimed-task-data.service';
 import { ClaimedTask } from '../../core/tasks/models/claimed-task-object.model';
 import { WorkflowAction } from '../../core/tasks/models/workflow-action-object.model';
+import { MyDSpaceConfigurationValueType } from '../../my-dspace-page/my-dspace-configuration-value-type';
 import { fadeInOut } from '../../shared/animations/fade';
 import { makeLinks } from '../../shared/clarin-shared-util';
 import { DsoEditMenuComponent } from '../../shared/dso-page/dso-edit-menu/dso-edit-menu.component';
@@ -241,12 +242,12 @@ export class FullItemPageComponent extends ItemPageComponent implements OnInit, 
   }
 
   /**
-   * Handle workflow action completion
+   * Go back to the workflow tasks when a workflow action is completed
    * @param reloadedObject The reloaded object after action completion
    */
   onWorkflowActionCompleted(reloadedObject: any) {
     if (reloadedObject) {
-      void this.router.navigate(['/mydspace']);
+      void this.router.navigate(['/mydspace'], { queryParams: { configuration: MyDSpaceConfigurationValueType.Workflow } });
     }
   }
 

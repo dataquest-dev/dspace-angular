@@ -480,10 +480,11 @@ export class SearchComponent implements OnDestroy, OnInit {
   }
 
   /**
-   * Emit event to refresh filter content
+   * Reload the results and the filters after an object in the list changed
    * @param $event
    */
   public onContentChange($event: any) {
+    this.retrieveSearchResults(this.lastSearchOptions, false);
     this.retrieveFilters(this.lastSearchOptions);
     this.refreshFilters.next(true);
   }
@@ -519,9 +520,10 @@ export class SearchComponent implements OnDestroy, OnInit {
   /**
    * Retrieve search result by the given search options
    * @param searchOptions
+   * @param useCachedVersionIfAvailable
    * @private
    */
-  private retrieveSearchResults(searchOptions: PaginatedSearchOptions) {
+  private retrieveSearchResults(searchOptions: PaginatedSearchOptions, useCachedVersionIfAvailable = this.useCachedVersionIfAvailable) {
     this.resultsRD$.next(null);
     this.lastSearchOptions = searchOptions;
     const followLinks = [
@@ -547,7 +549,7 @@ export class SearchComponent implements OnDestroy, OnInit {
     this.service.search(
       searchOptionsWithHidden,
       undefined,
-      this.useCachedVersionIfAvailable,
+      useCachedVersionIfAvailable,
       true,
       ...followLinks,
     ).pipe(getFirstCompletedRemoteData())

@@ -342,6 +342,20 @@ describe('SearchComponent', () => {
     expect(comp.resultFound.emit).toHaveBeenCalledWith(expectedResults);
   }));
 
+  it('should reload the results without the cache and refresh the filters on content change', fakeAsync(() => {
+    fixture.detectChanges();
+    tick(100);
+    const searchSpy = searchServiceStub.search as jasmine.Spy;
+    expect(searchSpy.calls.mostRecent().args[2]).toBeTrue();
+    spyOn(comp.refreshFilters, 'next');
+
+    comp.onContentChange(null);
+
+    expect(searchSpy.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ configuration: 'default' }));
+    expect(searchSpy.calls.mostRecent().args[2]).toBeFalse();
+    expect(comp.refreshFilters.next).toHaveBeenCalledWith(true);
+  }));
+
   describe('when the open sidebar button is clicked in mobile view', () => {
 
     beforeEach(() => {
