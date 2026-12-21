@@ -28,6 +28,7 @@ import { NotificationsService } from '../../shared/notifications/notifications.s
 import {
   createFailedRemoteDataObject,
   createSuccessfulRemoteDataObject,
+  createSuccessfulRemoteDataObject$,
 } from '../../shared/remote-data.utils';
 import { VarDirective } from '../../shared/utils/var.directive';
 import { ProfilePageMetadataFormComponent } from './profile-page-metadata-form.component';
@@ -72,6 +73,8 @@ describe('ProfilePageMetadataFormComponent', () => {
     patchResponse$ = new Subject();
     epersonService = jasmine.createSpyObj('epersonService', {
       patch: patchResponse$,
+      // answers from the cache, before the server knows about the change
+      update: createSuccessfulRemoteDataObject$(user),
     });
     notificationsService = jasmine.createSpyObj('notificationsService', {
       success: {},
