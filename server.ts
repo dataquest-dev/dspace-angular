@@ -41,6 +41,7 @@ import { environment } from './src/environments/environment';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import {
   getCmdiPath,
+  HANDLE_PATH,
   isCmdiRequest,
 } from './src/app/shared/cmdi-request.util';
 import { hasValue } from './src/app/shared/empty.util';
@@ -188,11 +189,15 @@ export function app() {
   /**
    * Proxy the CMDI metadata of a handle, for clients that ask for CMDI and not for the page
    */
-  router.get('/handle/*', createProxyMiddleware((_, req) => isCmdiRequest(req), {
+  router.get(HANDLE_PATH, (_, res, next) => {
+    // The same address is the page and the CMDI record, a cache must not mix them
+    res.vary('Accept');
+    next();
+  }, createProxyMiddleware((_, req) => isCmdiRequest(req), {
     target: `${REST_BASE_URL}`,
     pathRewrite: (_, req) => getCmdiPath(req),
     changeOrigin: true,
-    // The same address is also the page, a cache must not mix them
+    // The headers of the REST server replace the ones set above
     onProxyRes: (proxyRes) => {
       proxyRes.headers.vary = [proxyRes.headers.vary, 'Accept'].filter(hasValue).join(', ');
     },

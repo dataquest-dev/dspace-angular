@@ -2,6 +2,7 @@ import { Request } from 'express';
 
 import {
   getCmdiPath,
+  HANDLE_PATH,
   isCmdiRequest,
 } from './cmdi-request.util';
 
@@ -31,6 +32,11 @@ describe('CMDI request', () => {
 
   it('should not be a request for another type', () => {
     expect(isCmdiRequest(request(false))).toBeFalse();
+  });
+
+  it('should be only for an address with a handle', () => {
+    expect('/handle/20.500.12801/1-1'.match(HANDLE_PATH)[1]).toEqual('20.500.12801/1-1');
+    expect('/handle/uuid/2c5a9f6e-0f6e-4b0e-9d7e-0a7f6a3f9d11').not.toMatch(HANDLE_PATH);
   });
 
   it('should go to the CMDI record of the handle', () => {
