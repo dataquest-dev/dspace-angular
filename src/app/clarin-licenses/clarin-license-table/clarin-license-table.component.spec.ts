@@ -211,6 +211,52 @@ describe('ClarinLicenseTableComponent', () => {
     expect((component as any).notificationService.success).toHaveBeenCalled();
   });
 
+  describe('when the icon file cannot be read', () => {
+    beforeEach(() => {
+      notificationService.success.calls.reset();
+      notificationService.error.calls.reset();
+      // the browser calls onloadend after onerror, too
+      spyOn(FileReader.prototype, 'readAsArrayBuffer').and.callFake(function (this: FileReader) {
+        setTimeout(() => {
+          const event = { target: { readyState: FileReader.DONE, result: null } } as any;
+          this.onerror(event);
+          this.onloadend?.(event);
+        });
+      });
+    });
+
+    it('should not create the label', fakeAsync(() => {
+      (clarinLicenseLabelDataService.create as jasmine.Spy).calls.reset();
+
+      component.defineLicenseLabel(Object.assign(new ClarinLicenseLabel(), { ...mockExtendedLicenseLabel }));
+      tick();
+
+      expect(clarinLicenseLabelDataService.create).not.toHaveBeenCalled();
+      expect(notificationService.success).not.toHaveBeenCalled();
+      expect(notificationService.error).toHaveBeenCalled();
+    }));
+
+    it('should not update the label', fakeAsync(() => {
+      (clarinLicenseLabelDataService.put as jasmine.Spy).calls.reset();
+
+      component.editLicenseLabel({ label: 'EDIT', title: 'Edited title', extended: true, icon: [new Blob()] },
+        mockExtendedLicenseLabel);
+      tick();
+
+      expect(clarinLicenseLabelDataService.put).not.toHaveBeenCalled();
+      expect(notificationService.success).not.toHaveBeenCalled();
+      expect(notificationService.error).toHaveBeenCalled();
+    }));
+  });
+
+  it('should open the license form with the edit title', () => {
+    component.selectedLicense = mockLicense;
+    component.openEditLicenseForm();
+
+    expect(modalServiceStub.open.calls.mostRecent().returnValue.componentInstance.titleKey)
+      .toBe('clarin-license.button.edit-license');
+  });
+
   // NOTE: the v7 original wrapped this in fakeAsync() and never tick()ed, so the whenStable()
   // callback - and every expectation inside it - never ran: the spec was vacuous. 9-base karma
   // runs jasmine with failSpecWithNoExpectations:true, which exposes that. Reading a Blob with

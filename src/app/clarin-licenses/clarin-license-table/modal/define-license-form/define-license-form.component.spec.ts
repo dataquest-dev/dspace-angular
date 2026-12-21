@@ -99,6 +99,15 @@ describe('DefineLicenseFormComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('should show the given title', () => {
+    const title = fixture.nativeElement.querySelector('.modal-title');
+    expect(title.textContent).toBe('clarin-license.define-license-form.form-name');
+
+    fixture.componentRef.setInput('titleKey', 'clarin-license.button.edit-license');
+    fixture.detectChanges();
+    expect(title.textContent).toBe('clarin-license.button.edit-license');
+  });
+
   it('should create clarinLicenseForm on init', () => {
     expect((component as any).clarinLicenseForm).not.toBeNull();
   });
