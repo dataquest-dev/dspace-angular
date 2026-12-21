@@ -442,7 +442,7 @@ export class SubmissionObjectEffects {
    * Run a save when all the saves before it are done. A patch is not sent while another one is running,
    * and two saves that wait only for the running patch would both send the same changes.
    */
-  private inQueue(submissionId: string, save: () => Observable<SubmissionObject[]>): Observable<SubmissionObject[]> {
+  private inQueue<T>(submissionId: string, save: () => Observable<T>): Observable<T> {
     const previousSave$ = this.lastInQueue$;
     const done$ = new AsyncSubject<void>();
     this.lastInQueue$ = done$;
