@@ -187,11 +187,9 @@ export class ItemPageComponent implements OnInit, OnDestroy {
    * @private
    */
   private initPageLinks(): void {
-    if (!environment.signpostingEnabled) {
-      return;
-    }
     this.route.params.subscribe(params => {
-      combineLatest([this.signpostingDataService.getLinks(params.id).pipe(take(1)), this.getCoarLdnLocalInboxUrls()])
+      const signpostingLinks$ = environment.signpostingEnabled ? this.signpostingDataService.getLinks(params.id).pipe(take(1)) : of([]);
+      combineLatest([signpostingLinks$, this.getCoarLdnLocalInboxUrls()])
         .subscribe(([signpostingLinks, coarRestApiUrls]) => {
           let links = '';
           this.signpostingLinks = signpostingLinks;
@@ -221,7 +219,7 @@ export class ItemPageComponent implements OnInit, OnDestroy {
             links = links + (isNotEmpty(links) ? ', ' : '') + inboxLinks;
           }
 
-          if (isPlatformServer(this.platformId)) {
+          if (isPlatformServer(this.platformId) && isNotEmpty(links)) {
             this.responseService.setHeader('Link', links);
           }
         });
