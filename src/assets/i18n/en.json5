@@ -7969,8 +7969,6 @@
   "epic-handle-table.pid.placeholder": "Enter PID suffix",
   "epic-handle-table.go-to-pid.button": "Go to PID",
   "epic-handle-table.pid.prefix-suffix-required": "Suffix is required!",
-  "epic-handle-table.pid.invalid": "The PID is not valid.",
-  "epic-handle-table.pid.notfound": "The PID was not found.",
   "epic-handle-table.breadcrumbs": "ePIC Handles",
   "epic-handle-table.edit-handle.breadcrumbs": "Edit ePIC handle",
   "epic-handle-table.new-handle.breadcrumbs": "New ePIC handle",

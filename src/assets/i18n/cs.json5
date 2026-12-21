@@ -13057,12 +13057,6 @@
   // "epic-handle-table.pid.prefix-suffix-required": "Suffix is required!",
   "epic-handle-table.pid.prefix-suffix-required": "Suffix is required!",
 
-  // "epic-handle-table.pid.invalid": "The PID is not valid.",
-  "epic-handle-table.pid.invalid": "PID není platný.",
-
-  // "epic-handle-table.pid.notfound": "The PID was not found.",
-  "epic-handle-table.pid.notfound": "PID nebyl nalezen.",
-
   // "epic-handle-table.search.button": "Search",
   "epic-handle-table.search.button": "Search",
 
