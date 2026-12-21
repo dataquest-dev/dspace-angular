@@ -23,15 +23,17 @@
       <a class="hidden" id="repository_path" [href]="repositoryPath" aria-hidden="true" tabindex="-1"></a>
       @if (authenticatedUser) {
         <div class="badge clarin-logout-badge px-2 py-1">
-          <span>
+          <span class="clarin-user-name">
             <a routerLink="/profile" style="color: #FFF;">
               <i class="fa fa-user pe-1 fa-lg"></i>{{authenticatedUser.name}}
             </a>
           </span>
           <span class="text-white px-1">|</span>
-          <a routerLink="/logout" style="color: #FFF;">
-            <i class="fas fa-sign-out-alt pe-1 fa-lg" aria-hidden="true"></i>{{'logout.title' | translate}}
-          </a>
+          <span>
+            <a routerLink="/logout" style="color: #FFF;">
+              <i class="fas fa-sign-out-alt pe-1 fa-lg" aria-hidden="true"></i>{{'logout.title' | translate}}
+            </a>
+          </span>
           @if (isImpersonating) {
             <span class="text-white px-1">|</span>
             <button type="button" class="clarin-stop-impersonating bg-transparent border-0 p-0 text-white"

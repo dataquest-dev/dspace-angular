@@ -76,9 +76,9 @@ describe('ClarinNavbarTopComponent', () => {
     expect(component.authenticatedUser).toBeNull();
   });
 
-  it('should stop impersonating with the button after the logout link', async () => {
+  it('should stop impersonating with the button in the badge', async () => {
     await createComponent(true, Promise.resolve(), true);
-    const button: HTMLElement = fixture.nativeElement.querySelector('.clarin-logout-badge a[href="/logout"] ~ button');
+    const button: HTMLElement = fixture.nativeElement.querySelector('.clarin-logout-badge button');
 
     button.click();
 

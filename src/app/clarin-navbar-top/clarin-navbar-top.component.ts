@@ -114,15 +114,15 @@ export class ClarinNavbarTopComponent implements OnInit, AfterViewInit {
     this.repositoryPath = this.halService.getRootHref();
   }
 
+  setLanguage(language) {
+    this.localeService.setCurrentLanguageCode(language);
+    this.localeService.refreshAfterChangeLanguage();
+  }
+
   /**
    * Stop impersonating and return to the administrator.
    */
   stopImpersonating() {
     this.authService.stopImpersonatingAndRefresh();
-  }
-
-  setLanguage(language) {
-    this.localeService.setCurrentLanguageCode(language);
-    this.localeService.refreshAfterChangeLanguage();
   }
 }
