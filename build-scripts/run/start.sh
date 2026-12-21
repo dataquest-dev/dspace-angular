@@ -56,10 +56,15 @@ if [[ -z "$USER_PASSWORD" ]]; then
     exit 1
 fi
 # Exit 2 marks a failed CLI command, which deploy.yml tolerates when an import follows.
+fail_cli() {
+    echo "ERROR: $1" >&2
+    docker compose --env-file $ENVFILE -p $PROJECT -f docker/docker-compose.yml -f docker/docker-compose-rest.yml logs -n 50 || true
+    exit 2
+}
+
 echo "Creating administrator user..."
 if ! docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli create-administrator -e dspace.admin.dev@dataquest.sk -f admin -l user -p "${ADMIN_PASSWORD}" -c en; then
-    echo "ERROR: Failed to create the administrator." >&2
-    exit 2
+    fail_cli "Failed to create the administrator."
 fi
 
 echo "Creating second administrator (tests may change or delete it)..."
@@ -75,14 +80,12 @@ USER_EMAIL=dspace.user.dev@dataquest.sk
 # On reruns, user --add can fail because the user already exists. Check the listing below instead.
 docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli user --add -m "$USER_EMAIL" -g meno -s priezvisko -l en -p "${USER_PASSWORD}"
 if ! users=$(docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli user --list) || [[ "$users" != *$'\t'"$USER_EMAIL/"* ]]; then
-    echo "ERROR: Could not verify the regular user $USER_EMAIL." >&2
-    exit 2
+    fail_cli "Could not verify the regular user $USER_EMAIL."
 fi
 
 echo "Checking DSpace version..."
 if ! docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli version; then
-    echo "ERROR: Failed to check the DSpace version." >&2
-    exit 2
+    fail_cli "Failed to check the DSpace version."
 fi
 
 echo "====="
