@@ -68,8 +68,8 @@ export class MatomoService {
   /** Handle of the item whose page view is about to be tracked, when the current page has one. */
   private itemHandle: string;
 
-  /** Whether the visitor's consent to Matomo is applied. */
-  private consent = false;
+  /** Whether the visitor consents to Matomo; undefined until the saved preference or an explicit choice is known. */
+  private consent: boolean;
 
   /** The consent in force at the point Matomo has reached in its command queue. */
   private consentInQueue = false;
@@ -106,7 +106,7 @@ export class MatomoService {
   /**
    * Initializes the Matomo tracker if in production environment.
    * Sets up the changeMatomoConsent function on the native window object.
-   * Subscribes to cookie consent preferences and applies them once Matomo is configured.
+   * Applies cookie consent preferences as soon as they are known.
    */
   init() {
     if (this._window.nativeWindow) {
@@ -119,35 +119,52 @@ export class MatomoService {
       // queued without consent, even when it runs the queue after a later consent.
       this.matomoTracker.setCustomRequestProcessing((request: string) => this.consentInQueue ? request : '');
 
-      const preferences$ = this.orejimeService.getSavedPreferences();
+      if (environment.info?.enableCookieConsentPopup === false) {
+        this.changeMatomoConsent(true);
+      } else {
+        this.orejimeService.getSavedPreferences().subscribe((preferences) => {
+          if (this.consent === undefined) {
+            this.changeMatomoConsent(preferences?.matomo);
+          }
+        });
+      }
 
-      combineLatest([preferences$, this.isMatomoEnabled$(), this.getSiteId$(), this.getTrackerUrl$()])
-        .subscribe(([preferences, isMatomoEnabled, siteId, trackerUrl]) => {
+      combineLatest([this.isMatomoEnabled$(), this.getSiteId$(), this.getTrackerUrl$()])
+        .subscribe(([isMatomoEnabled, siteId, trackerUrl]) => {
           if (isMatomoEnabled && siteId && trackerUrl) {
             this.matomoInitializer = runInInjectionContext(this.injector, () => inject(MatomoInitializerService));
             this.trackerConfig = { siteId, trackerUrl };
-            this.changeMatomoConsent(environment.info?.enableCookieConsentPopup === false || preferences?.matomo);
+            this.initializeTrackerIfReady();
           }
         });
     }
   }
 
+  /** Loads the Matomo script once, when consent is given and the configuration is valid. */
+  private initializeTrackerIfReady() {
+    if (this.consent && this.trackerConfig && !this.scriptInjected) {
+      this.scriptInjected = true;
+      this.matomoInitializer.initializeTracker(this.trackerConfig);
+    }
+  }
+
   /**
-   * Applies the visitor's Matomo consent once Matomo is configured. The first consent loads the Matomo script.
+   * Applies the visitor's Matomo consent. Consent and configuration together load the Matomo script.
    * A consent tracks the current page if the router queued it without consent. A revocation stops tracking,
    * and Matomo deletes its cookies.
    * @param consent - A boolean indicating whether consent is given for Matomo tracking.
    */
   changeMatomoConsent = (consent: boolean) => {
-    const given = !!consent;
-    if (!this.trackerConfig || given === this.consent) {
+    if (!this.matomoTracker) {
       return;
     }
+    const wasGiven = !!this.consent;
+    const given = !!consent;
     this.consent = given;
-    if (given && !this.scriptInjected) {
-      this.scriptInjected = true;
-      this.matomoInitializer.initializeTracker(this.trackerConfig);
+    if (given === wasGiven) {
+      return;
     }
+    this.initializeTrackerIfReady();
     this.runInQueue((matomo) => {
       this.consentInQueue = given;
       if (given) {
@@ -176,7 +193,7 @@ export class MatomoService {
    * @returns An Observable that emits the URL with the visitor ID appended, or the URL unchanged without consent.
    */
   appendVisitorId(url: string): Observable<string> {
-    if (!this.consent) {
+    if (!this.consent || !this.scriptInjected) {
       return of(url);
     }
     return fromPromise(this.matomoTracker?.getVisitorId())
