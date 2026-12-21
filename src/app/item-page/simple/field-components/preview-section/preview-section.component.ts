@@ -103,7 +103,9 @@ export class PreviewSectionComponent implements OnInit, OnChanges, OnDestroy {
     this.currentPage = page;
     this.listOfFiles.next(null);
     this.filesSubscription?.unsubscribe();
-    this.filesSubscription = this.registryService
+    // Owned before subscribing: a synchronous fallback below closes this parent, which then releases the request.
+    this.filesSubscription = new Subscription();
+    this.filesSubscription.add(this.registryService
       .getMetadataBitstream(this.currentItemHandle, 'ORIGINAL', { currentPage: page, elementsPerPage: FILES_PER_PAGE }, useCachedVersion)
       .pipe(getAllCompletedRemoteData())
       .subscribe((filesRD: RemoteData<PaginatedList<MetadataBitstream>>) => {
@@ -119,6 +121,6 @@ export class PreviewSectionComponent implements OnInit, OnChanges, OnDestroy {
         }
         this.hasNoFiles.next(filesRD.hasSucceeded && files.length === 0);
         this.listOfFiles.next(files);
-      });
+      }));
   }
 }
