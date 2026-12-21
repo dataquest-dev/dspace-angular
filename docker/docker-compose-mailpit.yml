@@ -15,6 +15,7 @@ services:
     environment:
       mail__P__server: mailpit
       mail__P__server__P__port: 1025
+      mail__P__server__P__disabled: "false"
   mailpit:
     image: docker.io/axllent/mailpit:v1.35.1
     container_name: mailpit${DSPACE_PORT:-}
