@@ -28,6 +28,11 @@ import { getMockTranslateService } from 'src/app/shared/mocks/translate.service.
 import { TranslateLoaderMock } from 'src/app/shared/mocks/translate-loader.mock';
 import { NotificationsService } from 'src/app/shared/notifications/notifications.service';
 import { PaginationComponent } from 'src/app/shared/pagination/pagination.component';
+import {
+  createNoContentRemoteDataObject,
+  createNoContentRemoteDataObject$,
+  createPendingRemoteDataObject,
+} from 'src/app/shared/remote-data.utils';
 import { PaginationServiceStub } from 'src/app/shared/testing/pagination-service.stub';
 
 import { EpicHandleTableComponent } from './epic-handle-table.component';
@@ -105,7 +110,7 @@ describe('EpicHandleTableComponent', () => {
     epicHandleDataService.findAll.and.returnValue(of(mockResponse));
     // epicHandleDataService.deleteByHandleId && (epicHandleDataService.deleteByHandleId as jasmine.Spy).and.returnValue(of({ hasSucceeded: true, statusCode: 204 }));
     if (epicHandleDataService.deleteByHandleId) {
-      (epicHandleDataService.deleteByHandleId as jasmine.Spy).and.returnValue(of({ hasSucceeded: true, statusCode: 204 }));
+      (epicHandleDataService.deleteByHandleId as jasmine.Spy).and.returnValue(createNoContentRemoteDataObject$());
     }
     fixture.detectChanges();
   });
@@ -299,10 +304,11 @@ describe('EpicHandleTableComponent', () => {
   describe('Delete Functionality', () => {
     beforeEach(() => {
       fixture.detectChanges();
-      epicHandleDataService.deleteByHandleId.and.returnValue(of({
-        hasSucceeded: true,
-        statusCode: 204,
-      } as any));
+      // the request is still running when the first value arrives
+      epicHandleDataService.deleteByHandleId.and.returnValue(of(
+        createPendingRemoteDataObject(),
+        createNoContentRemoteDataObject(),
+      ));
     });
 
     it('should not delete when no handle selected', () => {
@@ -322,6 +328,7 @@ describe('EpicHandleTableComponent', () => {
       setTimeout(() => {
         expect(epicHandleDataService.deleteByHandleId).toHaveBeenCalledWith('11148/TEST-001');
         expect(notificationsService.success).toHaveBeenCalled();
+        expect(notificationsService.error).not.toHaveBeenCalled();
         expect(component.getAllHandles).toHaveBeenCalled();
         done();
       }, 100);
