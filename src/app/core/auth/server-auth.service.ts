@@ -2,6 +2,7 @@ import { HttpHeaders } from '@angular/common/http';
 import {
   Inject,
   Injectable,
+  NgZone,
   Optional,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -10,6 +11,10 @@ import { TranslateService } from '@ngx-translate/core';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 
+import {
+  APP_CONFIG,
+  AppConfig,
+} from '../../../config/app-config.interface';
 import {
   REQUEST,
   RESPONSE,
@@ -57,6 +62,8 @@ export class ServerAuthService extends AuthService {
     protected hardRedirectService: HardRedirectService,
     protected notificationService: NotificationsService,
     protected translateService: TranslateService,
+    protected zone: NgZone,
+    @Inject(APP_CONFIG) protected appConfig: AppConfig,
   ) {
     super(
       _window,
@@ -69,6 +76,7 @@ export class ServerAuthService extends AuthService {
       hardRedirectService,
       notificationService,
       translateService,
+      zone,
     );
   }
 
@@ -123,7 +131,8 @@ export class ServerAuthService extends AuthService {
       this._window.nativeWindow.location.href = redirectUrl;
     } else if (this.response) {
       if (!this.response._headerSent) {
-        this.response.redirect(302, redirectUrl);
+        // The browser resolves a 302 Location against the request path, not <base href>, so add the UI namespace.
+        this.response.redirect(302, this.appConfig.ui.nameSpace.replace(/\/$/, '') + redirectUrl);
       }
     } else {
       this.router.navigateByUrl(redirectUrl);

@@ -3,3 +3,15 @@
             [routerLink]="[itemPageRoute]">
   <i class="fa fa-info-circle"></i> {{"submission.workflow.generic.view" | translate}}
 </button>
+
+@if (canCreateVersion$ | async) {
+  <!-- a disabled button gets no mouse events, so the tooltip sits on the wrapper -->
+  <span class="d-inline-block ms-1" [ngbTooltip]="(newVersionTooltip$ | async) | translate">
+    <button class="btn btn-outline-primary mt-1 mb-3"
+            [dsBtnDisabled]="disableNewVersion$ | async"
+            [attr.aria-label]="(newVersionTooltip$ | async) | translate"
+            (click)="openCreateVersionModal()">
+      <i class="fas fa-code-branch"></i> {{ 'item.page.version.create' | translate }}
+    </button>
+  </span>
+}

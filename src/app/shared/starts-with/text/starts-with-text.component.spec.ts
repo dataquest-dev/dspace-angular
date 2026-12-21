@@ -59,6 +59,51 @@ describe('StartsWithTextComponent', () => {
     expect(comp.formData.value.startsWith).toBeDefined();
   });
 
+  it('should label the input with a for/id pair that resolves, outside the input group', () => {
+    const group: HTMLElement = fixture.nativeElement.querySelector('.input-group');
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input[name="startsWith"]');
+    const label: HTMLLabelElement = fixture.nativeElement.querySelector('label');
+
+    expect(input.id).toBeTruthy();
+    expect(label).toBeTruthy();
+    expect(label.htmlFor).toEqual(input.id);
+    expect(Array.from(label.classList)).toContain('visually-hidden');
+    // Bootstrap 5 squares off any .input-group child that is not the first one
+    expect(group.contains(label)).toBeFalse();
+    expect(group.firstElementChild).toBe(input);
+  });
+
+  it('should show the startsWith of the address and forget it with the address', () => {
+    route.testParams = { startsWith: 'Ja' };
+    fixture = TestBed.createComponent(StartsWithTextComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('input[name="startsWith"]').value).toBe('Ja');
+    expect(fixture.componentInstance.formData.value.startsWith).toBe('Ja');
+
+    route.testParams = {};
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('input[name="startsWith"]').value).toBe('');
+    expect(fixture.componentInstance.formData.value.startsWith).toBeFalsy();
+  });
+
+  it('should keep the typed text when another parameter of the address changes', () => {
+    route.testParams = { startsWith: 'Ja' };
+    comp.formData.patchValue({ startsWith: 'Jan' });
+
+    route.testParams = { startsWith: 'Ja', page: 2 };
+
+    expect(comp.formData.value.startsWith).toBe('Jan');
+  });
+
+  it('should take the first value when the address has more of them', () => {
+    route.testParams = { startsWith: ['Ja', 'Pe'] };
+
+    expect(comp.startsWith).toBe('Ja');
+    expect(comp.formData.value.startsWith).toBe('Ja');
+  });
+
   describe('when filling in the input form', () => {
     let form;
     const expectedValue = 'A';

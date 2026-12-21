@@ -33,11 +33,11 @@
         <p
           class="item-publisher card-text text-muted">
           <ds-truncatable-part [id]="dso.id" [minLines]="1">
-            <span class="item-editor">{{firstMetadataValue('creativework.editor')}}</span>
+            <span class="item-editor">{{firstMetadataValue('creativework.editor', false)}}</span>
             @if (dso.hasMetadata('creativework.publisher')) {
               <span class="item-publisher">
                 <span>, </span>
-                {{firstMetadataValue('creativework.publisher')}}
+                {{firstMetadataValue('creativework.publisher', false)}}
               </span>
             }
           </ds-truncatable-part>
@@ -46,7 +46,7 @@
       @if (dso.hasMetadata('dc.description')) {
         <p class="item-description card-text">
           <ds-truncatable-part [id]="dso.id" [minLines]="3">
-            <span [innerHTML]="firstMetadataValue('dc.description')"></span>
+            <span [innerHTML]="firstMetadataValue('dc.description')" [attr.lang]="dso.firstMetadata('dc.description')?.language | dsLang"></span>
           </ds-truncatable-part>
         </p>
       }

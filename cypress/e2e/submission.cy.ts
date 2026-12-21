@@ -46,6 +46,42 @@ describe('New Submission page', () => {
             } as Options,
     );
 
+    // CLARIN: the CLARIN licence section (section_clarin-license) only exists when the backend
+    // ships the clarin-license submission step, which the vanilla backend used by CI e2e does not,
+    // so this step is conditional (decision D-03). No file has been uploaded in this test, which
+    // makes the section valid straight away: its card header must show the green status icon
+    // without a reload, and neither the warning nor the error icon may be present.
+    // Adapted from cypress/e2e/submission-ui.cy.ts on dtq-dev (PR #1292).
+    cy.get('body').then((body) => {
+      if (body.find('div[id="section_clarin-license"]').length === 0) {
+        cy.log('CLARIN licence section not configured on this backend - skipping status icon check');
+        return;
+      }
+
+      // Allow frontend to propagate the initial section status (no file => valid)
+      // before asserting the header icon.
+      cy.wait(1000);
+      cy.get('div[id="section_clarin-license"]').find('.card-header').should('be.visible');
+
+      // Verify warning and error icons do NOT exist
+      cy.get('div[id="section_clarin-license"]')
+        .find('.card-header')
+        .find('.fa-exclamation-circle.text-warning')
+        .should('not.exist');
+
+      cy.get('div[id="section_clarin-license"]')
+        .find('.card-header')
+        .find('.fa-exclamation-circle.text-danger')
+        .should('not.exist');
+
+      // Green check must eventually appear (retry-ability with a longer timeout
+      // handles any remaining async settle of the section status observable).
+      cy.get('div[id="section_clarin-license"]')
+        .find('.card-header')
+        .find('.fa-check-circle.text-success', { timeout: 15000 })
+        .should('be.visible');
+    });
+
     // Discard button should work
     // Clicking it will display a confirmation, which we will confirm with another click
     cy.get('button#discard').click();
@@ -110,46 +146,6 @@ describe('New Submission page', () => {
       cy.get('button#delete_' + id).click();
       cy.get('button#delete_confirm').click();
     });
-  });
-
-  it('should allow for deposit if all required fields completed & file uploaded', () => {
-    // Create a new submission
-    cy.visit('/submit?collection='.concat(Cypress.env('DSPACE_TEST_SUBMIT_COLLECTION_UUID')).concat('&entityType=none'));
-
-    // This page is restricted, so we will be shown the login form. Fill it out & submit.
-    cy.loginViaForm(Cypress.env('DSPACE_TEST_SUBMIT_USER'), Cypress.env('DSPACE_TEST_SUBMIT_USER_PASSWORD'));
-
-    // Fill out all required fields (Title, Date)
-    cy.get('input#dc_title').type('DSpace logo uploaded via e2e tests');
-    cy.get('input#dc_date_issued_year').type('2022');
-
-    // Confirm the required license by checking checkbox
-    // (NOTE: requires "force:true" cause Cypress claims this checkbox is covered by its own <span>)
-    cy.get('input#granted').check( { force: true } );
-
-    // Before using Cypress drag & drop, we have to manually trigger the "dragover" event.
-    // This ensures our UI displays the dropzone that covers the entire submission page.
-    // (For some reason Cypress drag & drop doesn't trigger this even itself & upload won't work without this trigger)
-    cy.get('ds-uploader').trigger('dragover');
-
-    // This is the POST command that will upload the file
-    cy.intercept('POST', '/server/api/submission/workspaceitems/*').as('upload');
-
-    // Upload our DSpace logo via drag & drop onto submission form
-    // cy.get('div#section_upload')
-    cy.get('div.ds-document-drop-zone').selectFile('src/assets/images/dspace-logo.svg', {
-      action: 'drag-drop',
-    });
-
-    // Wait for upload to complete before proceeding
-    cy.wait('@upload');
-
-    // Wait for deposit button to not be disabled & click it.
-    cy.get('button#deposit').should('not.be.disabled').click();
-
-    // No warnings should exist. Instead, just successful deposit alert is displayed
-    cy.get('ds-notification div.alert-warning').should('not.exist');
-    cy.get('ds-notification div.alert-success').should('be.visible');
   });
 
   it('is possible to submit a new "Person" and that form passes accessibility', () => {

@@ -274,6 +274,23 @@ export class ItemBitstreamsComponent extends AbstractItemUpdateComponent impleme
     removedResponses$.subscribe((responses: RemoteData<NoContent>) => {
       this.itemBitstreamsService.displayNotifications('item.edit.bitstreams.notifications.remove', [responses]);
       this.submitting = false;
+
+      // Clear caches to ensure file lists are refreshed after bitstream removal (same as upload)
+      this.bundles$.pipe(take(1)).subscribe((bundles: Bundle[]) => {
+        if (!hasValue(bundles)) { return; }
+        bundles.forEach((bundle: Bundle) => {
+          if (bundle?._links?.bitstreams?.href) {
+            this.requestService.setStaleByHrefSubstring(bundle._links.bitstreams.href);
+          }
+        });
+      });
+
+      // Clear metadatabitstreams search cache (all pages) used by preview and CLARIN files sections
+      if (this.item?.handle) {
+        const encodedHandle = encodeURIComponent(this.item.handle);
+        this.requestService.setStaleByHrefSubstring(`handle=${encodedHandle}&fileGrpType=ORIGINAL`);
+        this.requestService.setStaleByHrefSubstring(`handle=${this.item.handle}&fileGrpType=ORIGINAL`);
+      }
     });
   }
 

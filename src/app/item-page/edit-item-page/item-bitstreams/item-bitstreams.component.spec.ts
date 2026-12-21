@@ -225,6 +225,14 @@ describe('ItemBitstreamsComponent', () => {
     it('should call removeMarkedBitstreams on the itemBitstreamsService', () => {
       expect(itemBitstreamsService.removeMarkedBitstreams).toHaveBeenCalled();
     });
+
+    it('should clear the cached pages of the file list', () => {
+      comp.item.handle = 'fake/handle';
+      comp.submit();
+
+      expect(requestService.setStaleByHrefSubstring).toHaveBeenCalledWith('handle=fake%2Fhandle&fileGrpType=ORIGINAL');
+      expect(requestService.setStaleByHrefSubstring).toHaveBeenCalledWith('handle=fake/handle&fileGrpType=ORIGINAL');
+    });
   });
 
   describe('discard', () => {

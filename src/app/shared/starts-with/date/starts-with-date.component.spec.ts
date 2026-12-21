@@ -59,6 +59,17 @@ describe('StartsWithDateComponent', () => {
     expect(comp.formData.value.startsWith).toBeDefined();
   });
 
+  it('should render the date label outside the input group', () => {
+    const group: HTMLElement = fixture.nativeElement.querySelector('.input-group');
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input[name="startsWith"]');
+    const label: HTMLLabelElement = fixture.nativeElement.querySelector('label[for="' + input.id + '"]');
+
+    // Bootstrap 5 squares off any .input-group child that is not the first one
+    expect(label).toBeTruthy();
+    expect(group.contains(label)).toBeFalse();
+    expect(group.firstElementChild).toBe(input);
+  });
+
   describe('when selecting the first option in the year dropdown', () => {
     let select;
 
@@ -173,6 +184,48 @@ describe('StartsWithDateComponent', () => {
     it('should add a startsWith query parameter', () => {
       expect(paginationService.updateRoute).toHaveBeenCalledWith('page-id', { page: 1 }, { startsWith: expectedValue }, undefined, { queryParamsHandling: '' });
     });
+  });
+
+  describe('when the address has a startsWith', () => {
+    const month = () => fixture.nativeElement.querySelector('#month-select').value;
+    const input = () => fixture.nativeElement.querySelector('input[name="startsWith"]').value;
+
+    beforeEach(() => {
+      route.testParams = { startsWith: '2018-03' };
+      fixture.detectChanges();
+    });
+
+    it('should show it', () => {
+      expect(comp.startsWithYear).toBe(2018);
+      expect(month()).toBe('march');
+      expect(input()).toBe('2018-03');
+      expect(comp.formData.value.startsWith).toBe('2018-03');
+    });
+
+    it('should forget it when it leaves the address', () => {
+      route.testParams = {};
+      fixture.detectChanges();
+
+      expect(comp.startsWithYear).toBeUndefined();
+      expect(month()).toBe('none');
+      expect(input()).toBe('');
+      expect(comp.formData.value.startsWith).toBeFalsy();
+    });
+
+    it('should forget the month when only the year stays', () => {
+      route.testParams = { startsWith: '2018' };
+      fixture.detectChanges();
+
+      expect(month()).toBe('none');
+      expect(input()).toBe('2018');
+    });
+  });
+
+  it('should keep a month selected before the year', () => {
+    comp.startsWithMonth = 'march';
+    route.testParams = { page: 1 };
+
+    expect(comp.startsWithMonth).toBe('march');
   });
 
 });

@@ -100,12 +100,24 @@ Cypress.Commands.add('login', login);
  * @param password password to login as
  */
 function loginViaForm(email: string, password: string): void {
+  // The CLARIN/LINDAT DiscoJuice federated-login popup auto-opens on /login and covers the local
+  // password form. It opens only once the AAI scripts have loaded and DiscoJuice has bound, so wait
+  // until it is actually visible, then close it before filling in the local-account credentials.
+  cy.get('.discojuice_close', { timeout: 20000 }).should('be.visible').click();
+
   // Enter email
-  cy.get('[data-test="email"]').type(email);
+  cy.get('[data-test="email"]').should('be.visible').type(email);
   // Enter password
-  cy.get('[data-test="password"]').type(password);
+  cy.get('[data-test="password"]').should('be.visible').type(password);
+  // The app reloads itself after login and renders the page again once it starts,
+  // so wait for the new page and for the app to leave /reload/.
+  cy.window().then((win) => {
+    (win as any).dsBeforeLogin = true;
+  });
   // Click login button
   cy.get('[data-test="login-button"]').click();
+  cy.window({ timeout: 20000 }).should('not.have.property', 'dsBeforeLogin');
+  cy.location('pathname', { timeout: 20000 }).should('not.contain', '/reload/');
 }
 // Add as a Cypress command (i.e. assign to 'cy.loginViaForm')
 Cypress.Commands.add('loginViaForm', loginViaForm);

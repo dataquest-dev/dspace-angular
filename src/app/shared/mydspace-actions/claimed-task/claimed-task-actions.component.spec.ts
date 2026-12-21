@@ -12,6 +12,7 @@ import { By } from '@angular/platform-browser';
 import {
   ActivatedRoute,
   Router,
+  RouterLink,
 } from '@angular/router';
 import {
   TranslateLoader,
@@ -19,6 +20,8 @@ import {
 } from '@ngx-translate/core';
 import { of } from 'rxjs';
 
+import { AuthorizationDataService } from '../../../core/data/feature-authorization/authorization-data.service';
+import { FeatureID } from '../../../core/data/feature-authorization/feature-id';
 import { RequestService } from '../../../core/data/request.service';
 import { WorkflowActionDataService } from '../../../core/data/workflow-action-data.service';
 import { Item } from '../../../core/shared/item.model';
@@ -40,6 +43,7 @@ import { NotificationsServiceStub } from '../../testing/notifications-service.st
 import { RouterStub } from '../../testing/router.stub';
 import { VarDirective } from '../../utils/var.directive';
 import { ClaimedTaskActionsComponent } from './claimed-task-actions.component';
+import { ClaimedTaskActionsLoaderComponent } from './switcher/claimed-task-actions-loader.component';
 
 let component: ClaimedTaskActionsComponent;
 let fixture: ComponentFixture<ClaimedTaskActionsComponent>;
@@ -52,6 +56,7 @@ let mockDataService;
 let searchService;
 let requestServce;
 let workflowActionService: WorkflowActionDataService;
+let authorizationService;
 
 let item;
 let rdItem;
@@ -106,6 +111,9 @@ function init() {
   workflowActionService = jasmine.createSpyObj('workflowActionService', {
     findById: createSuccessfulRemoteDataObject$(workflowAction),
   });
+  authorizationService = jasmine.createSpyObj('authorizationService', {
+    isAuthorized: of(true),
+  });
 }
 
 describe('ClaimedTaskActionsComponent', () => {
@@ -130,10 +138,12 @@ describe('ClaimedTaskActionsComponent', () => {
         { provide: SearchService, useValue: searchService },
         { provide: RequestService, useValue: requestServce },
         { provide: WorkflowActionDataService, useValue: workflowActionService },
+        { provide: AuthorizationDataService, useValue: authorizationService },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).overrideComponent(ClaimedTaskActionsComponent, {
-      set: { changeDetection: ChangeDetectionStrategy.Default },
+      remove: { imports: [ClaimedTaskActionsLoaderComponent] },
+      add: { changeDetection: ChangeDetectionStrategy.Default },
     }).compileComponents();
   }));
 
@@ -193,9 +203,137 @@ describe('ClaimedTaskActionsComponent', () => {
 
   }));
 
+  it('should display a curate button to a site administrator', waitForAsync(() => {
+    component.object = null;
+    component.initObjects(mockObject);
+    fixture.detectChanges();
+
+    fixture.whenStable().then(() => {
+      expect(authorizationService.isAuthorized).toHaveBeenCalledWith(FeatureID.AdministratorOf);
+      const debugElement = fixture.debugElement.query(By.css('.workflow-curate'));
+      expect(debugElement).toBeTruthy();
+      expect(debugElement.nativeElement.innerText.trim()).toBe('submission.workflow.generic.curate');
+    });
+
+  }));
+
+  it('should not display a curate button to a reviewer who is not a site administrator', waitForAsync(() => {
+    authorizationService.isAuthorized.and.returnValue(of(false));
+    component.ngOnInit();
+    fixture.detectChanges();
+
+    fixture.whenStable().then(() => {
+      expect(fixture.debugElement.query(By.css('.workflow-curate'))).toBeNull();
+    });
+
+  }));
+
   it('getWorkflowItemViewRoute should return the combined uri to show a workspaceitem', waitForAsync(() => {
     const href = component.getWorkflowItemViewRoute(workflowitem);
     expect(href).toEqual('/workflowitems/333/view');
   }));
+
+  describe('showViewButton input', () => {
+    it('should default showViewButton to true', () => {
+      expect(component.showViewButton).toBe(true);
+    });
+
+    it('should accept showViewButton as false', () => {
+      component.showViewButton = false;
+      fixture.detectChanges();
+
+      expect(component.showViewButton).toBe(false);
+    });
+
+    it('should display view button when showViewButton is true', waitForAsync(() => {
+      component.showViewButton = true;
+      component.object = mockObject;
+      component.initObjects(mockObject);
+      fixture.detectChanges();
+
+      fixture.whenStable().then(() => {
+        const viewButton = fixture.debugElement.query(By.css('.workflow-view'));
+        expect(viewButton).toBeTruthy();
+      });
+    }));
+
+    it('should not display view button when showViewButton is false', waitForAsync(() => {
+      component.showViewButton = false;
+      component.object = mockObject;
+      component.initObjects(mockObject);
+      fixture.detectChanges();
+
+      fixture.whenStable().then(() => {
+        const viewButton = fixture.debugElement.query(By.css('.workflow-view'));
+        expect(viewButton).toBeNull();
+      });
+    }));
+
+    it('should render view button with correct attributes when showViewButton is true', waitForAsync(() => {
+      component.showViewButton = true;
+      component.workflowitem = workflowitem;
+      component.object = mockObject;
+      component.initObjects(mockObject);
+      fixture.detectChanges();
+
+      fixture.whenStable().then(() => {
+        const viewButton = fixture.debugElement.query(By.css('.workflow-view'));
+        expect((viewButton.injector.get(RouterLink) as any).routerLinkInput).toEqual(['/workflowitems/333/view']);
+      });
+    }));
+
+    it('should conditionally render view button based on showViewButton changes', waitForAsync(() => {
+      component.showViewButton = true;
+      component.object = mockObject;
+      component.initObjects(mockObject);
+      fixture.detectChanges();
+
+      fixture.whenStable().then(() => {
+        let viewButton = fixture.debugElement.query(By.css('.workflow-view'));
+        expect(viewButton).toBeTruthy();
+        component.showViewButton = false;
+        fixture.detectChanges();
+
+        fixture.whenStable().then(() => {
+          viewButton = fixture.debugElement.query(By.css('.workflow-view'));
+          expect(viewButton).toBeNull();
+        });
+      });
+    }));
+  });
+
+  describe('integration with action buttons', () => {
+    it('should render action loaders and view button when showViewButton is true', waitForAsync(() => {
+      component.showViewButton = true;
+      component.object = mockObject;
+      component.actionRD$ = workflowActionService.findById('action-1');
+      component.initObjects(mockObject);
+      fixture.detectChanges();
+
+      fixture.whenStable().then(() => {
+        const loaders = fixture.debugElement.queryAll(By.css('ds-claimed-task-actions-loader'));
+        const viewButton = fixture.debugElement.query(By.css('.workflow-view'));
+
+        expect(loaders.length).toBeGreaterThan(0);
+        expect(viewButton).toBeTruthy();
+      });
+    }));
+
+    it('should render only action loaders when showViewButton is false', waitForAsync(() => {
+      component.showViewButton = false;
+      component.object = mockObject;
+      component.actionRD$ = workflowActionService.findById('action-1');
+      component.initObjects(mockObject);
+      fixture.detectChanges();
+
+      fixture.whenStable().then(() => {
+        const loaders = fixture.debugElement.queryAll(By.css('ds-claimed-task-actions-loader'));
+        const viewButton = fixture.debugElement.query(By.css('.workflow-view'));
+
+        expect(loaders.length).toBeGreaterThan(0);
+        expect(viewButton).toBeNull();
+      });
+    }));
+  });
 
 });

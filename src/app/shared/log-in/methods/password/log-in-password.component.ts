@@ -1,8 +1,15 @@
-import { AsyncPipe } from '@angular/common';
+import {
+  AsyncPipe,
+  isPlatformBrowser,
+  Location,
+} from '@angular/common';
 import {
   Component,
   Inject,
+  NgZone,
+  OnDestroy,
   OnInit,
+  PLATFORM_ID,
 } from '@angular/core';
 import {
   FormsModule,
@@ -11,12 +18,18 @@ import {
   UntypedFormGroup,
   Validators,
 } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import {
+  ActivatedRoute,
+  RouterLink,
+} from '@angular/router';
 import {
   select,
   Store,
 } from '@ngrx/store';
-import { TranslateModule } from '@ngx-translate/core';
+import {
+  TranslateModule,
+  TranslateService,
+} from '@ngx-translate/core';
 import {
   combineLatest,
   Observable,
@@ -42,13 +55,24 @@ import {
   getAuthenticationInfo,
 } from '../../../../core/auth/selectors';
 import { CoreState } from '../../../../core/core-state.model';
+import { ConfigurationDataService } from '../../../../core/data/configuration-data.service';
 import { AuthorizationDataService } from '../../../../core/data/feature-authorization/authorization-data.service';
 import { FeatureID } from '../../../../core/data/feature-authorization/feature-id';
+import { CookieService } from '../../../../core/services/cookie.service';
 import { HardRedirectService } from '../../../../core/services/hard-redirect.service';
+import { getFirstSucceededRemoteDataPayload } from '../../../../core/shared/operators';
+import { HELP_DESK_PROPERTY } from '../../../../item-page/tombstone/tombstone.constants';
 import { fadeOut } from '../../../animations/fade';
 import { BtnDisabledDirective } from '../../../btn-disabled.directive';
-import { isNotEmpty } from '../../../empty.util';
+import {
+  isEmpty,
+  isNotEmpty,
+} from '../../../empty.util';
+import { NotificationOptions } from '../../../notifications/models/notification-options.model';
+import { NotificationsService } from '../../../notifications/notifications.service';
 import { BrowserOnlyPipe } from '../../../utils/browser-only.pipe';
+
+export const SHOW_DISCOJUICE_POPUP_CACHE_NAME = 'SHOW_DISCOJUICE_POPUP';
 
 /**
  * /users/sign-in
@@ -69,7 +93,12 @@ import { BrowserOnlyPipe } from '../../../utils/browser-only.pipe';
     TranslateModule,
   ],
 })
-export class LogInPasswordComponent implements OnInit {
+export class LogInPasswordComponent implements OnInit, OnDestroy {
+
+  /**
+   * Handle of the pending DiscoJuice popup-open timer so it can be cancelled on destroy.
+   */
+  private discoJuiceTimer: ReturnType<typeof setTimeout> = null;
 
   /**
    * The authentication method data.
@@ -128,9 +157,17 @@ export class LogInPasswordComponent implements OnInit {
     @Inject('isStandalonePage') public isStandalonePage: boolean,
     private authService: AuthService,
     private hardRedirectService: HardRedirectService,
+    private route: ActivatedRoute,
     private formBuilder: UntypedFormBuilder,
     protected store: Store<CoreState>,
     protected authorizationService: AuthorizationDataService,
+    @Inject(PLATFORM_ID) protected platformId: object,
+    protected storage: CookieService,
+    protected zone: NgZone,
+    protected configurationService: ConfigurationDataService,
+    private notificationService: NotificationsService,
+    private translateService: TranslateService,
+    private location: Location,
   ) {
     this.authMethod = injectedAuthMethodModel;
   }
@@ -140,6 +177,11 @@ export class LogInPasswordComponent implements OnInit {
    * @method ngOnInit
    */
   public ngOnInit() {
+    if (isPlatformBrowser(this.platformId)) {
+      this.checkIfHasLoginError();
+      this.initializeDiscoJuiceCache();
+      this.toggleDiscojuiceLogin();
+    }
 
     // set formGroup
     this.form = this.formBuilder.group({
@@ -187,6 +229,23 @@ export class LogInPasswordComponent implements OnInit {
     return getForgotPasswordRoute();
   }
 
+  /** The backend redirects a failed Shibboleth login here, so say it failed and give the help desk address. */
+  private checkIfHasLoginError(): void {
+    if (this.route.snapshot.queryParams?.error !== 'shibboleth-authentication-failed') {
+      return;
+    }
+
+    this.configurationService.findByPropertyName(HELP_DESK_PROPERTY).pipe(
+      getFirstSucceededRemoteDataPayload(),
+    ).subscribe((helpDeskEmail) => {
+      this.notificationService.error(
+        this.translateService.instant('login.auth.failed.shibboleth.title'),
+        this.translateService.instant('login.auth.failed.shibboleth.message', { email: helpDeskEmail?.values?.[0] }),
+        new NotificationOptions(-1, true),
+      );
+    });
+  }
+
   /**
    * Reset error or message.
    */
@@ -215,7 +274,13 @@ export class LogInPasswordComponent implements OnInit {
     if (!this.isStandalonePage) {
       this.authService.setRedirectUrl(this.hardRedirectService.getCurrentRoute());
     } else {
-      this.authService.setRedirectUrlIfNotSet('/');
+      // Standalone login: return to the `redirectUrl` query param set by the aai.js local-auth flow.
+      const redirectUrl = this.getRedirectUrlFromQueryParams();
+      if (isNotEmpty(redirectUrl)) {
+        this.authService.setRedirectUrl(redirectUrl);
+      } else {
+        this.authService.setRedirectUrlIfNotSet('/');
+      }
     }
 
     // dispatch AuthenticationAction
@@ -223,6 +288,85 @@ export class LogInPasswordComponent implements OnInit {
 
     // clear form
     this.form.reset();
+  }
+
+  /** Post-login redirect target from the `redirectUrl` query param (aai.js), as an app-relative path or null. */
+  private getRedirectUrlFromQueryParams(): string | null {
+    // Query params are untyped (can be a string[]); only a non-empty string is usable here.
+    const rawRedirectUrl = this.route.snapshot.queryParams?.redirectUrl;
+    if (typeof rawRedirectUrl !== 'string' || isEmpty(rawRedirectUrl)) {
+      return null;
+    }
+
+    // Prefer a nested `redirectUrl` so login is never the redirect target.
+    const nestedRedirectUrl = new URLSearchParams(rawRedirectUrl.split('?')[1] ?? '').get('redirectUrl');
+    const redirectUrl = isNotEmpty(nestedRedirectUrl) ? nestedRedirectUrl : rawRedirectUrl;
+
+    return this.toRelativePath(redirectUrl);
+  }
+
+  /**
+   * Reduce a possibly-absolute URL to a router path by dropping the scheme+host and the base href (e.g. `/repository`).
+   * Without the base href a login page target is `/login`, which `AuthService.navigateToRedirectUrl` sends home.
+   * The home page itself normalizes to '', so it becomes `/`.
+   */
+  private toRelativePath(url: string): string {
+    return this.location.normalize(url.replace(/^https?:\/\/[^/]+/i, '')) || '/';
+  }
+
+  /**
+   * Toggle Discojuice login. Show it every time except the case when the user click
+   * on the `local` button in the discojuice box.
+   * @private
+   */
+  private toggleDiscojuiceLogin() {
+    if (this.storage.get(SHOW_DISCOJUICE_POPUP_CACHE_NAME) === true) {
+      this.popUpDiscoJuiceLogin();
+    }
+    this.storage.set(SHOW_DISCOJUICE_POPUP_CACHE_NAME, true);
+  }
+
+  /**
+   * Show DiscoJuice login modal using javascript functions. The timeout must be set because of angular component
+   * lifecycle. Discojuice won't be showed up without timeout. Introducing a timer to check
+   * if the DiscoJuice login is loaded and then pop it up. The timer will be cleared on destroy.
+   * @private
+   */
+  private popUpDiscoJuiceLogin() {
+    const maxAttempts = 40; // ~10s at 250ms intervals
+    let attempts = 0;
+    this.zone.runOutsideAngular(() => {
+      const tryOpen = () => {
+        const signOnLink = document?.getElementById('clarin-signon-discojuice');
+        // `div.discojuice` is created (hidden) when DiscoJuice binds to the sign-on link, so its
+        // presence means the click handler is wired and a click will actually open the popup.
+        if (signOnLink && document?.querySelector('div.discojuice')) {
+          signOnLink.click();
+          return;
+        }
+        if (++attempts < maxAttempts) {
+          this.discoJuiceTimer = setTimeout(tryOpen, 250);
+        }
+      };
+      this.discoJuiceTimer = setTimeout(tryOpen, 250);
+    });
+  }
+
+  ngOnDestroy(): void {
+    if (this.discoJuiceTimer) {
+      clearTimeout(this.discoJuiceTimer);
+    }
+  }
+
+  /**
+   * Set SHOW_DISCOJUICE_POPUP_CACHE_NAME to true because the discojuice login must be popped up on init
+   * if it is loaded for the first time.
+   * @private
+   */
+  private initializeDiscoJuiceCache() {
+    if (isEmpty(this.storage.get(SHOW_DISCOJUICE_POPUP_CACHE_NAME))) {
+      this.storage.set(SHOW_DISCOJUICE_POPUP_CACHE_NAME, true);
+    }
   }
 
 }

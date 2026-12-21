@@ -210,6 +210,13 @@ describe('SubmissionImportExternalComponent test suite', () => {
       expect(comp.modalRef.componentInstance.externalSourceEntry).toEqual(entry);
     });
 
+    it('Should have a button label when no entity type was chosen', () => {
+      compAsAny.selectLabel(null);
+
+      expect(comp.importConfig.buttonLabel)
+        .toBe('submission.sections.describe.relationship-lookup.external-source.import-button-title.none');
+    });
+
     it('Should set the correct label', () => {
       const label = 'Person';
       compAsAny.selectLabel(label);

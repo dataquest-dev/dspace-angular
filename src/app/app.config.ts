@@ -6,8 +6,13 @@ import {
   importProvidersFrom,
 } from '@angular/core';
 import {
+  provideClientHydration,
+  withNoHttpTransferCache,
+} from '@angular/platform-browser';
+import {
   NoPreloading,
   provideRouter,
+  UrlSerializer,
   withComponentInputBinding,
   withEnabledBlockingInitialNavigation,
   withInMemoryScrolling,
@@ -65,6 +70,7 @@ import {
 } from './core/provide-core';
 import { ClientCookieService } from './core/services/client-cookie.service';
 import { ListableModule } from './core/shared/listable.module';
+import { BitstreamUrlSerializer } from './core/url-serializer/bitstream-url-serializer';
 import { XsrfInterceptor } from './core/xsrf/xsrf.interceptor';
 import { LOGIN_METHOD_FOR_DECORATOR_MAP } from './external-log-in/decorators/external-log-in.methods-decorator';
 import { RootModule } from './root.module';
@@ -113,6 +119,9 @@ export const commonAppConfig: ApplicationConfig = {
       withPreloading(NoPreloading),
       withComponentInputBinding(),
     ),
+    // Needed on the server too, or the browser gets no hydration data and draws the page again.
+    // REST responses already reach the browser through the NgRx transfer state.
+    provideClientHydration(withNoHttpTransferCache()),
     {
       provide: APP_BASE_HREF,
       useFactory: getBaseHref,
@@ -126,6 +135,11 @@ export const commonAppConfig: ApplicationConfig = {
     {
       provide: RouterStateSerializer,
       useClass: DSpaceRouterStateSerializer,
+    },
+    // CLARIN: percent-encode the filename segment of /bitstream/ download URLs
+    {
+      provide: UrlSerializer,
+      useClass: BitstreamUrlSerializer,
     },
     ClientCookieService,
     // register AuthInterceptor as HttpInterceptor

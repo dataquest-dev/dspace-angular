@@ -40,10 +40,20 @@
             "aot": true,
             "assets": [
               "src/assets",
-              "src/robots.txt"
+              "src/static-files",
+              "src/robots.txt",
+              {
+                "glob": "**/*",
+                "input": "src/aai",
+                "output": "/aai",
+                "ignore": [
+                  "**/*.spec.ts"
+                ]
+              }
             ],
             "styles": [
               "src/styles/startup.scss",
+              "src/aai/discojuice/discojuice.css",
               {
                 "input": "src/styles/base-theme.scss",
                 "inject": false,
@@ -63,7 +73,10 @@
               "node_modules/leaflet.markercluster/dist/MarkerCluster.Default.css",
               "node_modules/leaflet.markercluster/dist/MarkerCluster.css"
             ],
-            "scripts": [],
+            "scripts": [
+              "src/license-selector.js",
+              "src/license-selector-creation.js"
+            ],
             "baseHref": "/"
           },
           "configurations": {
@@ -149,7 +162,8 @@
               "vendor": false
             },
             "assets": [
-              "src/assets"
+              "src/assets",
+              "src/static-files"
             ],
             "styles": [
               {

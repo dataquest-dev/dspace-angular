@@ -58,6 +58,8 @@ import {
   RESPONSE,
 } from './src/express.tokens';
 import { SsrExcludePatterns } from "./src/config/ssr-config.interface";
+import { getSsrCacheKey } from './src/app/shared/ssr-cache-key.util';
+import { getSsrPath } from './src/app/shared/ssr-path.util';
 
 /*
  * Set path for the browser application's dist folder
@@ -164,7 +166,8 @@ export function app() {
    */
   router.use('/sitemap**', createProxyMiddleware({
     target: `${REST_BASE_URL}/sitemaps`,
-    pathRewrite: path => path.replace(environment.ui.nameSpace, '/'),
+    // strip the UI namespace prefix; collapse any leading double slash it may leave (e.g. nameSpace '/repository')
+    pathRewrite: path => path.replace(environment.ui.nameSpace, '/').replace(/^\/{2,}/, '/'),
     changeOrigin: true,
   }));
 
@@ -173,7 +176,8 @@ export function app() {
    */
   router.use('/signposting**', createProxyMiddleware({
     target: `${REST_BASE_URL}`,
-    pathRewrite: path => path.replace(environment.ui.nameSpace, '/'),
+    // strip the UI namespace prefix; collapse any leading double slash it may leave (e.g. nameSpace '/repository')
+    pathRewrite: path => path.replace(environment.ui.nameSpace, '/').replace(/^\/{2,}/, '/'),
     changeOrigin: true,
   }));
 
@@ -225,7 +229,8 @@ export function app() {
  * The callback function to serve server side angular
  */
 function ngApp(req, res, next) {
-  if (environment.ssr.enabled && req.method === 'GET' && (req.path === '/' || !isExcludedFromSsr(req.path, environment.ssr.excludePathPatterns))) {
+  const ssrAllowed = (path: string) => path === '/' || !isExcludedFromSsr(path, environment.ssr.excludePathPatterns);
+  if (environment.ssr.enabled && req.method === 'GET' && ssrAllowed(req.path) && ssrAllowed(getSsrPath(req, environment.ui.nameSpace))) {
     // Render the page to user via SSR (server side rendering)
     serverSideRender(req, res, next);
   } else {
@@ -401,14 +406,14 @@ function anonymousCacheEnabled(): boolean {
 
 /**
  * Check if the currently requested page is in our server-side, in-memory cache.
- * Caching is ONLY done for SSR requests. Pages are cached base on their path (e.g. /home or /search?query=test)
+ * Caching is ONLY done for SSR requests. Pages are cached by path, origin and language (see getSsrCacheKey)
  */
 function cacheCheck(req, res, next) {
   // Cached copy of page (if found)
   let cachedCopy;
 
-  // If the bot cache is enabled and this request looks like a bot, check the bot cache for a cached page.
-  if (botCacheEnabled() && isbot(req.get('user-agent'))) {
+  // If the bot cache is enabled and this request looks like an anonymous bot, check the bot cache for a cached page.
+  if (botCacheEnabled() && isbot(req.get('user-agent')) && !isUserAuthenticated(req)) {
     cachedCopy = checkCacheForRequest('bot', botCache, req, res, next);
   } else if (anonymousCacheEnabled() && !isUserAuthenticated(req)) {
     cachedCopy = checkCacheForRequest('anonymous', anonymousCache, req, res, next);
@@ -452,7 +457,7 @@ function cacheCheck(req, res, next) {
  */
 function checkCacheForRequest(cacheName: string, cache: LRUCache<string, any>, req, res, next): any {
   // Get the cache key for this request
-  const key = getCacheKey(req);
+  const key = getSsrCacheKey(req);
 
   // Check if this page is in our cache
   const cachedCopy = cache.get(key);
@@ -477,18 +482,6 @@ function checkCacheForRequest(cacheName: string, cache: LRUCache<string, any>, r
 }
 
 /**
- * Create a cache key from the current request.
- * The cache key is the URL path (NOTE: this key will also include any querystring params).
- * E.g. "/home" or "/search?query=test"
- * @param req current request
- * @returns cache key to use for this page
- */
-function getCacheKey(req): string {
-  // NOTE: this will return the URL path *without* any baseUrl
-  return req.url;
-}
-
-/**
  * Save page to server side cache(s), if enabled. If caching is not enabled or a user is authenticated, this is a noop
  * If multiple caches are enabled, the page will be saved to any caches where it does not yet exist (or is expired).
  * (This minimizes the number of times we need to run SSR on the same page.)
@@ -500,9 +493,9 @@ function saveToCache(req, page: any) {
   // NOTE: It's not safe to save page data to the cache when a user is authenticated. In that situation,
   // the page may include sensitive or user-specific materials. As the cache is shared across all users, it can only contain public info.
   if (!isUserAuthenticated(req)) {
-    const key = getCacheKey(req);
+    const key = getSsrCacheKey(req);
     // Avoid caching "/reload/[random]" paths (these are hard refreshes after logout)
-    if (key.startsWith('/reload')) { return; }
+    if (req.url.startsWith('/reload')) { return; }
     // Avoid caching not successful responses (status code different from 2XX status)
     if (hasNotSucceeded(req.res.statusCode)) { return; }
 

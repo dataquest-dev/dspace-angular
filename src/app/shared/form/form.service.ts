@@ -26,6 +26,7 @@ import { environment } from '../../../environments/environment';
 import { AppState } from '../../app.reducer';
 import {
   isEmpty,
+  isNotEmpty,
   isNotUndefined,
 } from '../empty.util';
 import { FormBuilderService } from './builder/form-builder.service';
@@ -187,13 +188,22 @@ export class FormService {
       field.setErrors(error);
     }
 
-    // if the field in question is a concat group, pass down the error to its fields
-    if (field instanceof UntypedFormGroup && model instanceof DynamicFormGroupModel && this.formBuilderService.isConcatGroup(model)) {
-      model.group.forEach((subModel) => {
-        const subField = field.controls[subModel.id];
+    // if the field in question is a concat or complex group, pass down the error to its fields
+    if (field instanceof UntypedFormGroup && model instanceof DynamicFormGroupModel && (this.formBuilderService.isConcatGroup(model) || this.formBuilderService.isComplexGroup(model))) {
+      const subFields = Object.values(field.controls);
+      // a removed error leaves its key behind with an empty value, so validate again
+      subFields.forEach((subField) => subField.updateValueAndValidity({ onlySelf: true, emitEvent: false }));
+      const wrongFields = subFields.filter((subField) => subField.invalid);
+      if (this.formBuilderService.isComplexGroup(model) && isNotEmpty(wrongFields)) {
+        // the fields know themselves which of them are wrong
+        wrongFields.forEach((subField) => subField.markAsTouched());
+      } else {
+        model.group.forEach((subModel) => {
+          const subField = field.controls[subModel.id];
 
-        this.addErrorToField(subField, subModel, message);
-      });
+          this.addErrorToField(subField, subModel, message);
+        });
+      }
     }
 
     field.markAsTouched();
@@ -208,8 +218,8 @@ export class FormService {
       field.setErrors(error);
     }
 
-    // if the field in question is a concat group, clear the error from its fields
-    if (field instanceof UntypedFormGroup && model instanceof DynamicFormGroupModel && this.formBuilderService.isConcatGroup(model)) {
+    // if the field in question is a concat or complex group, clear the error from its fields
+    if (field instanceof UntypedFormGroup && model instanceof DynamicFormGroupModel && (this.formBuilderService.isConcatGroup(model) || this.formBuilderService.isComplexGroup(model))) {
       model.group.forEach((subModel) => {
         const subField = field.controls[subModel.id];
 

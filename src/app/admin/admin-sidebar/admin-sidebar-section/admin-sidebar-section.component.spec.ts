@@ -6,6 +6,7 @@ import {
 } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -13,6 +14,7 @@ import { MenuService } from '../../../shared/menu/menu.service';
 import { CSSVariableService } from '../../../shared/sass-helper/css-variable.service';
 import { CSSVariableServiceStub } from '../../../shared/testing/css-variable-service.stub';
 import { MenuServiceStub } from '../../../shared/testing/menu-service.stub';
+import { dispatchSpaceKey } from '../../../shared/testing/utils.test';
 import { AdminSidebarSectionComponent } from './admin-sidebar-section.component';
 
 describe('AdminSidebarSectionComponent', () => {
@@ -52,6 +54,30 @@ describe('AdminSidebarSectionComponent', () => {
     it('should not contain the disabled class', () => {
       const disabled = fixture.debugElement.query(By.css('.disabled'));
       expect(disabled).toBeFalsy();
+    });
+
+    it('should prevent the page from scrolling when space is pressed', () => {
+      const control = fixture.debugElement.query(By.css('a.sidebar-section-wrapper')).nativeElement;
+
+      expect(dispatchSpaceKey(control, 'keydown').defaultPrevented).toBeTrue();
+    });
+
+    it('should open the link when space is released', () => {
+      const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl');
+      const control = fixture.debugElement.query(By.css('a.sidebar-section-wrapper')).nativeElement;
+
+      dispatchSpaceKey(control, 'keyup');
+
+      expect(navigate.calls.mostRecent().args[0].toString()).toBe('/google.com');
+    });
+
+    it('should leave enter to the link itself', () => {
+      const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl');
+      const control = fixture.debugElement.query(By.css('a.sidebar-section-wrapper')).nativeElement;
+
+      control.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+
+      expect(navigate).not.toHaveBeenCalled();
     });
 
   });

@@ -38,7 +38,6 @@ import { PaginationComponentOptions } from '../shared/pagination/pagination-comp
 import { Subscription } from '../shared/subscriptions/models/subscription.model';
 import { SubscriptionViewComponent } from '../shared/subscriptions/subscription-view/subscription-view.component';
 import { SubscriptionsDataService } from '../shared/subscriptions/subscriptions-data.service';
-import { VarDirective } from '../shared/utils/var.directive';
 
 @Component({
   selector: 'ds-subscriptions-page',
@@ -51,7 +50,6 @@ import { VarDirective } from '../shared/utils/var.directive';
     SubscriptionViewComponent,
     ThemedLoadingComponent,
     TranslateModule,
-    VarDirective,
   ],
 })
 /**

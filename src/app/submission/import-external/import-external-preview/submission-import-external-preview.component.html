@@ -1,5 +1,5 @@
 <div class="modal-header">
-  <h2>{{'submission.import-external.preview.title.' + labelPrefix | translate}}</h2>
+  <h2>{{'submission.import-external.preview.title.' + (labelPrefix || 'none') | translate}}</h2>
   <button type="button" class="btn-close"
     (click)="closeMetadataModal()" aria-label="Close">
   </button>

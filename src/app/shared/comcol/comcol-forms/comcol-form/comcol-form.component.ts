@@ -61,7 +61,6 @@ import { NotificationsService } from '../../../notifications/notifications.servi
 import { UploaderComponent } from '../../../upload/uploader/uploader.component';
 import { UploaderOptions } from '../../../upload/uploader/uploader-options.model';
 import { followLink } from '../../../utils/follow-link-config.model';
-import { VarDirective } from '../../../utils/var.directive';
 import { ComcolPageLogoComponent } from '../../comcol-page-logo/comcol-page-logo.component';
 
 /**
@@ -77,7 +76,6 @@ import { ComcolPageLogoComponent } from '../../comcol-page-logo/comcol-page-logo
     FormComponent,
     TranslateModule,
     UploaderComponent,
-    VarDirective,
   ],
 })
 export class ComColFormComponent<T extends Collection | Community> implements OnInit, OnDestroy {

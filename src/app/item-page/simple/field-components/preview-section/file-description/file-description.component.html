@@ -1,0 +1,119 @@
+<div class="file-preview-box rounded pt-2">
+  @if (fileInput.format === 'video/mp4') {
+    <div style="text-align: left">
+      <video #videoPreview preload="none" controls="controls" [src]="video_url" [poster]="thumbnail_url$ | async"
+        height="240">
+        <!--source [src]="content_url" type="video/mp4"-->
+        {{'item.file.description.not.supported.video' | translate}}
+      </video>
+    </div>
+  }
+  <div class="file-content">
+    <dl class="dl-horizontal">
+      <dt>{{'item.file.description.name' | translate}}</dt>
+      <dd>
+        {{ fileInput.name }}
+      </dd>
+      <dt>{{'item.file.description.size' | translate}}</dt>
+      <dd>
+        {{ fileInput.fileSize | dsFileSize }}
+      </dd>
+      <dt>{{'item.file.description.format' | translate}}</dt>
+      <dd>
+        {{ fileInput.format }}
+      </dd>
+      <dt>{{'item.file.description.description' | translate}}</dt>
+      <dd>
+        {{ (fileInput.description) || ('item.file.description.na' | translate) }}
+      </dd>
+      <dt>{{'item.file.description.checksum' | translate}}</dt>
+      <dd>
+        {{ fileInput.checksum }}
+      </dd>
+    </dl>
+    @if (fileInput.format !== 'video/mp4') {
+      <img
+      [src]="(thumbnail_url$ | async) ? (thumbnail_url$ | async) : MIME_TYPE_IMAGES_PATH +
+      fileInput.format?.replace('/','-') + '.png'"
+        (error)="handleImageError($event)"
+        (click)="downloadFile()"
+        alt="Preview"
+        class="preview-image cursor-pointer"/>
+    }
+  </div>
+  <div class="button-container">
+    <span>
+      <a class="download-btn" role="button" tabindex="0"
+        (click)="downloadFile()"
+        (keyup.enter)="downloadFile()"
+        (keydown.space)="$event.preventDefault()"
+        (keyup.space)="downloadFile()">
+        <i class="fa fa-chevron-circle-down">&nbsp;</i>
+        {{'item.file.description.download.file' | translate}}
+      </a>
+    </span>
+    <span class="ps-1">
+      @if (couldPreview()) {
+        <a #previewButton class="preview-btn" role="button" tabindex="0"
+          (click)="togglePreview()"
+          (keyup.enter)="togglePreview()"
+          (keydown.space)="$event.preventDefault()"
+          (keyup.space)="togglePreview()"
+          [attr.aria-expanded]="!previewCollapsed"
+          attr.aria-controls="file_file_{{ fileInput.id }}">
+          <i class="fa fa-eye">&nbsp;</i>
+          {{'item.file.description.preview' | translate}}
+        </a>
+      }
+    </span>
+  </div>
+  <div [ngbCollapse]="previewCollapsed" id="file_file_{{ fileInput.id }}">
+    <div style="margin: 5px 1px 1px 1px" class="panel panel-info">
+      <div style="height: auto; padding: 0px" class="bold panel-heading text-center">
+        <i class="fa fa-eye">&nbsp;</i>
+        {{'item.file.description.file.preview' | translate}}
+        <a class="pull-right cursor-pointer" role="button" tabindex="0"
+          (click)="closePreview()"
+          (keyup.enter)="closePreview()"
+          (keydown.space)="$event.preventDefault()"
+          (keyup.space)="closePreview()"
+          [attr.aria-expanded]="!previewCollapsed"
+          attr.aria-controls="file_file_{{ fileInput.id }}"
+          [attr.aria-label]="'item.file.description.preview.close' | translate">
+          <i class="fa fa-remove">&nbsp;</i>
+        </a>
+      </div>
+      <div [style]="'max-height: 500px; padding: 0px; overflow: scroll'" class="panel-body">
+        @if (hasNoPreview()) {
+          <div class="d-flex justify-content-center align-items-center my-3">
+            <div>{{ 'item.preview.no-preview' | translate }}
+              @if (emailToContact) {
+                <a [href]="'mailto:' + emailToContact" class="email-text">{{ emailToContact }}</a>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- File Content -->
+        @if (fileInput.fileInfo.length !== 0) {
+          <!-- ZIP or TAR File Format -->
+          @if (isArchive(fileInput.format)) {
+            <ul class="treeview">
+              @for (node of fileInput.fileInfo; track node) {
+                <ds-file-tree-view role="listitem" [node]="node"></ds-file-tree-view>
+              }
+            </ul>
+          }
+          <!-- TXT Format -->
+          @if (isTxt()) {
+            <pre>{{ fileInput.fileInfo[0]?.content }}</pre>
+          }
+          <!-- HTML Format -->
+          @if (fileInput.format === 'text/html') {
+            <div [innerHTML]="fileInput.fileInfo[0]?.content"></div>
+          }
+        }
+      </div>
+    </div>
+  </div>
+</div>
