@@ -208,6 +208,31 @@ describe('DsDynamicAutocompleteComponent test suite', () => {
       expect(autComp.model.suggestionPicked).toBeFalse();
     });
 
+    it('should clear the pick flag when applying the suggestion fails', () => {
+      const event = { item: Object.assign(new VocabularyEntry(), { display: 'Name, Lastname', value: 1 }), preventDefault: () => undefined };
+      spyOn(autComp, 'updateModel').and.throwError('Invalid suggestion');
+
+      expect(() => autComp.onSelectItem(event)).toThrowError('Invalid suggestion');
+      expect(autComp.model.suggestionPicked).toBeFalse();
+    });
+
+    it('should ignore an unchanged numeric selection and dispatch when it is cleared', () => {
+      const event = { item: Object.assign(new VocabularyEntry(), { display: 'Name, Lastname', value: 1 }), preventDefault: () => undefined };
+      const emit = spyOn(autComp.change, 'emit');
+      autComp.onSelectItem(event);
+      autComp.currentValue = event.item;
+      emit.calls.reset();
+
+      autComp.onBlur(new Event('blur'));
+      expect(emit).not.toHaveBeenCalled();
+
+      autComp.currentValue = '';
+      autComp.onBlur(new Event('blur'));
+
+      expect(emit).toHaveBeenCalledOnceWith('');
+      expect(autComp.model.value).toEqual('');
+    });
+
     it('should normalize object value to string on blur', () => {
       spyOn(autComp.change, 'emit');
       autComp.currentValue = { value: 'aig', display: 'Alumu-Tesu' };

@@ -170,8 +170,11 @@ export class DsDynamicAutocompleteComponent extends DsDynamicTagComponent implem
    */
   onSelectItem(event: NgbTypeaheadSelectItemEvent) {
     this.model.suggestionPicked = true;
-    this.updateModel(event.item);
-    this.model.suggestionPicked = false;
+    try {
+      this.updateModel(event.item);
+    } finally {
+      this.model.suggestionPicked = false;
+    }
     this.cdr.detectChanges();
   }
 
@@ -220,7 +223,7 @@ export class DsDynamicAutocompleteComponent extends DsDynamicTagComponent implem
    * @param init is initial value or not.
    */
   public setCurrentValue(value: any, init = false) {
-    let result: string;
+    let result: string | number;
     if (init) {
       this.getInitValueFromModel()
         .subscribe((formValue: FormFieldMetadataValueObject) => {
@@ -242,14 +245,14 @@ export class DsDynamicAutocompleteComponent extends DsDynamicTagComponent implem
    * @param x raw string/object value from model/typeahead
    */
   formatter = (x: string | { value?: string; display?: string }) => {
-    return this.normalizeValue(x);
+    return String(this.normalizeValue(x));
   };
 
   /**
-   * Normalize autocomplete values to string.
+   * Normalize autocomplete values: a string or a number as is, an object to its value or display.
    */
-  private normalizeValue(value: string | { value?: string; display?: string }): string {
-    if (typeof value === 'string') {
+  private normalizeValue(value: string | number | { value?: string | number; display?: string }): string | number {
+    if (typeof value === 'number' || typeof value === 'string') {
       return value;
     }
     return value?.value || value?.display || '';
