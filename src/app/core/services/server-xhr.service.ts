@@ -27,6 +27,9 @@ import {
 const agentOptions: HttpAgentOptions = {
   keepAlive: true,
   keepAliveMsecs: 60 * 1000,
+  // Node gives each address of a host with IPv4 and IPv6 only 250 ms to connect. A page that is being rendered
+  // blocks the process for longer, so requests to a healthy REST server ended with ETIMEDOUT.
+  autoSelectFamilyAttemptTimeout: 5 * 1000,
 };
 
 // Agents need to be reused between requests, otherwise keep-alive doesn't help.

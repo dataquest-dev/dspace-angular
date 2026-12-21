@@ -114,6 +114,16 @@ export class ClarinNavbarTopComponent implements OnInit, AfterViewInit {
     this.repositoryPath = this.halService.getRootHref();
   }
 
+  /**
+   * Open the login from the keyboard. DiscoJuice listens only to the click.
+   */
+  signOn(event: Event) {
+    event.preventDefault();
+    if (this.scriptsReady) {
+      (event.target as HTMLElement).click();
+    }
+  }
+
   setLanguage(language) {
     this.localeService.setCurrentLanguageCode(language);
     this.localeService.refreshAfterChangeLanguage();

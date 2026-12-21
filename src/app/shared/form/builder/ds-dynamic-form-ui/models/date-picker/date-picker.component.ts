@@ -195,32 +195,37 @@ export class DsDatePickerComponent extends DynamicFormControlComponent implement
 
   /**
    * Listen to keydown Tab event.
-   * Get the active element and blur it, in order to focus the next input field.
+   * Blur the active input to store its value, which enables the next input, and focus that one.
+   * In all other cases the browser moves the focus, so the user can leave the date.
    */
   @HostListener('keydown.tab', ['$event'])
   onTabKeydown(event: KeyboardEvent) {
-    event.preventDefault();
-    const activeElement: Element = this._document.activeElement;
-    (activeElement as any).blur();
+    const activeElement = this._document.activeElement as HTMLInputElement;
     const index = this.selectedFieldIndex(activeElement);
-    if (index < 0) {
+    if (index < 0 || index === this.fields.length - 1) {
       return;
     }
-    const fieldToFocusOn = index + 1;
-    if (fieldToFocusOn < this.fields.length) {
-      this.focusInput(this.fields[fieldToFocusOn]);
+    const isFilled = () => hasValue(index === 0 ? this.year : this.month);
+    if (!activeElement.value && !isFilled()) {
+      return;
+    }
+    activeElement.blur();
+    if (isFilled()) {
+      event.preventDefault();
+      this.focusInput(this.fields[index + 1]);
+    } else {
+      activeElement.focus();
     }
   }
 
   @HostListener('keydown.shift.tab', ['$event'])
   onShiftTabKeyDown(event: KeyboardEvent) {
-    event.preventDefault();
-    const activeElement: Element = this._document.activeElement;
-    (activeElement as any).blur();
+    const activeElement = this._document.activeElement as HTMLElement;
     const index = this.selectedFieldIndex(activeElement);
-    const fieldToFocusOn = index - 1;
-    if (fieldToFocusOn >= 0) {
-      this.focusInput(this.fields[fieldToFocusOn]);
+    if (index > 0) {
+      event.preventDefault();
+      activeElement.blur();
+      this.focusInput(this.fields[index - 1]);
     }
   }
 

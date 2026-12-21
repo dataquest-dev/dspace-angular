@@ -2,6 +2,7 @@ import { XhrFactory } from '@angular/common';
 import {
   HTTP_INTERCEPTORS,
   provideHttpClient,
+  withInterceptors,
   withInterceptorsFromDi,
 } from '@angular/common/http';
 import {
@@ -40,6 +41,7 @@ import { coreEffects } from '../../app/core/core.effects';
 import { coreReducers } from '../../app/core/core.reducers';
 import { CoreState } from '../../app/core/core-state.model';
 import { ForwardClientIpInterceptor } from '../../app/core/forward-client-ip/forward-client-ip.interceptor';
+import { incompletePageInterceptor } from '../../app/core/incomplete-page/incomplete-page.interceptor';
 import { LocaleService } from '../../app/core/locale/locale.service';
 import { ServerLocaleService } from '../../app/core/locale/server-locale.service';
 import { CookieService } from '../../app/core/services/cookie.service';
@@ -70,7 +72,7 @@ export function createTranslateLoader(transferState: TransferState) {
 
 export const serverAppConfig: ApplicationConfig = mergeApplicationConfig({
   providers: [
-    provideHttpClient(withInterceptorsFromDi()),
+    provideHttpClient(withInterceptorsFromDi(), withInterceptors([incompletePageInterceptor])),
     provideAnimations(),
     provideServerRendering(),
     importProvidersFrom(

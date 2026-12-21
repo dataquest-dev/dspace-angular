@@ -22,6 +22,7 @@ import {
   BehaviorSubject,
   Observable,
   of,
+  Subject,
 } from 'rxjs';
 
 import {
@@ -50,6 +51,10 @@ import {
 import { XSRFService } from '../../core/xsrf/xsrf.service';
 import { SEARCH_CONFIG_SERVICE } from '../../my-dspace-page/my-dspace-configuration.service';
 import { HostWindowService } from '../host-window.service';
+import { ClaimedApprovedTaskSearchResult } from '../object-collection/shared/claimed-approved-task-search-result.model';
+import { ClaimedDeclinedTaskSearchResult } from '../object-collection/shared/claimed-declined-task-search-result.model';
+import { ClaimedDeclinedTaskTaskSearchResult } from '../object-collection/shared/claimed-declined-task-task-search-result.model';
+import { ClaimedTaskSearchResult } from '../object-collection/shared/claimed-task-search-result.model';
 import { PaginationComponentOptions } from '../pagination/pagination-component-options.model';
 import {
   createSuccessfulRemoteDataObject,
@@ -340,6 +345,64 @@ describe('SearchComponent', () => {
     fixture.detectChanges();
     tick(100);
     expect(comp.resultFound.emit).toHaveBeenCalledWith(expectedResults);
+  }));
+
+  it('should reload the results without the cache only when a workflow task was finished', fakeAsync(() => {
+    fixture.detectChanges();
+    tick(100);
+    const searchSpy = searchServiceStub.search as jasmine.Spy;
+    spyOn(comp.refreshFilters, 'next');
+    searchSpy.calls.reset();
+
+    comp.onContentChange(new ClaimedTaskSearchResult());
+
+    expect(searchSpy).not.toHaveBeenCalled();
+    expect(comp.refreshFilters.next).toHaveBeenCalledTimes(1);
+
+    [new ClaimedApprovedTaskSearchResult(), new ClaimedDeclinedTaskSearchResult(), new ClaimedDeclinedTaskTaskSearchResult()].forEach((finishedTask) => {
+      searchSpy.calls.reset();
+      comp.onContentChange(finishedTask);
+
+      expect(searchSpy).toHaveBeenCalledTimes(1);
+      expect(searchSpy.calls.mostRecent().args[0]).toEqual(jasmine.objectContaining({ configuration: 'default' }));
+      expect(searchSpy.calls.mostRecent().args[2]).toBeFalse();
+    });
+    expect(comp.refreshFilters.next).toHaveBeenCalledTimes(4);
+  }));
+
+  it('should ignore the reload after a workflow task when a newer search started meanwhile', fakeAsync(() => {
+    fixture.detectChanges();
+    tick(100);
+    const navigateSpy = spyOn((comp as any).router, 'navigate');
+    const searchSpy = searchServiceStub.search as jasmine.Spy;
+    const reload = new Subject<any>();
+    comp.lastSearchOptions = new PaginatedSearchOptions({ pagination: Object.assign(new PaginationComponentOptions(), { currentPage: 3 }) });
+    searchSpy.and.returnValue(reload);
+
+    comp.onContentChange(new ClaimedApprovedTaskSearchResult());
+    searchSpy.and.returnValue(mockResultsRD$);
+    comp.lastSearchOptions = new PaginatedSearchOptions({});
+    reload.next(createSuccessfulRemoteDataObject({ page: [] } as any));
+
+    expect(navigateSpy).not.toHaveBeenCalled();
+  }));
+
+  it('should open the previous page only when the last page is empty after a workflow task was finished', fakeAsync(() => {
+    fixture.detectChanges();
+    tick(100);
+    const navigateSpy = spyOn((comp as any).router, 'navigate');
+    const searchSpy = searchServiceStub.search as jasmine.Spy;
+    comp.lastSearchOptions = new PaginatedSearchOptions({ pagination: Object.assign(new PaginationComponentOptions(), { currentPage: 3 }) });
+
+    comp.onContentChange(new ClaimedApprovedTaskSearchResult());
+
+    expect(navigateSpy).not.toHaveBeenCalled();
+
+    searchSpy.and.returnValue(createSuccessfulRemoteDataObject$({ page: [] } as any));
+    comp.onContentChange(new ClaimedApprovedTaskSearchResult());
+    searchSpy.and.returnValue(mockResultsRD$);
+
+    expect(navigateSpy).toHaveBeenCalledOnceWith([], { queryParams: { [`${paginationId}.page`]: 2 }, queryParamsHandling: 'merge' });
   }));
 
   describe('when the open sidebar button is clicked in mobile view', () => {

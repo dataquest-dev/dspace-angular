@@ -67,7 +67,7 @@ export class DynamicClarinNameModel extends DynamicConcatModel {
         Object.assign(new FormFieldMetadataValueObject(), { value: inputModel.value, display: inputModel.value }) :
         (inputModel.value as any));
     if (isNotEmpty(firstValue) && isNotEmpty(firstValue.value) && isNotEmpty(secondValue) && isNotEmpty(secondValue.value)) {
-      return Object.assign(new FormFieldMetadataValueObject(), firstValue, { value: firstValue.value + this.separator + secondValue.value });
+      return Object.assign(new FormFieldMetadataValueObject(), firstValue, { value: `${firstValue.value}${this.separator} ${secondValue.value}` });
     } else if (isNotEmpty(firstValue) && isNotEmpty(firstValue.value)) {
       return Object.assign(new FormFieldMetadataValueObject(), firstValue);
     } else if (isNotEmpty(secondValue) && isNotEmpty(secondValue.value)) {
@@ -88,7 +88,7 @@ export class DynamicClarinNameModel extends DynamicConcatModel {
     if (hasNoValue(tempValue)) {
       tempValue = '';
     }
-    const values: any[] = [...tempValue.split(this.separator), null].map((v) =>
+    const values: any[] = [...tempValue.split(this.separator).map((part) => part.trim()), null].map((v) =>
       Object.assign(new FormFieldMetadataValueObject(), value, { display: v, value: v }));
 
     if (values[0].value) {

@@ -62,6 +62,20 @@ describe('DefineLicenseLabelFormComponent', () => {
       (component as DefineLicenseLabelFormComponent).clarinLicenseLabelForm.value);
   });
 
+  it('should pass the chosen icon file to the caller', () => {
+    const file = new File(['icon'], 'icon.png', { type: 'image/png' });
+    const chosenFiles = new DataTransfer();
+    chosenFiles.items.add(file);
+    const iconInput: HTMLInputElement = fixture.debugElement.query(By.css('input[type=file]')).nativeElement;
+    iconInput.files = chosenFiles.files;
+    iconInput.dispatchEvent(new Event('input'));
+    iconInput.dispatchEvent(new Event('change'));
+
+    component.submitForm();
+
+    expect((modalStub.close as jasmine.Spy).calls.mostRecent().args[0].icon[0]).toBe(file);
+  });
+
   describe('edit mode', () => {
     let editComponent: DefineLicenseLabelFormComponent;
     let editFixture: ComponentFixture<DefineLicenseLabelFormComponent>;

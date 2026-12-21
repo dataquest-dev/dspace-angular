@@ -185,6 +185,17 @@ export abstract class JsonPatchOperationsService<ResponseDefinitionDomain, Patch
   }
 
   /**
+   * Return the paths of the operations of the specified resource that are not saved yet
+   * @param resourceType
+   * @param resourceId
+   */
+  public getPendingPaths(resourceType: string, resourceId: string): Observable<string[]> {
+    return this.store.select(jsonPatchOperationsByResourceType(resourceType)).pipe(
+      map((entry) => (entry?.children[resourceId]?.body ?? []).map(({ operation }) => operation.path)),
+    );
+  }
+
+  /**
    * Make a new JSON Patch request with all operations related to the specified resource id
    *
    * @param linkPath

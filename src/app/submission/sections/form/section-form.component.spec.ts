@@ -306,6 +306,24 @@ describe('SubmissionSectionFormComponent test suite', () => {
 
     });
 
+    it('should show unsaved values in the form, but keep the saved ones in the section data', () => {
+      const contributor = [new FormFieldMetadataValueObject('Smith')];
+      const newTitle = [new FormFieldMetadataValueObject('new')];
+      const saved = {
+        'dc.title': [new FormFieldMetadataValueObject('old')],
+        'dc.description': [new FormFieldMetadataValueObject('deleted')],
+        'dc.contributor': contributor,
+      };
+      compAsAny.formData = { 'dc.title': newTitle };
+      formBuilderService.modelFromConfiguration.and.returnValue(testFormModel);
+      sectionsServiceStub.updateSectionData.calls.reset();
+
+      comp.initForm(saved, [], [], ['dc.title', 'dc.description']);
+
+      expect(formBuilderService.modelFromConfiguration.calls.mostRecent().args[3]).toEqual({ 'dc.title': newTitle, 'dc.contributor': contributor });
+      expect(sectionsServiceStub.updateSectionData.calls.mostRecent().args[2]).toBe(saved);
+    });
+
     it('should set a section Error when init form model fails', () => {
       formBuilderService.modelFromConfiguration.and.throwError('test');
       translateService.instant.and.returnValue('test');
@@ -434,6 +452,38 @@ describe('SubmissionSectionFormComponent test suite', () => {
       comp.updateForm({ data: { 'dc.title': title }, errorsToShow: [] } as any);
 
       expect(comp.initForm).not.toHaveBeenCalled();
+    });
+
+    describe('when the user has changed the title while the form was being saved', () => {
+      const oldTitle = [new FormFieldMetadataValueObject('old')];
+      const newTitle = [new FormFieldMetadataValueObject('new')];
+      const contributor = [new FormFieldMetadataValueObject('Smith')];
+
+      beforeEach(() => {
+        spyOn(comp, 'initForm');
+        comp.sectionData.data = {};
+        comp.sectionData.errorsToShow = [];
+        compAsAny.formConfig = testFormConfiguration;
+        compAsAny.sectionMetadata = ['dc.title', 'dc.contributor'];
+        submissionServiceStub.getUnsavedFields.and.returnValue(of(['dc.title']));
+      });
+
+      it('should not rebuild the form because the server has the old title', () => {
+        compAsAny.formData = { 'dc.title': newTitle, 'dc.contributor': contributor };
+
+        comp.updateForm({ data: { 'dc.title': oldTitle, 'dc.contributor': contributor }, errorsToShow: [] } as any);
+
+        expect(comp.initForm).not.toHaveBeenCalled();
+      });
+
+      it('should keep the new title when the form is rebuilt because of another field', () => {
+        const data = { 'dc.title': oldTitle, 'dc.contributor': contributor };
+        compAsAny.formData = { 'dc.title': newTitle };
+
+        comp.updateForm({ data, errorsToShow: [] } as any);
+
+        expect(comp.initForm).toHaveBeenCalledWith(data, [], undefined, ['dc.title']);
+      });
     });
 
     describe('inCurrentSubmissionScope', () => {
@@ -809,7 +859,7 @@ describe('SubmissionSectionFormComponent test suite', () => {
         comp.updateForm({ data: savedAuthor, errorsToShow: [] } as any);
 
         expect(comp.initForm).toHaveBeenCalledTimes(1);
-        expect(comp.initForm).toHaveBeenCalledWith(savedAuthor, [], undefined);
+        expect(comp.initForm).toHaveBeenCalledWith(savedAuthor, [], undefined, []);
       });
 
       it('should rebuild the form when the server returns a picked sponsor', () => {
@@ -818,7 +868,7 @@ describe('SubmissionSectionFormComponent test suite', () => {
         changeSubfield('local.sponsor', sponsorField(), AUTOCOMPLETE_COMPLEX_PREFIX + ';' + sponsor, sponsor, true);
         comp.updateForm({ data: savedSponsor, errorsToShow: [] } as any);
 
-        expect(comp.initForm).toHaveBeenCalledWith(savedSponsor, [], undefined);
+        expect(comp.initForm).toHaveBeenCalledWith(savedSponsor, [], undefined, []);
       });
 
       it('should rebuild the form when a picked value was already saved', () => {
@@ -865,7 +915,7 @@ describe('SubmissionSectionFormComponent test suite', () => {
 
         comp.updateForm({ data: twoAuthors, errorsToShow: [] } as any);
 
-        expect(comp.initForm).toHaveBeenCalledWith(twoAuthors, [], undefined);
+        expect(comp.initForm).toHaveBeenCalledWith(twoAuthors, [], undefined, []);
       });
     });
 

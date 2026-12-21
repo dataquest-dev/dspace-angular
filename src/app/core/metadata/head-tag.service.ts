@@ -259,8 +259,8 @@ export class HeadTagService {
    * Add <meta name="citation_author" ... >  to the <head>
    */
   protected setCitationAuthorTags(): void {
-    const value = this.getFirstMetaTagValue(['dc.author', 'dc.contributor.author', 'dc.creator']);
-    this.addMetaTag('citation_author', value);
+    const values: string[] = this.getMetaTagValues(['dc.author', 'dc.contributor.author', 'dc.creator']);
+    this.addMetaTags('citation_author', values);
   }
 
   /**

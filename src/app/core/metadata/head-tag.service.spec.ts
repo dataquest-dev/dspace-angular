@@ -190,7 +190,8 @@ describe('HeadTagService', () => {
     const datasetItem = Object.assign(new Item(), ItemMock, {
       metadata: {
         ...ItemMock.metadata,
-        'dc.contributor.author': [{ value: 'Author, First' }, { value: 'Author, Second' }],
+        'dc.contributor.author': [{ value: 'Author, First' }, { value: 'Author, Second' }, { value: 'Author, Third' }],
+        'dc.creator': [],
         'dc.language.iso': [{ value: 'ces' }],
         'dc.identifier.uri': [{ value: 'https://hdl.example.org/123/456' }],
         'dc.rights.uri': [{ value: 'https://creativecommons.org/licenses/by/4.0/' }],
@@ -219,10 +220,9 @@ describe('HeadTagService', () => {
       expect(meta.addTag).toHaveBeenCalledWith({ name: 'dataset_creator', content: 'Author, First' });
     });
 
-    it('should set only the first author as citation_author', () => {
-      expect(meta.addTag).toHaveBeenCalledWith({ name: 'citation_author', content: 'Author, First' });
-      expect(meta.addTag).not.toHaveBeenCalledWith({ name: 'citation_author', content: 'Author, Second' });
-      expect(meta.addTag).not.toHaveBeenCalledWith({ name: 'citation_author', content: 'Doe, Jane' });
+    it('should set one citation_author for every author, in the same order', () => {
+      const authors = (meta.addTag as jasmine.Spy).calls.allArgs().map(([tag]) => tag).filter((tag) => tag.name === 'citation_author');
+      expect(authors.map((tag) => tag.content)).toEqual(['Author, First', 'Author, Second', 'Author, Third']);
     });
 
     it('should prefer dc.language.iso for citation_language', () => {
