@@ -524,6 +524,21 @@ export class SubmissionService {
   }
 
   /**
+   * Return the metadata fields of a form section with a change that is not saved yet
+   *
+   * @param sectionId
+   *    The section id
+   * @return Observable<string[]>
+   *    observable with the metadata fields, e.g. `dc.title`
+   */
+  getUnsavedFields(sectionId: string): Observable<string[]> {
+    // a path looks like /sections/<section id>/<metadata field>/<place>
+    return this.jsonPatchOperationService.getPendingPaths('sections', sectionId).pipe(
+      map((paths) => paths.map((path) => path.split('/')[3])),
+    );
+  }
+
+  /**
    * Return the visibility status of the specified section
    *
    * @param sectionData
