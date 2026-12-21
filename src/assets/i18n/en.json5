@@ -4169,6 +4169,10 @@
 
   "profile.metadata.form.label.phone": "Contact Telephone",
 
+  "profile.metadata.form.notifications.error.content": "Your changes to the profile could not be saved.",
+
+  "profile.metadata.form.notifications.error.title": "Error saving the profile",
+
   "profile.metadata.form.notifications.success.content": "Your changes to the profile were saved.",
 
   "profile.metadata.form.notifications.success.title": "Profile saved",
