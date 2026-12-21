@@ -108,6 +108,15 @@ describe('ClarinLicenseInfoComponent', () => {
     expect(component.licenseType).toEqual('item.page.license.type.academic');
   });
 
+  it('should show no box for an item without a license', async () => {
+    expect(fixture.nativeElement.querySelector('.alert')).not.toBeNull();
+
+    TestBed.resetTestingModule();
+    await createComponent(Object.assign(new Item(), { metadata: {} }));
+
+    expect(fixture.nativeElement.querySelector('.alert')).toBeNull();
+  });
+
   it('should report the Czech locale', async () => {
     TestBed.resetTestingModule();
     await createComponent(itemWithLicense('PUB'), 'cs');
