@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { NO_ERRORS_SCHEMA } from '@angular/core';
 import {
   ComponentFixture,
   TestBed,
@@ -19,9 +20,11 @@ import {
 import { RemoteData } from '../../core/data/remote-data';
 import { RequestService } from '../../core/data/request.service';
 import { Handle } from '../../core/handle/handle.model';
+import { ITEM } from '../../core/handle/handle.resource-type';
 import { PaginationService } from '../../core/pagination/pagination.service';
 import { PageInfo } from '../../core/shared/page-info.model';
 import { NotificationsService } from '../../shared/notifications/notifications.service';
+import { PaginationComponent } from '../../shared/pagination/pagination.component';
 import {
   createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
@@ -51,7 +54,7 @@ const successfulResponse = {
 const mockHandle = Object.assign(new Handle(), {
   id: selectedHandleId,
   handle: '123456',
-  resourceTypeID: 0,
+  resourceTypeID: ITEM,
   url: 'handle.url',
   resourceId: 'a43666e5-d477-4957-8e63-74baf6955d97',
   _links: {
@@ -65,7 +68,7 @@ const mockHandle = Object.assign(new Handle(), {
 const otherMockHandle = Object.assign(new Handle(), {
   id: otherHandleId,
   handle: '654321',
-  resourceTypeID: 0,
+  resourceTypeID: ITEM,
   url: 'other.handle.url',
   resourceId: 'd6d5e2b4-6f1a-4a4c-93b1-2f0a2ee8c8b1',
   _links: {
@@ -118,6 +121,10 @@ describe('HandleTableComponent', () => {
         { provide: NotificationsService, useValue: notificationService },
       ],
     })
+      .overrideComponent(HandleTableComponent, {
+        remove: { imports: [PaginationComponent] },
+        add: { schemas: [NO_ERRORS_SCHEMA] },
+      })
       .compileComponents();
   });
 
@@ -148,6 +155,13 @@ describe('HandleTableComponent', () => {
     (component as HandleTableComponent).ngOnInit();
     expect((component as any).handleDataService.findAll).toHaveBeenCalled();
     expect((component as HandleTableComponent).handlesRD$).not.toBeNull();
+  });
+
+  it('should let a long URL wrap inside the table', () => {
+    fixture.detectChanges();
+
+    const link: HTMLElement = fixture.nativeElement.querySelector(`#handle-row-${selectedHandleId} a[href="${mockHandle.url}"]`);
+    expect(link.classList).toContain('text-break');
   });
 
   it('should update handles in pageChange', () => {
