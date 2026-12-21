@@ -34,6 +34,7 @@ import {
   FindListOptions,
   MAX_PAGE_SIZE,
 } from '../../../core/data/find-list-options.model';
+import { ItemDataService } from '../../../core/data/item-data.service';
 import { PaginatedList } from '../../../core/data/paginated-list.model';
 import { RemoteData } from '../../../core/data/remote-data';
 import { PutRequest } from '../../../core/data/request.models';
@@ -92,6 +93,7 @@ export class ItemLicenseMapperComponent implements OnInit {
               private clarinLicenseService: ClarinLicenseDataService,
               private halService: HALEndpointService,
               private requestService: RequestService,
+              private itemService: ItemDataService,
               private rdbService: RemoteDataBuildService,
               private translateService: TranslateService,
               private notificationsService: NotificationsService) {
@@ -205,8 +207,10 @@ export class ItemLicenseMapperComponent implements OnInit {
     // call put request
     this.requestService.send(putRequest);
 
-    // Process response
-    const response = this.rdbService.buildFromRequestUUID(requestId);
+    // Process response. The cached item still has the old license metadata, so mark it as stale.
+    const response = this.rdbService.buildFromRequestUUIDAndAwait<Item>(requestId, () => this.itemRD$.pipe(
+      switchMap((itemRD) => this.itemService.invalidateByHref(itemRD.payload._links.self.href)),
+    ));
     response
       .pipe(getFirstCompletedRemoteData())
       .subscribe((responseRD$: RemoteData<Item>) => {
