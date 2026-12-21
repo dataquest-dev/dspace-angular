@@ -29,6 +29,7 @@ import { TranslateLoaderMock } from 'src/app/shared/mocks/translate-loader.mock'
 import { NotificationsService } from 'src/app/shared/notifications/notifications.service';
 import { PaginationComponent } from 'src/app/shared/pagination/pagination.component';
 import {
+  createFailedRemoteDataObject,
   createNoContentRemoteDataObject,
   createNoContentRemoteDataObject$,
   createPendingRemoteDataObject,
@@ -69,7 +70,7 @@ describe('EpicHandleTableComponent', () => {
     },
   };
   beforeEach(async () => {
-    const epicHandleDataServiceSpy = jasmine.createSpyObj('EpicHandleDataService', ['findAll', 'deleteByHandleId']);
+    const epicHandleDataServiceSpy = jasmine.createSpyObj('EpicHandleDataService', ['findAll', 'deleteByHandleId', 'findByPrefixAndSuffix']);
     const notificationsSpy = jasmine.createSpyObj('NotificationsService', ['success', 'error']);
     const routerSpy = jasmine.createSpyObj('Router', ['navigate']);
     translateService = getMockTranslateService();
@@ -345,6 +346,28 @@ describe('EpicHandleTableComponent', () => {
         expect(component.isLoading).toBe(false);
         done();
       }, 100);
+    });
+
+    it('should show why the ePIC service did not delete the handle', () => {
+      epicHandleDataService.deleteByHandleId.and.returnValue(of(createFailedRemoteDataObject('The login was refused', 502)));
+      component.selectedHandle = '11148/TEST-001';
+
+      component.deleteHandle();
+
+      expect(notificationsService.error).toHaveBeenCalledWith('epic-handle-table.delete-handle.notify.error', 'The login was refused');
+      expect(component.isLoading).toBe(false);
+    });
+  });
+
+  describe('Go to PID', () => {
+    it('should show a translated message for a PID that does not exist', () => {
+      fixture.detectChanges();
+      epicHandleDataService.findByPrefixAndSuffix.and.returnValue(throwError(() => ({ status: 404, error: { status: 404, message: 'Epic handle not found' } })));
+      component.pidQuery = '11148/NO-SUCH';
+
+      component.goToPID();
+
+      expect(notificationsService.error).toHaveBeenCalledWith(null, 'epic-handle-table.pid.notfound');
     });
   });
 

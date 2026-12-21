@@ -225,8 +225,8 @@ export class EpicHandleTableComponent implements OnInit, OnDestroy {
           } else {
             this.isLoading = false;
             this.notificationsService.error(
-              null,
               this.translateService.instant('epic-handle-table.delete-handle.notify.error'),
+              response?.errorMessage,
             );
           }
         },
@@ -325,7 +325,9 @@ export class EpicHandleTableComponent implements OnInit, OnDestroy {
         }, (error: unknown) => {
           this.isLoading = false;
           this.cdr.detectChanges();
-          if ((error as any)?.error?.status){
+          if ((error as any)?.status === 404) {
+            this.notificationsService.error(null, this.translateService.instant('epic-handle-table.pid.notfound'));
+          } else if ((error as any)?.error?.status){
             this.notificationsService.error(null, this.translateService.instant((error as any)?.error?.message));
           } else {
             this.notificationsService.error(null, this.translateService.instant('epic-handle-table.notify.error.load-failed'));
