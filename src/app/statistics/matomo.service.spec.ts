@@ -446,6 +446,19 @@ describe('MatomoService', () => {
         expect(result).toBe(url);
       });
 
+      it('should not hold a download when Matomo is disabled and its other settings are still loading', () => {
+        configService.findByPropertyName.withArgs(MATOMO_ENABLED).and.returnValue(
+          createSuccessfulRemoteDataObject$(Object.assign(new ConfigurationProperty(), { values: ['false'] })));
+        configService.findByPropertyName.withArgs(MATOMO_SITE_ID).and.returnValue(new Subject<RemoteData<ConfigurationProperty>>());
+        const disabledService = TestBed.runInInjectionContext(() => new MatomoService(TestBed.inject(EnvironmentInjector)));
+        disabledService.init();
+        disabledService.changeMatomoConsent(true);
+
+        disabledService.appendVisitorIdToDownload(url).subscribe((value: string) => result = value);
+
+        expect(result).toBe(url);
+      });
+
       it('should not hold a download longer than a second when Matomo does not load', fakeAsync(() => {
         consent(true);
         download();

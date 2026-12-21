@@ -21,6 +21,7 @@ import {
   map,
   switchMap,
   take,
+  tap,
   timeout,
 } from 'rxjs/operators';
 
@@ -129,14 +130,21 @@ export class MatomoService {
         });
       }
 
-      combineLatest([this.isMatomoEnabled$(), this.getSiteId$(), this.getTrackerUrl$()])
+      const isMatomoEnabled$ = this.isMatomoEnabled$().pipe(
+        // Do not wait for the other settings: Matomo will never load, so a download must not wait for it.
+        tap((isMatomoEnabled) => {
+          if (!isMatomoEnabled) {
+            this.markAsError();
+          }
+        }),
+      );
+      combineLatest([isMatomoEnabled$, this.getSiteId$(), this.getTrackerUrl$()])
         .subscribe(([isMatomoEnabled, siteId, trackerUrl]) => {
           if (isMatomoEnabled && siteId && trackerUrl) {
             this.matomoInitializer = runInInjectionContext(this.injector, () => inject(MatomoInitializerService));
             this.trackerConfig = { siteId, trackerUrl };
             this.initializeTrackerIfReady();
           } else {
-            // Matomo will never load, so a download must not wait for it.
             this.markAsError();
           }
         });
