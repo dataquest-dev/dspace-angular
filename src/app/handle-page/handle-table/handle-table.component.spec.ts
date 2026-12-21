@@ -2,7 +2,10 @@ import { CommonModule } from '@angular/common';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import {
   ComponentFixture,
+  discardPeriodicTasks,
+  fakeAsync,
   TestBed,
+  tick,
 } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -240,6 +243,24 @@ describe('HandleTableComponent', () => {
 
     expect((component as HandleTableComponent).handlesRD$.value.payload.page).toEqual([otherMockHandle]);
   });
+
+  it('should not load the table again when a check after a delete answers after the component is destroyed', fakeAsync(() => {
+    const check$ = new Subject<RemoteData<PaginatedList<Handle>>>();
+    component.ngOnInit();
+    (handleDataService.findAll as jasmine.Spy).and.returnValue(check$);
+    component.refreshTableAfterDelete(selectedHandleId);
+    tick(250);
+    const loadTable = spyOn(component, 'getAllHandles');
+    (handleDataService.findAll as jasmine.Spy).calls.reset();
+
+    component.ngOnDestroy();
+    check$.next(createSuccessfulRemoteDataObject(buildPaginatedList(new PageInfo(), [otherMockHandle])));
+    tick(1000);
+
+    expect(loadTable).not.toHaveBeenCalled();
+    expect(handleDataService.findAll).not.toHaveBeenCalled();
+    discardPeriodicTasks();
+  }));
 
   it('should not allow to have two or more selected handles', () => {
     const firstId = 1;

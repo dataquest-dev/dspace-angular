@@ -176,6 +176,11 @@ export class HandleTableComponent implements OnInit, OnDestroy {
    */
   private handlesSub: Subscription;
 
+  /**
+   * The running checks after a delete. They stop with the component, so a late answer cannot load the table again.
+   */
+  private deleteChecksSub = new Subscription();
+
   ngOnInit(): void {
     this.handleRoute = getHandleTableModulePath();
     this.initializePaginationOptions();
@@ -189,6 +194,7 @@ export class HandleTableComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.handlesSub?.unsubscribe();
+    this.deleteChecksSub.unsubscribe();
   }
 
   /**
@@ -369,7 +375,7 @@ export class HandleTableComponent implements OnInit, OnDestroy {
     const interval = setInterval( () => {
       let isHandleInTable = false;
       // Load handle from the DB
-      this.handleDataService.findAll( {
+      this.deleteChecksSub.add(this.handleDataService.findAll( {
         currentPage: this.options.currentPage,
         elementsPerPage: this.options.pageSize,
       }, false,
@@ -389,7 +395,7 @@ export class HandleTableComponent implements OnInit, OnDestroy {
           this.cdr.detectChanges();
           clearInterval(interval);
         }
-      });
+      }));
 
       // Clear interval after 20s timeout
       if (counter === ( refreshTimeout * 1000 ) / 250) {
@@ -399,6 +405,7 @@ export class HandleTableComponent implements OnInit, OnDestroy {
       }
       counter++;
     }, 250 );
+    this.deleteChecksSub.add(() => clearInterval(interval));
   }
 
   /**
