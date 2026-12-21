@@ -1,5 +1,7 @@
 import {
   ComponentFixture,
+  fakeAsync,
+  flush,
   TestBed,
 } from '@angular/core/testing';
 import { DomSanitizer } from '@angular/platform-browser';
@@ -10,6 +12,10 @@ import { ClarinLicenseDataService } from '../../core/data/clarin/clarin-license-
 import { LocaleService } from '../../core/locale/locale.service';
 import { Item } from '../../core/shared/item.model';
 import { MetadataValue } from '../../core/shared/metadata.models';
+import {
+  createFailedRemoteDataObject$,
+  createNoContentRemoteDataObject$,
+} from '../../shared/remote-data.utils';
 import { mockLicenseRD$ } from '../../shared/testing/clarin-license-mock';
 import { ClarinLicenseInfoComponent } from './clarin-license-info.component';
 
@@ -85,6 +91,22 @@ describe('ClarinLicenseInfoComponent', () => {
   it('should load license label icons', () => {
     expect(component.licenseLabelIcons.value.length).toEqual(1);
   });
+
+  it('should not throw when the license cannot be loaded', fakeAsync(() => {
+    (clarinLicenseDataService.searchBy as jasmine.Spy).and.returnValue(createFailedRemoteDataObject$('error', 500));
+
+    component.ngOnInit();
+
+    expect(() => flush()).not.toThrow();
+  }));
+
+  it('should not throw when no license has the name of the item license', fakeAsync(() => {
+    (clarinLicenseDataService.searchBy as jasmine.Spy).and.returnValue(createNoContentRemoteDataObject$());
+
+    component.ngOnInit();
+
+    expect(() => flush()).not.toThrow();
+  }));
 
   it('should translate the PUB label into a readable licence type', async () => {
     TestBed.resetTestingModule();
