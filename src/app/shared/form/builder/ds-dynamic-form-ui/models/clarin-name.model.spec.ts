@@ -1,3 +1,4 @@
+import { FormFieldMetadataValueObject } from '../../models/form-field-metadata-value.model';
 import { DynamicClarinNameModel } from './clarin-name.model';
 import { DsDynamicInputModel } from './ds-dynamic-input.model';
 
@@ -16,7 +17,7 @@ describe('DynamicClarinNameModel', () => {
     (name.get(0) as DsDynamicInputModel).value = 'Tester';
     (name.get(1) as DsDynamicInputModel).value = 'Anna';
 
-    expect(name.value.value).toBe('Tester, Anna');
+    expect((name.value as FormFieldMetadataValueObject).value).toBe('Tester, Anna');
   });
 
   ['Tester, Anna', 'Tester,Anna'].forEach((stored) => {
