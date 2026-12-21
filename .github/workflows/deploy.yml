@@ -193,7 +193,8 @@ jobs:
           USER_PASSWORD: ${{ secrets.DSPACE_USER_PASSWORD }}
           INSTANCE_OVERLAY: ${{ env.CONFIG_PATH }}
         run: |
-          ./start.sh dspace-$INSTANCE
+          # Ignore CLI failures only when import will replace this database.
+          ./start.sh dspace-$INSTANCE || { rc=$?; [ $rc -eq 2 ] && [ "${{ inputs.IMPORT }}" = "true" ] || exit $rc; }
           cd ../..
           EXTRA=""
           if [ -f "$CONFIG_PATH/extra.yml" ]; then EXTRA="-f $CONFIG_PATH/extra.yml"; fi
@@ -211,12 +212,13 @@ jobs:
       # docker compose returns as soon as the containers start, long before DSpace answers.
       # Without this wait the UI tests that follow start too early and their first specs fail.
       - name: wait until the instance answers
+        if: '!inputs.IMPORT'
         timeout-minutes: 15
         run: |
           BASE_URL="https://${{ inputs.DEV_MACHINE }}.pc:8443/repository"
           for url in "$BASE_URL/server/api" "$BASE_URL/"; do
             echo "Waiting for $url"
-            until [ "$(curl -skL -o /dev/null -w '%{http_code}' --max-time 30 "$url")" = "200" ]; do
+            until code=$(curl -skL -o /dev/null -w '%{http_code}' --max-time 30 "$url") && [ "$code" = "200" ]; do
               sleep 10
             done
             echo "$url -> 200"
@@ -321,10 +323,8 @@ jobs:
             echo "Assetstore path is empty. Not copying assetstore."
           else
             docker cp "$ASSETSTORE_PATH" $DNAME:/dspace/
-            # An image without the dspace user runs as root and needs no chown.
-            if docker exec $DNAME id dspace >/dev/null 2>&1; then
-              docker exec -u root $DNAME chown -R dspace:dspace /dspace/assetstore
-            fi
+            # Only a missing dspace user (`id` returns 1) skips chown. Any other error fails the step.
+            docker exec -u root $DNAME sh -c 'id dspace >/dev/null 2>&1; rc=$?; [ $rc -eq 1 ] && exit 0; [ $rc -eq 0 ] && chown -R dspace:dspace /dspace/assetstore'
           fi
 
       - name: create administrator
@@ -347,6 +347,18 @@ jobs:
 
           echo "Running OAI import..."
           docker exec $DNAME /bin/bash -c "/dspace/bin/dspace oai import -c"
+
+      - name: wait until the instance answers
+        timeout-minutes: 15
+        run: |
+          BASE_URL="https://${{ inputs.DEV_MACHINE }}.pc:8443/repository"
+          for url in "$BASE_URL/server/api" "$BASE_URL/"; do
+            echo "Waiting for $url"
+            until code=$(curl -skL -o /dev/null -w '%{http_code}' --max-time 30 "$url") && [ "$code" = "200" ]; do
+              sleep 10
+            done
+            echo "$url -> 200"
+          done
 
   playwright-after-deploy8603:
     needs: deploy-8603

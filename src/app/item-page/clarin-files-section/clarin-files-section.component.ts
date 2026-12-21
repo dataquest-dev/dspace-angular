@@ -210,15 +210,28 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
    * because an item can have hundreds of files. Fails when any page fails, a command without some files is wrong.
    */
   private getAllFileNames(): Observable<string[]> {
+    const getBundlePage = (currentPage: number): Observable<PaginatedList<Bundle>> => this.bundleDataService
+      .findAllByItem(this.item, { currentPage, elementsPerPage: MAX_PAGE_SIZE })
+      .pipe(getPayloadOrFail());
     const getPage = (bundle: Bundle, currentPage: number): Observable<PaginatedList<Bitstream>> => this.bitstreamDataService
       .findAllByBundle(bundle, { currentPage, elementsPerPage: MAX_PAGE_SIZE })
       .pipe(getPayloadOrFail());
 
-    return this.bundleDataService.findAllByItem(this.item, { elementsPerPage: MAX_PAGE_SIZE }).pipe(
-      getPayloadOrFail(),
-      concatMap((bundles) => bundles.page.filter((bundle) => bundle.name === 'ORIGINAL')),
+    // An entry removed between two requests shifts another one to a page that was already read.
+    const failOnChangedTotal = <T>(previous: PaginatedList<T>) => tap((next: PaginatedList<T>) => {
+      if (next.totalElements !== previous.totalElements) {
+        throw new Error('The files of the item changed while they were read');
+      }
+    });
+
+    return getBundlePage(1).pipe(
+      expand((bundles) => bundles.currentPage < bundles.totalPages
+        ? getBundlePage(bundles.currentPage + 1).pipe(failOnChangedTotal(bundles)) : EMPTY),
+      reduce((bundles, page) => [...bundles, ...page.page], [] as Bundle[]),
+      concatMap((bundles) => bundles.filter((bundle) => bundle.name === 'ORIGINAL')),
       concatMap((bundle) => getPage(bundle, 1).pipe(
-        expand((files) => files.currentPage < files.totalPages ? getPage(bundle, files.currentPage + 1) : EMPTY),
+        expand((files) => files.currentPage < files.totalPages
+          ? getPage(bundle, files.currentPage + 1).pipe(failOnChangedTotal(files)) : EMPTY),
       )),
       reduce((names, files) => [...names, ...files.page.map((file) => file.name)], []),
     );

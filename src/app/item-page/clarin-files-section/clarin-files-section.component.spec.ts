@@ -260,6 +260,53 @@ describe('ClarinFilesSectionComponent', () => {
       expect(component.command.match(/-o "[^"]+"/g)).toEqual(['-o "first.txt"', '-o "second.txt"', '-o "third.txt"']);
     });
 
+    const createBundlePage = (currentPage: number, name: string) => createSuccessfulRemoteDataObject$(
+      buildPaginatedList(new PageInfo({ elementsPerPage: 1, totalElements: 2, totalPages: 2, currentPage }), [createBundle(name)]));
+
+    it('should put the files of ORIGINAL bundles from every page of bundles into the curl command', () => {
+      bundleDataService.findAllByItem.and.returnValues(createBundlePage(1, 'TEXT'), createBundlePage(2, 'ORIGINAL'));
+      bitstreamDataService.findAllByBundle.and.returnValue(createFilesPage(1, 1, 'second.txt'));
+
+      component.openCommandModal('content');
+
+      expect(bundleDataService.findAllByItem).toHaveBeenCalledWith(mockItem, jasmine.objectContaining({ currentPage: 2 }));
+      expect(component.commandFailed).toBeFalse();
+      expect(component.command).toContain('-o "second.txt"');
+    });
+
+    it('should reject a partial command when a later bundle page fails', () => {
+      bundleDataService.findAllByItem.and.returnValues(createBundlePage(1, 'ORIGINAL'), createFailedRemoteDataObject$('error', 500));
+      bitstreamDataService.findAllByBundle.and.returnValue(createFilesPage(1, 1, 'first.txt'));
+
+      component.openCommandModal('content');
+
+      expect(component.commandFailed).toBeTrue();
+      expect(component.command).toBeUndefined();
+    });
+
+    it('should report an error when the bundles change while their pages are read', () => {
+      const emptyPage = createSuccessfulRemoteDataObject$(
+        buildPaginatedList(new PageInfo({ elementsPerPage: 1, totalElements: 1, totalPages: 1, currentPage: 2 }), []));
+      bundleDataService.findAllByItem.and.returnValues(createBundlePage(1, 'ORIGINAL'), emptyPage);
+      bitstreamDataService.findAllByBundle.and.returnValue(createFilesPage(1, 1, 'first.txt'));
+
+      component.openCommandModal('content');
+
+      expect(component.commandFailed).toBeTrue();
+      expect(component.command).toBeUndefined();
+    });
+
+    it('should report an error when the files change while their pages are read', () => {
+      const emptyPage = createSuccessfulRemoteDataObject$(
+        buildPaginatedList(new PageInfo({ elementsPerPage: 1, totalElements: 1, totalPages: 1, currentPage: 2 }), []));
+      bitstreamDataService.findAllByBundle.and.returnValues(createFilesPage(1, 2, 'first.txt'), emptyPage);
+
+      component.openCommandModal('content');
+
+      expect(component.commandFailed).toBeTrue();
+      expect(component.command).toBeUndefined();
+    });
+
     it('should report an error instead of a command without any file', () => {
       bundleDataService.findAllByItem.and.returnValue(createSuccessfulRemoteDataObject$(createPaginatedList([])));
 

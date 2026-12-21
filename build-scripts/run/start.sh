@@ -18,7 +18,7 @@ COMPOSE_FILES="-f docker/docker-compose.yml -f docker/docker-compose-rest.yml"
 if [[ -n "$INSTANCE_OVERLAY" ]]; then
     COMPOSE_FILES="$COMPOSE_FILES -f $INSTANCE_OVERLAY/docker-compose-rest.yml -f $INSTANCE_OVERLAY/docker-compose.yml"
     # Optional settings of this instance only, e.g. https behind a gateway. Last, so its values win.
-    if [[ -f "$INSTANCE_OVERLAY/extra.yml" ]]; then
+    if (cd ../.. && [[ -f "$INSTANCE_OVERLAY/extra.yml" ]]); then
         COMPOSE_FILES="$COMPOSE_FILES -f $INSTANCE_OVERLAY/extra.yml"
     fi
     echo "Using instance overlay: [$INSTANCE_OVERLAY]"
@@ -55,22 +55,42 @@ if [[ -z "$USER_PASSWORD" ]]; then
     echo "ERROR: USER_PASSWORD is required but not set." >&2
     exit 1
 fi
+# Exit 2 marks a failed CLI command, which deploy.yml tolerates when an import follows.
+fail_cli() {
+    echo "ERROR: $1" >&2
+    docker compose --env-file $ENVFILE -p $PROJECT -f docker/docker-compose.yml -f docker/docker-compose-rest.yml logs -n 50 || true
+    exit 2
+}
+
 echo "Creating administrator user..."
-docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli create-administrator -e dspace.admin.dev@dataquest.sk -f admin -l user -p "${ADMIN_PASSWORD}" -c en
+if ! docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli create-administrator -e dspace.admin.dev@dataquest.sk -f admin -l user -p "${ADMIN_PASSWORD}" -c en; then
+    fail_cli "Failed to create the administrator."
+fi
 
 echo "Creating second administrator (tests may change or delete it)..."
-docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli create-administrator -e dspace.admin2.dev@dataquest.sk -f admin2 -l user -p "${ADMIN_PASSWORD}" -c en
+if ! docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli create-administrator -e dspace.admin2.dev@dataquest.sk -f admin2 -l user -p "${ADMIN_PASSWORD}" -c en; then
+    fail_cli "Failed to create the second administrator."
+fi
 
 echo "Creating one administrator per tester (a logout ends every session of an account)..."
 for i in 1 2 3 4 5; do
-    docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli create-administrator -e dspace.tester$i.dev@dataquest.sk -f tester$i -l user -p "${ADMIN_PASSWORD}" -c en
+    if ! docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli create-administrator -e dspace.tester$i.dev@dataquest.sk -f tester$i -l user -p "${ADMIN_PASSWORD}" -c en; then
+        fail_cli "Failed to create the administrator of tester $i."
+    fi
 done
 
 echo "Creating regular user..."
-docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli user --add -m dspace.user.dev@dataquest.sk -g meno -s priezvisko -l en -p "${USER_PASSWORD}"
+USER_EMAIL=dspace.user.dev@dataquest.sk
+# On reruns, user --add can fail because the user already exists. Check the listing below instead.
+docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli user --add -m "$USER_EMAIL" -g meno -s priezvisko -l en -p "${USER_PASSWORD}"
+if ! users=$(docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli user --list) || [[ "$users" != *$'\t'"$USER_EMAIL/"* ]]; then
+    fail_cli "Could not verify the regular user $USER_EMAIL."
+fi
 
 echo "Checking DSpace version..."
-docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli version
+if ! docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli version; then
+    fail_cli "Failed to check the DSpace version."
+fi
 
 echo "====="
 echo "Logs"

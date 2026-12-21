@@ -2,12 +2,16 @@ import { CommonModule } from '@angular/common';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import {
   ComponentFixture,
+  discardPeriodicTasks,
+  fakeAsync,
   TestBed,
+  tick,
 } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import {
+  BehaviorSubject,
   of,
   Subject,
 } from 'rxjs';
@@ -182,6 +186,61 @@ describe('HandleTableComponent', () => {
       jasmine.objectContaining({ currentPage: 1 }), false);
   });
 
+  it('should load page 1 when a cleared search is submitted on a later page', () => {
+    paginationService.getCurrentPagination.and.returnValue(of({ ...defaultPagination, currentPage: 2 }));
+    component.ngOnInit();
+    component.searchOption = component.handleOption;
+    component.searchQuery = '';
+
+    component.searchHandles();
+
+    expect((handleDataService.findAll as jasmine.Spy).calls.mostRecent().args[0].currentPage).toBe(1);
+  });
+
+  const searchOnPage = (currentPage: number) => {
+    const pagination$ = new BehaviorSubject({ ...defaultPagination, currentPage });
+    paginationService.getCurrentPagination.and.returnValue(pagination$);
+    (handleDataService.findAll as jasmine.Spy).and.callFake((options) =>
+      createSuccessfulRemoteDataObject$(buildPaginatedList(new PageInfo(), [options.currentPage === 2 ? otherMockHandle : mockHandle])));
+    component.ngOnInit();
+    component.searchOption = component.handleOption;
+    component.searchQuery = mockHandle.handle;
+    component.searchHandles();
+    return pagination$;
+  };
+
+  it('should load the selected page of the search results', () => {
+    const pagination$ = searchOnPage(1);
+
+    component.onPageChange();
+    pagination$.next({ ...defaultPagination, currentPage: 2 });
+
+    expect((handleDataService.findAll as jasmine.Spy).calls.mostRecent().args[0].currentPage).toBe(2);
+    expect(component.handlesRD$.value.payload.page).toEqual([otherMockHandle]);
+  });
+
+  it('should request page 1 only once when the route catches up with a search', () => {
+    const pagination$ = searchOnPage(2);
+    (handleDataService.findAll as jasmine.Spy).calls.reset();
+
+    pagination$.next({ ...defaultPagination, currentPage: 1 });
+
+    expect(handleDataService.findAll).not.toHaveBeenCalled();
+    expect(component.handlesRD$.value.payload.page).toEqual([mockHandle]);
+    expect(component.isLoading).toBeFalse();
+  });
+
+  it('should follow route page changes after the search reset', () => {
+    const pagination$ = searchOnPage(2);
+    expect((handleDataService.findAll as jasmine.Spy).calls.mostRecent().args[0].currentPage).toBe(1);
+
+    pagination$.next({ ...defaultPagination, currentPage: 1 });
+    pagination$.next({ ...defaultPagination, currentPage: 2 });
+
+    expect((handleDataService.findAll as jasmine.Spy).calls.mostRecent().args[0].currentPage).toBe(2);
+    expect(component.handlesRD$.value.payload.page).toEqual([otherMockHandle]);
+  });
+
   it('should not let a load that is still running overwrite the rows of a newer search', () => {
     const firstLoad$ = new Subject<RemoteData<PaginatedList<Handle>>>();
     const searchResult = createSuccessfulRemoteDataObject(buildPaginatedList(new PageInfo(), [otherMockHandle]));
@@ -195,6 +254,24 @@ describe('HandleTableComponent', () => {
 
     expect((component as HandleTableComponent).handlesRD$.value.payload.page).toEqual([otherMockHandle]);
   });
+
+  it('should not load the table again when a check after a delete answers after the component is destroyed', fakeAsync(() => {
+    const check$ = new Subject<RemoteData<PaginatedList<Handle>>>();
+    component.ngOnInit();
+    (handleDataService.findAll as jasmine.Spy).and.returnValue(check$);
+    component.refreshTableAfterDelete(selectedHandleId);
+    tick(250);
+    const loadTable = spyOn(component, 'getAllHandles');
+    (handleDataService.findAll as jasmine.Spy).calls.reset();
+
+    component.ngOnDestroy();
+    check$.next(createSuccessfulRemoteDataObject(buildPaginatedList(new PageInfo(), [otherMockHandle])));
+    tick(1000);
+
+    expect(loadTable).not.toHaveBeenCalled();
+    expect(handleDataService.findAll).not.toHaveBeenCalled();
+    discardPeriodicTasks();
+  }));
 
   it('should not allow to have two or more selected handles', () => {
     const firstId = 1;

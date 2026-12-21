@@ -881,6 +881,19 @@ describe('SubmissionSectionFormComponent test suite', () => {
         expect(comp.initForm).toHaveBeenCalled();
       });
 
+      it('should cancel the pending rebuild when the picked value is edited afterwards', () => {
+        const field = authorField();
+        const editedAuthor = 'Smith, Jan';
+        comp.sectionData.data = savedAuthor;
+
+        changeSubfield('dc.contributor.author', field, author, author, true);
+        changeSubfield('dc.contributor.author', field, 'Smith', editedAuthor, false);
+        compAsAny.formData = { 'dc.contributor.author': [new FormFieldMetadataValueObject(editedAuthor)] };
+        comp.updateForm({ data: savedAuthor, errorsToShow: [] } as any);
+
+        expect(comp.initForm).not.toHaveBeenCalled();
+      });
+
       it('should not rebuild the form before the server returns the picked value', () => {
         const savedTitle: any = { 'dc.title': [new FormFieldMetadataValueObject('test')] };
         compAsAny.formData = savedTitle;
