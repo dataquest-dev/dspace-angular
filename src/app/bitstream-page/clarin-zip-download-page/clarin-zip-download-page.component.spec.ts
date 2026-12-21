@@ -27,6 +27,7 @@ import { NotificationsService } from '../../shared/notifications/notifications.s
 import { createSuccessfulRemoteDataObject } from '../../shared/remote-data.utils';
 import { HALEndpointServiceStub } from '../../shared/testing/hal-endpoint-service.stub';
 import { NotificationsServiceStub } from '../../shared/testing/notifications-service.stub';
+import { MatomoService } from '../../statistics/matomo.service';
 import { ClarinZipDownloadPageComponent } from './clarin-zip-download-page.component';
 
 describe('ClarinZipDownloadPageComponent', () => {
@@ -115,6 +116,7 @@ describe('ClarinZipDownloadPageComponent', () => {
         { provide: BitstreamDataService, useValue: bitstreamService },
         { provide: BitstreamFormatDataService, useValue: bitstreamFormatService },
         { provide: ObjectCacheService, useValue: objectCache },
+        { provide: MatomoService, useValue: { isMatomoScriptLoaded$: () => of(false) } },
       ],
     })
       .compileComponents();
