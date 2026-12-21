@@ -202,11 +202,15 @@ export class DsDatePickerComponent extends DynamicFormControlComponent implement
   onTabKeydown(event: KeyboardEvent) {
     const activeElement = this._document.activeElement as HTMLInputElement;
     const index = this.selectedFieldIndex(activeElement);
-    if (index < 0 || index === this.fields.length - 1 || !activeElement.value) {
+    if (index < 0 || index === this.fields.length - 1) {
+      return;
+    }
+    const isFilled = () => hasValue(index === 0 ? this.year : this.month);
+    if (!activeElement.value && !isFilled()) {
       return;
     }
     activeElement.blur();
-    if (hasValue(index === 0 ? this.year : this.month)) {
+    if (isFilled()) {
       event.preventDefault();
       this.focusInput(this.fields[index + 1]);
     } else {
