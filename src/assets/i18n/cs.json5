@@ -12931,6 +12931,12 @@
 
   "epic-handle-table.pid.placeholder": "Enter PID suffix",
 
+  // "epic-handle-table.pid.invalid": "This is not a valid PID. Enter a suffix or a whole PID in the form prefix/suffix.",
+  "epic-handle-table.pid.invalid": "Toto není platný PID. Zadejte příponu nebo celý PID ve tvaru prefix/přípona.",
+
+  // "epic-handle-table.pid.notfound": "This PID was not found.",
+  "epic-handle-table.pid.notfound": "Tento PID nebyl nalezen.",
+
   // "epic-handle-table.pid.prefix-suffix-required": "Suffix is required!",
   "epic-handle-table.pid.prefix-suffix-required": "Suffix is required!",
 

@@ -141,7 +141,7 @@ export class EpicHandleTableComponent implements OnInit, OnDestroy {
       if ((error as any)?.error?.status){
         this.notificationsService.error(null, this.translateService.instant((error as any)?.error?.message));
       } else {
-        this.notificationsService.error(null, this.translateService.instant('error'));
+        this.notificationsService.error(null, this.translateService.instant('epic-handle-table.notify.error.load-failed'));
       }
       this.cdr.detectChanges();
     });
@@ -327,7 +327,7 @@ export class EpicHandleTableComponent implements OnInit, OnDestroy {
           if ((error as any)?.error?.status){
             this.notificationsService.error(null, this.translateService.instant((error as any)?.error?.message));
           } else {
-            this.notificationsService.error(null, this.translateService.instant('error'));
+            this.notificationsService.error(null, this.translateService.instant('epic-handle-table.notify.error.load-failed'));
           }
         });
 

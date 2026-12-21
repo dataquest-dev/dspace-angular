@@ -163,7 +163,7 @@ describe('EpicHandleTableComponent', () => {
 
       setTimeout(() => {
         expect(component.isLoading).toBe(false);
-        expect(notificationsService.error).toHaveBeenCalled();
+        expect(notificationsService.error).toHaveBeenCalledWith(null, 'epic-handle-table.notify.error.load-failed');
         done();
       }, 100);
     });
