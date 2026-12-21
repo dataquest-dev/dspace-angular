@@ -27,8 +27,9 @@ describe('New Submission page', () => {
     cy.get('div#section_upload').should('be.visible');
     cy.get('div#section_license').should('be.visible');
 
-    // Test entire page for accessibility
-    testA11y('ds-submission-edit',
+    // Test entire page for accessibility.
+    // The CLARIN "Help Desk" link differs from the text around it only by color.
+    testA11y({ include: ['ds-submission-edit'], exclude: ['ds-submission-section-clarin-license a[href^="mailto:"]'] },
             {
               rules: {
                 // Author & Subject fields have invalid "aria-multiline" attrs.
@@ -41,8 +42,6 @@ describe('New Submission page', () => {
                 // All select boxes fail to have a name / aria-label.
                 // This is a bug in ng-dynamic-forms and may require https://github.com/DSpace/dspace-angular/issues/2216
                 'select-name': { enabled: false },
-                // The CLARIN "Help Desk" link differs from the text around it only by color, as in 7.6.
-                'link-in-text-block': { enabled: false },
               },
 
             } as Options,

@@ -43,9 +43,10 @@ describe('CLARIN submission form', () => {
   });
 
   it('should save the Has CMDI file value', () => {
-    chooseType('Corpus');
     // choosing the type saves the form and draws it again
-    cy.wait(500);
+    cy.intercept('PATCH', '/server/api/submission/workspaceitems/*').as('save');
+    chooseType('Corpus');
+    cy.wait('@save');
     hasCmdiCheckbox().check({ force: true });
     hasCmdiCheckbox().should('be.checked');
     cy.get('.submission-form-footer button[id = "save"]').click();
