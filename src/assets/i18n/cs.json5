@@ -553,7 +553,7 @@
   "admin.access-control.epeople.form.goToGroups": "Přidat do skupin",
 
   // "admin.access-control.epeople.notification.deleted.failure": "Error occurred when trying to delete EPerson with id \"{{id}}\" with code: \"{{statusCode}}\" and message: \"{{restResponse.errorMessage}}\"",
-  "admin.access-control.epeople.notification.deleted.failure": "Nepodařilo se odstranit uživatele: \"{{name}}\"",
+  "admin.access-control.epeople.notification.deleted.failure": "Při mazání uživatele s ID \"{{id}}\" došlo k chybě s kódem \"{{statusCode}}\" a zprávou: \"{{restResponse.errorMessage}}\"",
 
   // "admin.access-control.epeople.notification.deleted.success": "Successfully deleted EPerson: \"{{name}}\"",
   "admin.access-control.epeople.notification.deleted.success": "Úspěšně odstraněn uživatel: \"{{name}}\"",
@@ -1642,6 +1642,9 @@
   // "browse.metadata.srsc.tree.description": "Select a subject to add as search filter",
   "browse.metadata.srsc.tree.description": "Vyberte předmět pro přidání jako filtr vyhledávání",
 
+  // "browse.metadata.nsi.tree.description": "Select an index to add as search filter",
+  "browse.metadata.nsi.tree.description": "Vyberte položku pro přidání jako filtr vyhledávání",
+
   // "browse.metadata.nsi.breadcrumbs": "Browse by Norwegian Science Index",
   "browse.metadata.nsi.breadcrumbs": "Procházet podle Norwegian Science Index",
 
@@ -1749,7 +1752,7 @@
 
   // "browse.title": "Browsing by {{ field }}{{ startsWith }} {{ value }}",
   // TODO Source message changed - Revise the translation
-  "browse.title": "Procházet {{ collection }} podle {{ field }}{{ startsWith }} {{ value }}",
+  "browse.title": "Procházet podle {{ field }}{{ startsWith }} {{ value }}",
 
   // "browse.taxonomy.show_next_results": "Show next results",
   // TODO New key - Add a translation
@@ -2360,7 +2363,7 @@
   "collection.edit.logo.notifications.delete.error.title": "Chyba při mazání loga",
 
   // "collection.edit.logo.upload": "Drop a collection logo to upload",
-  "collection.edit.logo.upload": "Odstranit logo kolekce k nahrání",
+  "collection.edit.logo.upload": "Přetáhněte logo kolekce pro nahrání",
 
   // "collection.edit.notifications.success": "Successfully edited the collection",
   "collection.edit.notifications.success": "Úspěšně upravena kolekce",
@@ -2962,6 +2965,12 @@
   // "cookies.consent.app.required.title": "(always required)",
   "cookies.consent.app.required.title": "(vždy vyžadováno)",
 
+  // "cookies.consent.app.disable-all.description": "Use this switch to enable or disable all services.",
+  "cookies.consent.app.disable-all.description": "Tímto přepínačem povolíte nebo zakážete všechny služby.",
+
+  // "cookies.consent.app.disable-all.title": "Enable or disable all services",
+  "cookies.consent.app.disable-all.title": "Povolit nebo zakázat všechny služby",
+
   // "cookies.consent.update": "There were changes since your last visit, please update your consent.",
   "cookies.consent.update": "Od vaší poslední návštěvy došlo ke změnám, aktualizujte prosím svůj souhlas.",
 
@@ -2980,8 +2989,14 @@
   // "cookies.consent.save": "Save",
   "cookies.consent.save": "Uložit",
 
+  // "cookies.consent.content-notice.title": "Cookie Consent",
+  "cookies.consent.content-notice.title": "Souhlas se soubory cookie",
+
   // "cookies.consent.content-notice.description": "We collect and process your personal information for the following purposes: {purposes}",
   "cookies.consent.content-notice.description": "Shromažďujeme a zpracováváme vaše osobní údaje pro tyto účely: {purposes}",
+
+  // "cookies.consent.content-notice.description.no-privacy": "We collect and process your personal information for the following purposes: <strong>Authentication, Preferences, Acknowledgement and Statistics</strong>.",
+  "cookies.consent.content-notice.description.no-privacy": "Shromažďujeme a zpracováváme vaše osobní údaje pro tyto účely: <strong>Ověření, Preference, Potvrzení a Statistiky</strong>.",
 
   // "cookies.consent.content-notice.learnMore": "Customize",
   "cookies.consent.content-notice.learnMore": "Přizpůsobit",
@@ -3001,6 +3016,12 @@
   // "cookies.consent.content-modal.title": "Information that we collect",
   "cookies.consent.content-modal.title": "Informace, které shromažďujeme",
 
+  // "cookies.consent.content-modal.services": "services",
+  "cookies.consent.content-modal.services": "služby",
+
+  // "cookies.consent.content-modal.service": "service",
+  "cookies.consent.content-modal.service": "služba",
+
   // "cookies.consent.app.title.accessibility": "Accessibility Settings",
   "cookies.consent.app.title.accessibility": "Nastavení přístupnosti",
 
@@ -3017,7 +3038,7 @@
   "cookies.consent.app.title.correlation-id": "ID korelace",
 
   // "cookies.consent.app.description.correlation-id": "Allow us to track your session in backend logs for support/debugging purposes",
-  "cookies.consent.app.title.correlation-id": "ID korelace",
+  "cookies.consent.app.description.correlation-id": "Umožňuje nám pro účely podpory a ladění sledovat Vaši relaci v protokolech serveru",
 
   // "cookies.consent.app.title.preferences": "Preferences",
   "cookies.consent.app.title.preferences": "Preference",
@@ -3116,7 +3137,7 @@
   "curation.form.handle.hint": "Nápověda: Zadejte [your-handle-prefix]/0 pro spuštění úlohy na celém webu (ne všechny úlohy mohou tuto možnost podporovat)",
 
   // "deny-request-copy.email.message": "Dear {{ recipientName }},\nIn response to your request I regret to inform you that it's not possible to send you a copy of the file(s) you have requested, concerning the document: \"{{ itemUrl }}\" ({{ itemName }}), of which I am an author.\n\nBest regards,\n{{ authorName }} <{{ authorEmail }}>",
-  "deny-request-copy.email.message": "V reakci na Vaši žádost Vám bohužel musím oznámit, že Vám není možné zaslat kopii souboru(ů), který(é) jste požadoval(a), týkající se dokumentu: \"{{ itemUrl }}\" ({{ itemName }}), jehož jsem autorem.\n\nS pozdravem,\n{{ authorName }} <{{ authorEmail }}>",
+  "deny-request-copy.email.message": "Vážený žadateli {{ recipientName }},\nv reakci na Vaši žádost Vám bohužel musím oznámit, že Vám není možné zaslat kopii souboru(ů), který(é) jste požadoval(a), týkající se dokumentu: \"{{ itemUrl }}\" ({{ itemName }}), jehož jsem autorem.\n\nS pozdravem,\n{{ authorName }} <{{ authorEmail }}>",
 
   // "deny-request-copy.email.subject": "Request copy of document",
   "deny-request-copy.email.subject": "Žádost o kopii dokumentu",
@@ -3210,7 +3231,7 @@
   "dso-selector.placeholder.type.collection": "kolekce",
 
   // "dso-selector.placeholder.type.item": "item",
-  "dso-selector.placeholder.type.community": "záznam",
+  "dso-selector.placeholder.type.item": "záznam",
 
   // "dso-selector.select.collection.head": "Select a collection",
   "dso-selector.select.collection.head": "Vyberte kolekci",
@@ -3787,6 +3808,9 @@
 
   // "grant-request-copy.header": "Grant document copy request",
   "grant-request-copy.header": "Žádost o kopii dokumentu",
+
+  // "grant-request-copy.intro": "A message will be sent to the applicant of the request. The requested document(s) will be attached.",
+  "grant-request-copy.intro": "Žadateli bude odeslána zpráva. Požadované dokumenty budou přiloženy.",
 
   // "grant-request-copy.intro.attachment": "A message will be sent to the applicant of the request. The requested document(s) will be attached.",
   "grant-request-copy.intro.attachment": "Žadateli bude odeslána zpráva. Požadované dokumenty budou přiloženy.",
@@ -4566,6 +4590,9 @@
 
   // "item.edit.register-doi.header": "Register a new or pending DOI",
   "item.edit.register-doi.header": "Registrovat nové nebo čekající DOI",
+
+  // "item.edit.register-doi.title": "Register DOI",
+  "item.edit.register-doi.title": "Registrovat DOI",
 
   // "item.edit.register-doi.description": "Review any pending identifiers and item metadata below and click Confirm to proceed with DOI registration, or Cancel to back out",
   "item.edit.register-doi.description": "Níže zkontrolujte všechny identifikátory a metadata ve frontě. Zvolte \"Potvrdit\" pro pokračování v registraci DOI nebo \"Zrušit\" pro přerušení procesu.",
@@ -5905,6 +5932,9 @@
   // "correction-type.manage-relation.action.notification.withdrawn": "Withdraw request sent.",
   "correction-type.manage-relation.action.notification.withdrawn": "Žádost o stažení odeslána.",
 
+  // "correction-type.manage-relation.action.notification.error": "The request could not be sent.",
+  "correction-type.manage-relation.action.notification.error": "Žádost se nepodařilo odeslat.",
+
   // "curation-task.task.checkhandles.label": "Check Item Handles",
   "curation-task.task.checkhandles.label": "Zkontrolovat handly v záznamech",
 
@@ -6498,6 +6528,18 @@
 
   // "menu.section.icon.notifications": "Notifications menu section",
   "menu.section.icon.notifications": "Sekce menu Oznámení",
+
+  // "menu.section.icon.processes": "Processes Health",
+  "menu.section.icon.processes": "Sekce menu Procesy",
+
+  // "menu.section.icon.registries": "Registries menu section",
+  "menu.section.icon.registries": "Sekce menu Registry",
+
+  // "menu.section.icon.statistics_task": "Statistics Task menu section",
+  "menu.section.icon.statistics_task": "Sekce menu Úloha statistiky",
+
+  // "menu.section.icon.workflow": "Administer workflow menu section",
+  "menu.section.icon.workflow": "Sekce menu Správa workflow",
 
   // "menu.section.import": "Import",
   "menu.section.import": "Importovat",
@@ -7840,6 +7882,57 @@
   // "relationships.isAuthorOf": "Authors",
   "relationships.isAuthorOf": "Autoři",
 
+  // "relationships.isAuthorOf.Person": "Authors (persons)",
+  "relationships.isAuthorOf.Person": "Autoři (osoby)",
+
+  // "relationships.isAuthorOf.OrgUnit": "Authors (organizational units)",
+  "relationships.isAuthorOf.OrgUnit": "Autoři (organizační jednotky)",
+
+  // "relationships.isIssueOf": "Journal Issues",
+  "relationships.isIssueOf": "Čísla časopisu",
+
+  // "relationships.isJournalIssueOf": "Journal Issue",
+  "relationships.isJournalIssueOf": "Číslo časopisu",
+
+  // "relationships.isJournalOf": "Journals",
+  "relationships.isJournalOf": "Časopisy",
+
+  // "relationships.isOrgUnitOf": "Organizational Units",
+  "relationships.isOrgUnitOf": "Organizační jednotky",
+
+  // "relationships.isPersonOf": "Authors",
+  "relationships.isPersonOf": "Autoři",
+
+  // "relationships.isProjectOf": "Research Projects",
+  "relationships.isProjectOf": "Výzkumné projekty",
+
+  // "relationships.isPublicationOf": "Publications",
+  "relationships.isPublicationOf": "Publikace",
+
+  // "relationships.isPublicationOfJournalIssue": "Articles",
+  "relationships.isPublicationOfJournalIssue": "Články",
+
+  // "relationships.isSingleJournalOf": "Journal",
+  "relationships.isSingleJournalOf": "Časopis",
+
+  // "relationships.isSingleVolumeOf": "Journal Volume",
+  "relationships.isSingleVolumeOf": "Ročník časopisu",
+
+  // "relationships.isVolumeOf": "Journal Volumes",
+  "relationships.isVolumeOf": "Ročníky časopisu",
+
+  // "relationships.isContributorOf": "Contributors",
+  "relationships.isContributorOf": "Přispěvatelé",
+
+  // "relationships.isContributorOf.OrgUnit": "Contributor (Organizational Unit)",
+  "relationships.isContributorOf.OrgUnit": "Přispěvatel (organizační jednotka)",
+
+  // "relationships.isContributorOf.Person": "Contributor",
+  "relationships.isContributorOf.Person": "Přispěvatel",
+
+  // "relationships.isFundingAgencyOf.OrgUnit": "Funder",
+  "relationships.isFundingAgencyOf.OrgUnit": "Poskytovatel financí",
+
   // "relationships.add.error.relationship-type.content": "No suitable match could be found for relationship type {{ type }} between the two items",
   "relationships.add.error.relationship-type.content": "Pro typ vztahu {{ type }} mezi dvěma záznamy nebyla nalezena žádná vhodná shoda.",
 
@@ -8679,6 +8772,9 @@
 
   // "default.search.results.head": "Search Results",
   "default.search.results.head": "Výsledky vyhledávání",
+
+  // "homepage.search.results.head": "Search Results",
+  "homepage.search.results.head": "Výsledky vyhledávání",
 
   // "items.search.results.head": "Search Results",
   "items.search.results.head": "Výsledky vyhledávání",
@@ -9543,6 +9639,9 @@
 
   // "submission.sections.describe.relationship-lookup.search-tab.toggle-dropdown": "Toggle dropdown",
   "submission.sections.describe.relationship-lookup.search-tab.toggle-dropdown": "Přepnutí rozbalovacího seznamu",
+
+  // "submission.sections.describe.relationship-lookup.toggle-dropdown": "Toggle dropdown",
+  "submission.sections.describe.relationship-lookup.toggle-dropdown": "Přepnutí rozbalovacího seznamu",
 
   // "submission.sections.describe.relationship-lookup.selection-tab.settings": "Settings",
   "submission.sections.describe.relationship-lookup.selection-tab.settings": "Nastavení",
@@ -10431,6 +10530,9 @@
   // "subscriptions.table.subscription_frequency": "Subscription Frequency",
   "subscriptions.table.subscription_frequency": "Frekvence notifikace",
 
+  // "context-menu.actions.subscription.frequency.required": "Please select a frequency",
+  "context-menu.actions.subscription.frequency.required": "Vyberte prosím frekvenci",
+
   // "subscriptions.table.action": "Action",
   "subscriptions.table.action": "Akce",
 
@@ -10601,6 +10703,9 @@
 
   // "workflow-item.view.breadcrumbs": "Workflow View",
   "workflow-item.view.breadcrumbs": "Zobrazení workflow",
+
+  // "workflow-item.view.title": "Workflow View",
+  "workflow-item.view.title": "Zobrazení workflow",
 
   // "workspace-item.view.breadcrumbs": "Workspace View",
   "workspace-item.view.breadcrumbs": "Zobrazení pracovního prostoru",
@@ -11724,6 +11829,9 @@
   "ldn-new-service.form.hint.ipRange": "Zadejte platnou adresu IPv4 v obou mezích rozsahu (pozn.: pro jednu IP zadejte stejnou hodnotu do obou polí)",
   // "ldn-new-service.form.error.ldnurl": "LDN URL is required",
   "ldn-new-service.form.error.ldnurl": "URL LDN je povinné",
+  // "ldn-new-service.form.error.ldnurl.ldnUrlAlreadyAssociated": "This LDN URL is already associated with another service",
+  "ldn-new-service.form.error.ldnurl.ldnUrlAlreadyAssociated": "Tato LDN URL je již přiřazena jiné službě",
+
   // "ldn-new-service.form.error.patterns": "At least a pattern is required",
   "ldn-new-service.form.error.patterns": "Je vyžadován alespoň jeden vzor",
   // "ldn-new-service.form.error.score": "Please enter a valid score (between 0 and 1). Use the “.” as decimal separator",
@@ -11775,6 +11883,12 @@
   "ldn-enable-service.notification.success.title": "Stav úspěšně aktualizován",
   // "ldn-enable-service.notification.success.content": "The service status has been updated",
   "ldn-enable-service.notification.success.content": "Stav služby byl aktualizován",
+  // "ldn-enable-service.notification.error.title": "Failed to update status",
+  "ldn-enable-service.notification.error.title": "Stav se nepodařilo změnit",
+
+  // "ldn-enable-service.notification.error.content": "The service status has not been updated",
+  "ldn-enable-service.notification.error.content": "Stav služby nebyl změněn",
+
   // "ldn-service-delete.notification.success.title": "Successful Deletion",
   "ldn-service-delete.notification.success.title": "Úspěšné odstranění",
   // "ldn-service-delete.notification.success.content": "The service has been deleted",
@@ -12076,6 +12190,9 @@
 
   // "admin-notify-dashboard.title": "Notify Dashboard",
   "admin-notify-dashboard.title": "Řídicí panel Notify",
+
+  // "admin.notify.dashboard.page.title": "Notify Dashboard",
+  "admin.notify.dashboard.page.title": "Řídicí panel Notify",
 
   // "admin-notify-dashboard.description": "The Notify dashboard monitor the general usage of the COAR Notify protocol across the repository. In the “Metrics” tab are statistics about usage of the COAR Notify protocol. In the “Logs/Inbound” and “Logs/Outbound” tabs it’s possible to search and check the individual status of each LDN message, either received or sent.",
   "admin-notify-dashboard.description": "Řídicí panel Notify sleduje celkové používání protokolu COAR Notify v repozitáři. Na kartě \"Metriky\" jsou statistiky o použití protokolu COAR Notify. Na kartách \"Protokoly/Příchozí\" a \"Protokoly/Odchozí\" je možné vyhledávat a kontrolovat individuální stav každé LDN zprávy, přijaté nebo odeslané.",
@@ -12658,6 +12775,9 @@
   // "external-login.confirmation.email-label": "User Email",
   "external-login.confirmation.email-label": "E‑mail uživatele",
 
+  // "external-login.confirmation.email": "Email",
+  "external-login.confirmation.email": "E-mail",
+
   // "external-login.confirmation.email-invalid": "Invalid email format.",
   "external-login.confirmation.email-invalid": "Neplatný formát e‑mailu.",
 
@@ -12747,6 +12867,9 @@
 
   // "external-login-page.orcid-confirmation.netid": "Account Identifier",
   "external-login-page.orcid-confirmation.netid": "Identifikátor účtu",
+
+  // "external-login-page.orcid-confirmation.netid.label": "Account Identifier",
+  "external-login-page.orcid-confirmation.netid.label": "Identifikátor účtu",
 
   // "external-login-page.orcid-confirmation.netid.placeholder": "xxxx-xxxx-xxxx-xxxx",
   "external-login-page.orcid-confirmation.netid.placeholder": "xxxx-xxxx-xxxx-xxxx",
