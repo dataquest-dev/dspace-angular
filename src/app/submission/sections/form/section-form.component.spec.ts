@@ -831,7 +831,7 @@ describe('SubmissionSectionFormComponent test suite', () => {
         expect(comp.initForm).toHaveBeenCalled();
       });
 
-      it('should not rebuild for a pick that was edited afterwards', () => {
+      it('should cancel the pending rebuild when the picked value is edited afterwards', () => {
         const field = authorField();
         const editedAuthor = 'Smith, Jan';
         comp.sectionData.data = savedAuthor;
