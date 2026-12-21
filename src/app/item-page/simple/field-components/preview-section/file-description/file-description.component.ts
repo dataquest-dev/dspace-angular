@@ -95,6 +95,7 @@ export class FileDescriptionComponent implements OnInit, OnDestroy, AfterViewIni
 
   previewCollapsed = true;
   previewLoading = false;
+  private htmlRequested = false;
   htmlContent: string;
 
   emailToContact: string;
@@ -293,7 +294,7 @@ export class FileDescriptionComponent implements OnInit, OnDestroy, AfterViewIni
 
   public togglePreview() {
     this.previewCollapsed = !this.previewCollapsed;
-    if (!this.previewCollapsed && this.isHtml() && this.hasNoPreview() && !this.previewLoading) {
+    if (!this.previewCollapsed && this.isHtml() && !this.htmlRequested) {
       this.loadHtmlPreview();
     }
   }
@@ -302,6 +303,7 @@ export class FileDescriptionComponent implements OnInit, OnDestroy, AfterViewIni
    * The list of files comes without the content of HTML files, so load it when the user opens the preview.
    */
   private loadHtmlPreview() {
+    this.htmlRequested = true;
     this.previewLoading = true;
     this.subscriptions.add(this.metadataBitstreamService.findHtmlPreview(this.fileInput.id).pipe(
       getFirstCompletedRemoteData(),

@@ -501,6 +501,18 @@ describe('FileDescriptionComponent', () => {
         previewButton().click();
         expect(findHtmlPreview).withContext('closing the panel sent the request again').toHaveBeenCalledTimes(1);
       });
+
+      it('loads an empty file only once', () => {
+        findHtmlPreview.and.returnValue(createSuccessfulRemoteDataObject$(Object.assign(new MetadataBitstream(), {
+          fileInfo: [Object.assign(new FileInfo(), { content: '' })],
+        })));
+
+        for (let i = 0; i < 3; i++) {
+          previewButton().click();
+          fixture.detectChanges();
+        }
+        expect(findHtmlPreview).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('opens the preview panel from the keyboard', () => {
