@@ -327,32 +327,63 @@ describe('MatomoService', () => {
       expect(await firstValueFrom(service.appendVisitorId(url))).toBe(url);
     });
 
-    it('should add the visitor id to a download only after Matomo has loaded', async () => {
-      const url = 'http://example.com/';
-      matomoTracker.getVisitorId.and.returnValue(Promise.resolve('12345'));
-      service.init();
-      consent(true);
-
-      expect(await firstValueFrom(service.appendVisitorIdToDownload(url))).toBe(url);
-
-      service.markAsLoaded();
-
-      expect(await firstValueFrom(service.appendVisitorIdToDownload(url))).toBe('http://example.com/?trackerId=12345');
-    });
-
-    it('should not hold a download when Matomo does not answer', fakeAsync(() => {
+    describe('appendVisitorIdToDownload', () => {
       const url = 'http://example.com/';
       let result: string;
-      matomoTracker.getVisitorId.and.returnValue(new Promise(() => undefined));
-      service.init();
-      consent(true);
-      service.markAsLoaded();
 
-      service.appendVisitorIdToDownload(url).subscribe((value: string) => result = value);
-      tick(1000);
+      beforeEach(() => {
+        result = undefined;
+        matomoTracker.getVisitorId.and.returnValue(Promise.resolve('12345'));
+        service.init();
+      });
 
-      expect(result).toBe(url);
-    }));
+      const download = () => service.appendVisitorIdToDownload(url).subscribe((value: string) => result = value);
+
+      it('should wait for Matomo to load and add the visitor id', fakeAsync(() => {
+        consent(true);
+        download();
+        tick(500);
+
+        expect(result).toBeUndefined();
+
+        service.markAsLoaded();
+        tick();
+
+        expect(result).toBe('http://example.com/?trackerId=12345');
+      }));
+
+      it('should not hold a download without consent', () => {
+        download();
+
+        expect(result).toBe(url);
+      });
+
+      it('should not hold a download when Matomo cannot be loaded', () => {
+        consent(true);
+        service.markAsError();
+        download();
+
+        expect(result).toBe(url);
+      });
+
+      it('should not hold a download longer than a second when Matomo does not load', fakeAsync(() => {
+        consent(true);
+        download();
+        tick(1000);
+
+        expect(result).toBe(url);
+      }));
+
+      it('should not hold a download longer than a second when Matomo does not answer', fakeAsync(() => {
+        matomoTracker.getVisitorId.and.returnValue(new Promise(() => undefined));
+        consent(true);
+        service.markAsLoaded();
+        download();
+        tick(1000);
+
+        expect(result).toBe(url);
+      }));
+    });
   });
 
   describe('per-item custom dimension', () => {
