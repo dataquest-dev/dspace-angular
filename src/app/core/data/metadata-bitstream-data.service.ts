@@ -37,7 +37,7 @@ export class MetadataBitstreamDataService extends IdentifiableDataService<Metada
   protected comparator: ChangeAnalyzer<MetadataBitstream>;
   protected linkPath = 'metadatabitstreams';
   protected searchByHandleLinkPath = 'byHandle';
-  private searchData: SearchData<MetadataBitstream>;
+  private searchData: SearchDataImpl<MetadataBitstream>;
 
   constructor(
     protected requestService: RequestService,
@@ -72,6 +72,15 @@ export class MetadataBitstreamDataService extends IdentifiableDataService<Metada
     });
     return this.searchBy(this.searchByHandleLinkPath, optionParams, useCachedVersionIfAvailable, reRequestOnStale,
       ...linksToFollow);
+  }
+
+  /**
+   * The HTML file with its preview content, which {@link searchByHandleParams} leaves out. It is always requested,
+   * because a newer list of files replaces the cached file with the one without the content.
+   * @param uuid    the uuid of the bitstream
+   */
+  findHtmlPreview(uuid: string): Observable<RemoteData<MetadataBitstream>> {
+    return this.findByHref(this.searchData.getSearchByHref('htmlPreview', { searchParams: [new RequestParam('uuid', uuid)] }), false);
   }
 
   searchBy(searchMethod: string, options?: FindListOptions, useCachedVersionIfAvailable?: boolean, reRequestOnStale?: boolean, ...linksToFollow: FollowLinkConfig<MetadataBitstream>[]): Observable<RemoteData<PaginatedList<MetadataBitstream>>> {

@@ -1,4 +1,8 @@
 import {
+  ChangeDetectionStrategy,
+  Component,
+} from '@angular/core';
+import {
   ComponentFixture,
   TestBed,
 } from '@angular/core/testing';
@@ -17,7 +21,10 @@ import {
 } from '@ngx-translate/core';
 import axe from 'axe-core';
 import JSON5 from 'json5';
-import { of } from 'rxjs';
+import {
+  of,
+  Subject,
+} from 'rxjs';
 import { FileInfo } from 'src/app/core/metadata/file-info.model';
 import { MetadataBitstream } from 'src/app/core/metadata/metadata-bitstream.model';
 import { ResourceType } from 'src/app/core/shared/resource-type';
@@ -28,6 +35,8 @@ import { BitstreamDataService } from '../../../../../core/data/bitstream-data.se
 import { ConfigurationDataService } from '../../../../../core/data/configuration-data.service';
 import { AuthorizationDataService } from '../../../../../core/data/feature-authorization/authorization-data.service';
 import { FeatureID } from '../../../../../core/data/feature-authorization/feature-id';
+import { MetadataBitstreamDataService } from '../../../../../core/data/metadata-bitstream-data.service';
+import { RemoteData } from '../../../../../core/data/remote-data';
 import { LocaleService } from '../../../../../core/locale/locale.service';
 import { Bitstream } from '../../../../../core/shared/bitstream.model';
 import { ConfigurationProperty } from '../../../../../core/shared/configuration-property.model';
@@ -36,7 +45,12 @@ import { HALEndpointService } from '../../../../../core/shared/hal-endpoint.serv
 import { Item } from '../../../../../core/shared/item.model';
 import { ItemRequest } from '../../../../../core/shared/item-request.model';
 import { TranslateLoaderMock } from '../../../../../shared/mocks/translate-loader.mock';
-import { createSuccessfulRemoteDataObject$ } from '../../../../../shared/remote-data.utils';
+import {
+  createFailedRemoteDataObject$,
+  createNoContentRemoteDataObject,
+  createSuccessfulRemoteDataObject,
+  createSuccessfulRemoteDataObject$,
+} from '../../../../../shared/remote-data.utils';
 import { AuthServiceStub } from '../../../../../shared/testing/auth-service.stub';
 import { AuthorizationDataServiceStub } from '../../../../../shared/testing/authorization-service.stub';
 import { FileServiceStub } from '../../../../../shared/testing/file-service.stub';
@@ -72,16 +86,30 @@ const APPROVED_REQUEST = Object.assign(new ItemRequest(), {
   accessToken: 'approved-token',
 });
 
+// The item page has the OnPush strategy too
+@Component({
+  template: '<ds-file-description [fileInput]="file"></ds-file-description>',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    FileDescriptionComponent,
+  ],
+})
+class OnPushHostComponent {
+  file: MetadataBitstream;
+}
+
 describe('FileDescriptionComponent', () => {
   let component: FileDescriptionComponent;
   let fixture: ComponentFixture<FileDescriptionComponent>;
   let halService: HALEndpointService;
   let bitstreamDataService: BitstreamDataService;
   let localeService: LocaleService;
+  let findHtmlPreview: jasmine.Spy;
   let route: { snapshot: { data: { itemRequest?: ItemRequest } } };
 
   beforeEach(async () => {
     route = { snapshot: { data: {} } };
+    findHtmlPreview = jasmine.createSpy('findHtmlPreview');
 
     const configurationDataService = jasmine.createSpyObj('configurationDataService', {
       findByPropertyName: createSuccessfulRemoteDataObject$(Object.assign(new ConfigurationProperty(), {
@@ -124,6 +152,7 @@ describe('FileDescriptionComponent', () => {
         { provide: AuthorizationDataService, useClass: AuthorizationDataServiceStub },
         { provide: BitstreamDataService, useValue: bitstreamDataService },
         { provide: LocaleService, useValue: localeService },
+        { provide: MetadataBitstreamDataService, useValue: { findHtmlPreview } },
         { provide: ActivatedRoute, useValue: route },
       ],
     }).compileComponents();
@@ -410,6 +439,91 @@ describe('FileDescriptionComponent', () => {
         .withContext(`panel is still transitioning: ${panel().className}`)
         .toBeFalse();
       expect(panel().classList.contains('show')).toBeTrue();
+    });
+
+    describe('of an HTML file', () => {
+      const content = (): HTMLElement => panel().querySelector('.html-content');
+
+      beforeEach(() => {
+        component.fileInput.format = 'text/html';
+        fixture.detectChanges();
+      });
+
+      it('loads the content when the panel is opened and renders it only while it is open', () => {
+        findHtmlPreview.and.returnValue(createSuccessfulRemoteDataObject$(Object.assign(new MetadataBitstream(), component.fileInput, {
+          fileInfo: [Object.assign(new FileInfo(), { content: '<p class="html-content">text</p>' })],
+        })));
+        expect(findHtmlPreview).not.toHaveBeenCalled();
+
+        previewButton().click();
+        fixture.detectChanges();
+        expect(findHtmlPreview).toHaveBeenCalledOnceWith(component.fileInput.id);
+        expect(content().textContent).toEqual('text');
+
+        closeButton().click();
+        fixture.detectChanges();
+        expect(content()).toBeNull();
+
+        previewButton().click();
+        fixture.detectChanges();
+        expect(findHtmlPreview).toHaveBeenCalledTimes(1);
+        expect(content().textContent).toEqual('text');
+      });
+
+      it('shows the content as soon as the response comes', () => {
+        const response$ = new Subject<RemoteData<MetadataBitstream>>();
+        findHtmlPreview.and.returnValue(response$);
+        const host = TestBed.createComponent(OnPushHostComponent);
+        host.componentInstance.file = component.fileInput;
+        host.detectChanges();
+        host.nativeElement.querySelector('a.preview-btn').click();
+        host.detectChanges();
+
+        response$.next(createSuccessfulRemoteDataObject(Object.assign(new MetadataBitstream(), {
+          fileInfo: [Object.assign(new FileInfo(), { content: '<p class="html-content">text</p>' })],
+        })));
+        host.detectChanges();
+
+        expect(host.nativeElement.querySelector('.html-content')?.textContent).toEqual('text');
+      });
+
+      it('says that there is no preview only after the server returned none', () => {
+        const response$ = new Subject<RemoteData<MetadataBitstream>>();
+        findHtmlPreview.and.returnValue(response$);
+
+        previewButton().click();
+        fixture.detectChanges();
+        expect(panel().textContent).not.toContain('item.preview.no-preview');
+
+        response$.next(createNoContentRemoteDataObject());
+        fixture.detectChanges();
+        expect(panel().textContent).toContain('item.preview.no-preview');
+
+        previewButton().click();
+        expect(findHtmlPreview).withContext('closing the panel sent the request again').toHaveBeenCalledTimes(1);
+      });
+
+      it('loads an empty file only once', () => {
+        findHtmlPreview.and.returnValue(createSuccessfulRemoteDataObject$(Object.assign(new MetadataBitstream(), {
+          fileInfo: [Object.assign(new FileInfo(), { content: '' })],
+        })));
+
+        for (let i = 0; i < 3; i++) {
+          previewButton().click();
+          fixture.detectChanges();
+        }
+        expect(findHtmlPreview).toHaveBeenCalledTimes(1);
+      });
+
+      it('asks again after a failed request', () => {
+        findHtmlPreview.and.returnValue(createFailedRemoteDataObject$('error', 500));
+
+        for (let i = 0; i < 3; i++) {
+          previewButton().click();
+          fixture.detectChanges();
+        }
+        expect(findHtmlPreview).toHaveBeenCalledTimes(2);
+      });
     });
 
     it('opens the preview panel from the keyboard', () => {

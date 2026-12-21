@@ -84,7 +84,7 @@
         </a>
       </div>
       <div [style]="'max-height: 500px; padding: 0px; overflow: scroll'" class="panel-body">
-        @if (hasNoPreview()) {
+        @if (hasNoPreview() && !previewLoading) {
           <div class="d-flex justify-content-center align-items-center my-3">
             <div>{{ 'item.preview.no-preview' | translate }}
               @if (emailToContact) {
@@ -108,10 +108,10 @@
           @if (isTxt()) {
             <pre>{{ fileInput.fileInfo[0]?.content }}</pre>
           }
-          <!-- HTML Format -->
-          @if (fileInput.format === 'text/html') {
-            <div [innerHTML]="fileInput.fileInfo[0]?.content"></div>
-          }
+        }
+        <!-- HTML Format, its images are loaded only when the panel is open -->
+        @if (htmlContent && !previewCollapsed) {
+          <div [innerHTML]="htmlContent"></div>
         }
       </div>
     </div>
