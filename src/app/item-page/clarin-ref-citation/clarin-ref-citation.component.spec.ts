@@ -52,6 +52,19 @@ describe('ClarinRefCitationComponent', () => {
     expect(citation.querySelector('a[href^="javascript:"]')).toBeNull();
   });
 
+  it('should have buttons for the exports and the copy, so the keyboard reaches them', () => {
+    const openModal = spyOn(fixture.componentInstance, 'openModal');
+    const copyText = spyOn(fixture.componentInstance, 'copyText');
+    const buttons: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('button'));
+
+    expect(buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual([
+      'item.refbox.citation.bibtex.button', 'item.refbox.citation.cmdi.button', 'item.refbox.citation.copy.button',
+    ]);
+    buttons.forEach((button) => button.click());
+    expect(openModal.calls.allArgs()).toEqual([['bibtex'], ['cmdi']]);
+    expect(copyText).toHaveBeenCalledTimes(1);
+  });
+
   it('should keep the citation formatting', () => {
     expect(citation.querySelector('i').textContent).toBe('Title');
     expect(citation.querySelector('a[href="' + handleUrl + '"]').textContent).toBe(handleUrl);

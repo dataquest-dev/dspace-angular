@@ -10,6 +10,7 @@ import {
   NgbTooltip,
   NgbTooltipModule,
 } from '@ng-bootstrap/ng-bootstrap';
+import { TranslateModule } from '@ngx-translate/core';
 import { BehaviorSubject } from 'rxjs';
 
 import { Item } from '../../../../core/shared/item.model';
@@ -20,6 +21,7 @@ import { ItemIdentifierService } from '../../../../shared/item-identifier.servic
   imports: [
     AsyncPipe,
     NgbTooltipModule,
+    TranslateModule,
   ],
   selector: 'ds-clarin-identifier-item-field',
   templateUrl: './clarin-identifier-item-field.component.html',

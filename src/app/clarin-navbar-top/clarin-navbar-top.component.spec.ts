@@ -100,6 +100,33 @@ describe('ClarinNavbarTopComponent', () => {
     expect(signOn.nativeElement.style.pointerEvents).toEqual('');
   });
 
+  it('should open the login from the keyboard once the scripts are ready', async () => {
+    let releaseScripts: () => void;
+    await createComponent(false, new Promise<void>(resolve => releaseScripts = resolve));
+    const signOn: HTMLElement = fixture.nativeElement.querySelector('#clarin-signon-discojuice');
+    const clicked = jasmine.createSpy('clicked');
+    signOn.addEventListener('click', clicked);
+    expect(signOn.tabIndex).toBe(0);
+
+    signOn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(clicked).not.toHaveBeenCalled();
+
+    releaseScripts();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    signOn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    signOn.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+    expect(clicked).toHaveBeenCalledTimes(2);
+  });
+
+  it('should have buttons for the languages, so the keyboard reaches them', async () => {
+    await createComponent(false, Promise.resolve());
+    const flags: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.language-icon'));
+
+    expect(flags.map((flag) => flag.tagName)).toEqual(['BUTTON', 'BUTTON']);
+    flags[1].click();
+    expect(localeService.setCurrentLanguageCode).toHaveBeenCalledWith('cs');
+  });
+
   it('should change the language through the locale service', async () => {
     await createComponent(false, Promise.resolve());
 

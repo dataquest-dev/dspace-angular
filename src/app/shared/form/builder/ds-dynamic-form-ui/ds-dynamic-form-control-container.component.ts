@@ -455,7 +455,7 @@ export class DsDynamicFormControlContainerComponent extends DynamicFormControlCo
       this.errorMessages.forEach((errorMsg) => {
         // set timer based on the number of the invalid inputs
         this.liveRegionService.setMessageTimeOutMs(timeoutMs);
-        const message = this.translateService.instant(errorMsg);
+        const message = this.translateService.instant(errorMsg, this.model.validators);
         this.liveRegionService.addMessage(message);
       });
       setTimeout(() => {

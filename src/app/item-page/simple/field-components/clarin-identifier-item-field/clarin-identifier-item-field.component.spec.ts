@@ -3,6 +3,7 @@ import {
   TestBed,
 } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { TranslateModule } from '@ngx-translate/core';
 
 import { Item } from '../../../../core/shared/item.model';
 import { ItemIdentifierService } from '../../../../shared/item-identifier.service';
@@ -38,6 +39,7 @@ describe('ClarinIdentifierItemFieldComponent', () => {
     await TestBed.configureTestingModule({
       imports: [
         ClarinIdentifierItemFieldComponent,
+        TranslateModule.forRoot(),
       ],
       providers: [
         { provide: ItemIdentifierService, useValue: itemIdentifierService },
@@ -70,5 +72,16 @@ describe('ClarinIdentifierItemFieldComponent', () => {
     const anchor = fixture.debugElement.query(By.css('a'));
     expect(anchor.nativeElement.getAttribute('href')).toEqual(DOI_VALUE);
     expect(anchor.nativeElement.textContent).toContain('awesome identifier');
+  });
+
+  it('should have a button for the copy, so the keyboard reaches it', async () => {
+    const copy = spyOn(component, 'copyToClipboard');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const button: HTMLElement = fixture.nativeElement.querySelector('button');
+    expect(button.getAttribute('aria-label')).toBe('item.page.identifier.copy.button');
+    button.click();
+    expect(copy).toHaveBeenCalledWith(DOI_VALUE);
   });
 });

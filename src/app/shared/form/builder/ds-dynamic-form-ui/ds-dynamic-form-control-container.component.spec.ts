@@ -55,7 +55,10 @@ import {
 } from '@ng-dynamic-forms/ui-ng-bootstrap';
 import { Actions } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
-import { TranslateModule } from '@ngx-translate/core';
+import {
+  TranslateModule,
+  TranslateService,
+} from '@ngx-translate/core';
 import { provideEnvironmentNgxMask } from 'ngx-mask';
 import {
   of,
@@ -400,6 +403,16 @@ describe('DsDynamicFormControlContainerComponent test suite', () => {
     expect(testFn(formModel[23])).toEqual(DsDynamicLookupComponent);
     expect(testFn(formModel[24])).toEqual(DsDynamicLookupComponent);
     expect(testFn(formModel[25])).toEqual(DsDynamicFormGroupComponent);
+  });
+
+  it('should announce an error message with its parameters', () => {
+    const instant = spyOn(TestBed.inject(TranslateService), 'instant').and.returnValue('message');
+    spyOnProperty(component, 'errorMessages').and.returnValue(['error.validation.pattern']);
+    component.model.validators = { pattern: '[a-z]+' } as any;
+
+    component.announceErrorMessages();
+
+    expect(instant).toHaveBeenCalledWith('error.validation.pattern', component.model.validators);
   });
 
   describe('store action subscriptions', () => {

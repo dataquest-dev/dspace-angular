@@ -157,6 +157,23 @@ describe('ClarinFilesSectionComponent', () => {
       expect(component.canShowCurlDownload).toBeFalse();
     });
 
+    it('should have buttons for the downloads, so the keyboard reaches them', () => {
+      const openCommandModal = spyOn(component, 'openCommandModal');
+      const downloadFiles = spyOn(component, 'downloadFiles');
+      changeItem([createMetadataBitstream('a.txt')], 21);
+      component.totalFileSizes.next(2);
+      component.downloadZipMinFileSize.next(1);
+      component.downloadZipMaxFileSize.next(3);
+      component.downloadZipMinFileCount.next(1);
+      fixture.detectChanges();
+
+      const buttons: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('button.btn-download'));
+      buttons.forEach((button) => button.click());
+
+      expect(openCommandModal).toHaveBeenCalledTimes(1);
+      expect(downloadFiles).toHaveBeenCalledTimes(1);
+    });
+
     it('should hide the buttons of the previous item until the new files are loaded', () => {
       changeItem([createMetadataBitstream('a.txt')], 21);
       mockRegistryService.getMetadataBitstream.and.returnValue(createFailedRemoteDataObject$('error', 500));
