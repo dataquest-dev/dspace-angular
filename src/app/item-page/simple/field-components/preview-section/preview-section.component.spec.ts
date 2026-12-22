@@ -27,6 +27,7 @@ import { ResourceType } from 'src/app/core/shared/resource-type';
 import { ConfigurationDataService } from '../../../../core/data/configuration-data.service';
 import { buildPaginatedList } from '../../../../core/data/paginated-list.model';
 import { RemoteData } from '../../../../core/data/remote-data';
+import { ConfigurationProperty } from '../../../../core/shared/configuration-property.model';
 import { PageInfo } from '../../../../core/shared/page-info.model';
 import { TranslateLoaderMock } from '../../../../shared/mocks/translate-loader.mock';
 import {
@@ -46,6 +47,7 @@ describe('PreviewSectionComponent', () => {
 
   beforeEach(async () => {
     mockConfigService = jasmine.createSpyObj(['findByPropertyName']);
+    mockConfigService.findByPropertyName.and.returnValue(createSuccessfulRemoteDataObject$(helpDesk('help@example.com')));
     mockRegistryService = jasmine.createSpyObj('RegistryService', [
       'getMetadataBitstream',
     ]);
@@ -106,6 +108,8 @@ describe('PreviewSectionComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  const helpDesk = (...values: string[]) => Object.assign(new ConfigurationProperty(), { name: 'lr.help.mail', values });
+
   const getFiles = (totalElements: number) =>
     buildPaginatedList(new PageInfo({ elementsPerPage: 20, totalElements, totalPages: 2, currentPage: 1 }), [metadatabitstream]);
 
@@ -144,6 +148,39 @@ describe('PreviewSectionComponent', () => {
 
     expect(fixture.nativeElement.textContent).not.toContain('item.preview.loading-files');
     expect(fixture.debugElement.query(By.directive(MockFileDescriptionComponent))).not.toBeNull();
+  });
+
+  it('should show the loading text only together with the help desk address', () => {
+    const helpDeskRD = new Subject<RemoteData<ConfigurationProperty>>();
+    mockConfigService.findByPropertyName.and.returnValue(helpDeskRD);
+    mockRegistryService.getMetadataBitstream.and.returnValue(new Subject<RemoteData<any>>());
+    fixture = TestBed.createComponent(PreviewSectionComponent);
+    component = fixture.componentInstance;
+    component.item = Object.assign(new Item(), { handle: '12345' });
+
+    changeItem();
+
+    expect(fixture.nativeElement.querySelector('.spinner-border')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('item.preview.loading-files');
+
+    helpDeskRD.next(createSuccessfulRemoteDataObject(helpDesk('help@example.com')));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('item.preview.loading-files');
+    expect(fixture.nativeElement.querySelector('a.email-text').getAttribute('href')).toBe('mailto:help@example.com');
+  });
+
+  it('should show the loading text without an address when the help desk address is not available', () => {
+    mockConfigService.findByPropertyName.and.returnValue(createFailedRemoteDataObject$('Not found', 404));
+    mockRegistryService.getMetadataBitstream.and.returnValue(new Subject<RemoteData<any>>());
+    fixture = TestBed.createComponent(PreviewSectionComponent);
+    component = fixture.componentInstance;
+    component.item = Object.assign(new Item(), { handle: '12345' });
+
+    changeItem();
+
+    expect(fixture.nativeElement.textContent).toContain('item.preview.loading-files');
+    expect(fixture.nativeElement.querySelector('a.email-text')).toBeNull();
   });
 
   it('should show no pagination when all files fit on one page', () => {

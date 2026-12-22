@@ -17,7 +17,10 @@ import {
 import { MetadataBitstream } from 'src/app/core/metadata/metadata-bitstream.model';
 import { RegistryService } from 'src/app/core/registry/registry.service';
 import { Item } from 'src/app/core/shared/item.model';
-import { getAllCompletedRemoteData } from 'src/app/core/shared/operators';
+import {
+  getAllCompletedRemoteData,
+  getFirstCompletedRemoteData,
+} from 'src/app/core/shared/operators';
 
 import { ConfigurationDataService } from '../../../../core/data/configuration-data.service';
 import { PaginatedList } from '../../../../core/data/paginated-list.model';
@@ -45,6 +48,8 @@ export class PreviewSectionComponent implements OnInit, OnChanges, OnDestroy {
 
   listOfFiles: BehaviorSubject<MetadataBitstream[]> = new BehaviorSubject<MetadataBitstream[]>([] as any);
   emailToContact: string;
+  /** The loading text waits for the help desk address, so that it never ends without it. */
+  helpDeskLoaded = false;
   hasNoFiles: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(true);
   /** number of files on all pages */
   filesCount = 0;
@@ -61,9 +66,12 @@ export class PreviewSectionComponent implements OnInit, OnChanges, OnDestroy {
               private elementRef: ElementRef<HTMLElement>) {}
 
   ngOnInit(): void {
-    this.configSubscription = this.configService.findByPropertyName('lr.help.mail')?.subscribe(remoteData => {
-      this.emailToContact = remoteData.payload?.values?.[0];
-    });
+    this.configSubscription = this.configService.findByPropertyName('lr.help.mail')
+      ?.pipe(getFirstCompletedRemoteData())
+      .subscribe(remoteData => {
+        this.emailToContact = remoteData.payload?.values?.[0];
+        this.helpDeskLoaded = true;
+      });
   }
 
   ngOnChanges(changes: SimpleChanges): void {
