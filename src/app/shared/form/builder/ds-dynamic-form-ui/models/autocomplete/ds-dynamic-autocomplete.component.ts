@@ -65,6 +65,8 @@ import {
 } from '../../../../../empty.util';
 import { CANONICAL_PREFIX_KEY } from '../../../../../handle.service';
 import { FormFieldMetadataValueObject } from '../../../models/form-field-metadata-value.model';
+import { DynamicClarinNameModel } from '../clarin-name.model';
+import { DynamicConcatModel } from '../ds-dynamic-concat.model';
 import { DsDynamicTagComponent } from '../tag/dynamic-tag.component';
 import {
   AUTOCOMPLETE_CUSTOM_JSON_PREFIX,
@@ -169,13 +171,22 @@ export class DsDynamicAutocompleteComponent extends DsDynamicTagComponent implem
    * @param event The value to set.
    */
   onSelectItem(event: NgbTypeaheadSelectItemEvent) {
-    this.model.suggestionPicked = true;
-    try {
-      this.updateModel(event.item);
-    } finally {
-      this.model.suggestionPicked = false;
+    this.updateModel(event.item);
+    if (this.pickedGroup) {
+      // The typeahead would put the whole suggestion back into this input
+      event.preventDefault();
     }
     this.cdr.detectChanges();
+  }
+
+  /**
+   * This input has no tags, so Enter and a comma must not create one as in the tag input.
+   */
+  onKeyUp(event) {
+    if (event.key === 'Enter' || event.key === ',') {
+      event.preventDefault();
+      event.stopPropagation();
+    }
   }
 
   /**
@@ -204,8 +215,29 @@ export class DsDynamicAutocompleteComponent extends DsDynamicTagComponent implem
     }
 
     const selectedValue = this.normalizeValue(updateValue);
+    if (this.pickedGroup) {
+      this.updateGroup(String(selectedValue));
+      return;
+    }
     this.currentValue = selectedValue;
     this.dispatchUpdate(selectedValue);
+  }
+
+  /**
+   * The group whose inputs share a picked suggestion, e.g. the last and the first name of an author.
+   */
+  protected get pickedGroup(): DynamicConcatModel {
+    return this.model.parent instanceof DynamicClarinNameModel ? this.model.parent : null;
+  }
+
+  /**
+   * Split a picked suggestion into the inputs of the group. The change is emitted after that, so it holds the same
+   * value that the inputs show.
+   */
+  protected updateGroup(value: string) {
+    this.pickedGroup.value = new FormFieldMetadataValueObject(value);
+    this.currentValue = this.normalizeValue(this.model.value as any);
+    this.change.emit(this.currentValue);
   }
 
   /**

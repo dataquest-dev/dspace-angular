@@ -173,7 +173,7 @@
               <div class="btn-group pe-1">
                 <button type="button" class="btn btn-danger"
                   (click)="deleteHandles()"
-                  [dsBtnDisabled]="selectedHandle === null">
+                  [dsBtnDisabled]="selectedHandle === null || isDeleting">
                   {{'handle-table.button.delete-handle' | translate}}
                 </button>
               </div>

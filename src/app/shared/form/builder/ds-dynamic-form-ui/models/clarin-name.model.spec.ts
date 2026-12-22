@@ -20,6 +20,13 @@ describe('DynamicClarinNameModel', () => {
     expect((name.value as FormFieldMetadataValueObject).value).toBe('Tester, Anna');
   });
 
+  it('should keep a name with a suffix whole', () => {
+    name.value = 'Smith, Jr., John';
+
+    expect(name.group.map((part: any) => part.value.value)).toEqual(['Smith, Jr.', 'John']);
+    expect((name as any).value.value).toBe('Smith, Jr., John');
+  });
+
   ['Tester, Anna', 'Tester,Anna'].forEach((stored) => {
     it(`should split the stored value "${stored}"`, () => {
       name.value = stored;

@@ -24,7 +24,10 @@ import {
 } from '@ng-dynamic-forms/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { InfiniteScrollModule } from 'ngx-infinite-scroll';
-import { Observable } from 'rxjs';
+import {
+  Observable,
+  Subject,
+} from 'rxjs';
 import { take } from 'rxjs/operators';
 
 import { APP_DATA_SERVICES_MAP } from '../../../../../../../config/app-config.interface';
@@ -214,6 +217,37 @@ describe('Dynamic Dynamic Sponsor Scrollable Dropdown component', () => {
       scrollableDropdownComp.group.get('dropdown').setValue(DEFAULT_EU_STORAGE_VALUE);
 
       expect(code.value).toEqual('12345');
+    });
+
+    it('should keep all inputs when the value of the whole sponsor is set with another funding type', () => {
+      initWithFundingType(FUNDING_TYPE_OPTIONS[2]);
+      const sponsor = scrollableDropdownComp.model.parent as DynamicComplexModel;
+      const control = scrollableDropdownComp.group.get('dropdown');
+      // the container of the input copies the value of the model to the control
+      scrollableDropdownComp.model.valueChanges.subscribe((value) => control.setValue(value));
+      const parts = () => sponsor.group.map((input: any) => input.value?.value);
+
+      sponsor.value = 'euFunds;1;EC;Project;info:eu-repo/1';
+      expect(parts()).toEqual(['euFunds', '1', 'EC', 'Project', 'info:eu-repo/1']);
+
+      sponsor.value = 'N/A;2;Funder;Other';
+      expect(parts()).toEqual(['N/A', '2', 'Funder', 'Other', undefined]);
+    });
+
+    it('should not wait for the vocabulary to know the funding type of a picked sponsor', () => {
+      initWithFundingType(FUNDING_TYPE_OPTIONS[2]);
+      const lookup$ = new Subject<any>();
+      spyOn(scrollableDropdownComp, 'getInitValueFromModel').and.returnValue(lookup$);
+      const control = scrollableDropdownComp.group.get('dropdown');
+      scrollableDropdownComp.model.valueChanges.subscribe((value) => control.setValue(value));
+
+      (scrollableDropdownComp.model.parent as DynamicComplexModel).value = 'euFunds;1;EC;Project;info:eu-repo/1';
+      scrollableDropdownComp.onSelect(FUNDING_TYPE_OPTIONS[2]);
+      code.value = '67890';
+      lookup$.next({ display: DEFAULT_EU_DISPLAY_VALUE });
+      scrollableDropdownComp.onSelect(FUNDING_TYPE_OPTIONS[1]);
+
+      expect(code.value).toEqual('');
     });
 
     it('should clear the code when the funding type changes to EU', () => {
