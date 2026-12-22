@@ -106,6 +106,10 @@ export class ThumbnailComponent implements OnChanges {
       } else {
         this.setSrc(this.defaultImage);
       }
+    } else {
+      // The server loads no image, but it can render the placeholder the browser will show,
+      // so hydration keeps it instead of swapping out the loading animation
+      this.setSrc(hasNoValue(this.contentHref) && hasNoValue(this.defaultImage) ? null : undefined);
     }
   }
 

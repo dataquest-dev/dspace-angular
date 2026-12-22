@@ -1,7 +1,8 @@
 <!-- CLARIN/LINDAT (production parity): the comcol landing is a plain item list - no search
      form or 'Search Results' heading, and items render with the standard list element
      (context Any) instead of the search-page CLARIN boxes. The explicit /search sub-route
-     keeps the query box (searchEnabled route data). -->
+     keeps the query box (searchEnabled route data). The list is rendered on the server, so the
+     footer does not jump when the browser loads it. -->
 <ds-search
   [configuration]="(comcol$ | async)?.type"
   [context]="comcolContext"
@@ -9,5 +10,6 @@
   [showSidebar]="showSidebar$ | async"
   [showScopeSelector]="false"
   [hideScopeInUrl]="true"
+  [renderOnServerSide]="true"
   [scope]="(comcol$ | async)?.id">
 </ds-search>

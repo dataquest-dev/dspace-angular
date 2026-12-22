@@ -51,7 +51,7 @@
               <span class="item-list-authors">
                 @for (author of allMetadataValues(['dc.contributor.author', 'dc.creator', 'dc.contributor.*']); track author; let last = $last) {
                   <span>
-                    <span [innerHTML]="author"><span [innerHTML]="author"></span></span>
+                    <span [innerHTML]="author"></span>
                     @if (!last) {
                       <span>; </span>
                     }
