@@ -26,6 +26,13 @@ describe('DynamicComplexModel', () => {
       .toEqual(['nationalFunds', longCode, 'AT funder']);
   });
 
+  it('should clear every part that a shorter value does not have', () => {
+    model.value = 'nationalFunds;code;funder';
+    model.value = 'ownFunds';
+
+    expect(model.group.map((input: DsDynamicInputModel) => (input.value as any)?.value)).toEqual(['ownFunds', undefined, undefined]);
+  });
+
   it('should ignore parts that have no input', () => {
     model.value = 'nationalFunds;code;funder;project;rest';
 

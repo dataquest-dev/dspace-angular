@@ -180,6 +180,16 @@ export class DsDynamicAutocompleteComponent extends DsDynamicTagComponent implem
   }
 
   /**
+   * This input has no tags, so Enter and a comma must not create one as in the tag input.
+   */
+  onKeyUp(event) {
+    if (event.key === 'Enter' || event.key === ',') {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
+
+  /**
    * Click outside. Dispatch only a changed value: a change of some fields saves the section,
    * and a save can rebuild the form while the user types in another field.
    * @param event

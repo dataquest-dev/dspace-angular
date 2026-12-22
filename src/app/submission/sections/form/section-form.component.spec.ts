@@ -36,6 +36,7 @@ import { JsonPatchOperationPathCombiner } from '../../../core/json-patch/builder
 import { WorkflowItem } from '../../../core/submission/models/workflowitem.model';
 import { WorkspaceItem } from '../../../core/submission/models/workspaceitem.model';
 import { SubmissionObjectDataService } from '../../../core/submission/submission-object-data.service';
+import { AUTHOR_METADATA_FIELD_NAME } from '../../../shared/form/builder/ds-dynamic-form-ui/models/clarin-name.model';
 import { DsDynamicInputModel } from '../../../shared/form/builder/ds-dynamic-form-ui/models/ds-dynamic-input.model';
 import { DynamicRowGroupModel } from '../../../shared/form/builder/ds-dynamic-form-ui/models/ds-dynamic-row-group-model';
 import { FormBuilderService } from '../../../shared/form/builder/form-builder.service';
@@ -808,6 +809,21 @@ describe('SubmissionSectionFormComponent test suite', () => {
       comp.onFocus(dynamicFormControlEvent);
       expect(compAsAny.previousValue.path).toEqual(['test', 'path']);
       expect(compAsAny.previousValue.value).toEqual(new FormFieldMetadataValueObject('form value test'));
+    });
+
+    it('should know the stored author when it is changed again without a new focus', () => {
+      const author = new FormFieldMetadataValueObject('Smith, John');
+      comp.sectionData.data = {};
+      formBuilderService.getPath.and.returnValue(['author', '0']);
+      formOperationsService.getFieldPathSegmentedFromChangeEvent.and.returnValue(AUTHOR_METADATA_FIELD_NAME);
+      formOperationsService.getFieldValueFromChangeEvent.and.returnValue(author);
+      // the operations service forgets the previous value after every change
+      formOperationsService.dispatchOperationsFromEvent.and.callFake((path, event, previousValue) => previousValue.delete());
+
+      comp.onChange(dynamicFormControlEvent);
+
+      expect(compAsAny.previousValue.path).toEqual(['author', '0']);
+      expect(compAsAny.previousValue.value).toEqual(author);
     });
 
     it('should call dispatchOperationsFromEvent on form remove event', () => {

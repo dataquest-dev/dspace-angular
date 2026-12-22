@@ -131,17 +131,18 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
       }
     }
 
-    result.pipe(take(1)).subscribe(resultValue => {
-      const fundingType = this.normalizeFundingType(resultValue);
-      if (init || fundingType === this.fundingType) {
-        return;
-      }
-      this.setFundingType(fundingType);
-      // The value of the whole sponsor fills the other inputs too
-      if (!isSetByGroup) {
-        this.cleanSponsorInputs(fundingType, parent);
-      }
-    });
+    if (isSetByGroup) {
+      // The value of the whole sponsor fills the other inputs too. The label is loaded later, only to be shown.
+      this.setFundingType(this.normalizeFundingType(this.model.value));
+    } else if (!init) {
+      result.pipe(take(1)).subscribe(resultValue => {
+        const fundingType = this.normalizeFundingType(resultValue);
+        if (fundingType !== this.fundingType) {
+          this.setFundingType(fundingType);
+          this.cleanSponsorInputs(fundingType, parent);
+        }
+      });
+    }
 
     this.currentValue = result;
   }

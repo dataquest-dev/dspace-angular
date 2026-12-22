@@ -507,6 +507,11 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
     const isTypeBindField = this.formBuilderService.getTypeFieldValues()
       .some((typeValue) => typeValue === metadata.replace(/\./g, '_'));
     const isSponsorOrAuthor = [SPONSOR_METADATA_NAME, AUTHOR_METADATA_FIELD_NAME].includes(metadata);
+    if (isSponsorOrAuthor) {
+      // The input keeps the focus after a suggestion is picked, so no focus event remembers the value for the next
+      // change. Without it, that change would be added instead of replaced, and the other authors would be lost.
+      this.onFocus(event);
+    }
     if (isTypeBindField || isSponsorOrAuthor) {
       this.submissionService.dispatchSaveSection(this.submissionId, this.sectionData.id);
     }

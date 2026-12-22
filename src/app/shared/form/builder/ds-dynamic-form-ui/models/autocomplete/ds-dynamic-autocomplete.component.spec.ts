@@ -281,6 +281,20 @@ describe('DsDynamicAutocompleteComponent test suite', () => {
       expect(autComp.change.emit).toHaveBeenCalled();
     }));
 
+    it('should not change the value when Enter or a comma is typed', () => {
+      const emit = spyOn(autComp.change, 'emit');
+      const updateModel = spyOn(autComp, 'updateModel');
+
+      ['', 'Smith'].forEach((text) => ['Enter', ','].forEach((key) => {
+        autComp.currentValue = text;
+        expect(() => autComp.onKeyUp(new KeyboardEvent('keyup', { key }))).not.toThrow();
+        expect(autComp.currentValue).toEqual(text);
+      }));
+
+      expect(updateModel).not.toHaveBeenCalled();
+      expect(emit).not.toHaveBeenCalled();
+    });
+
     it('should store numeric zero when a suggestion displays Zero', () => {
       const event = { item: Object.assign(new VocabularyEntry(), { value: 0, display: 'Zero' }), preventDefault: () => undefined };
 

@@ -120,13 +120,9 @@ export class DynamicComplexModel extends DynamicConcatModel {
     values = values.filter(v => v);
 
     this.isSettingValue = true;
-    // A part without an input cannot be shown
-    values.slice(0, this.group.length).forEach((val, index) =>  {
-      if (val.value) {
-        (this.get(index) as DsDynamicInputModel).value = val;
-      } else if (hasValue((this.get(index) as DsDynamicInputModel))) {
-        (this.get(index) as DsDynamicInputModel).value = undefined;
-      }
+    // A part without an input cannot be shown, and an input without a part is cleared
+    this.group.forEach((input: DsDynamicInputModel, index) => {
+      input.value = values[index]?.value ? values[index] : undefined;
     });
     // Show the EU identifier of a sponsor only if the funding type is `EU`
     if (this.name === SPONSOR_METADATA_NAME && hasValue(this.get(EU_IDENTIFIER_INDEX))) {
