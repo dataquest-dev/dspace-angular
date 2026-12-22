@@ -2,10 +2,7 @@ import { CommonModule } from '@angular/common';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import {
   ComponentFixture,
-  discardPeriodicTasks,
-  fakeAsync,
   TestBed,
-  tick,
 } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -255,71 +252,64 @@ describe('HandleTableComponent', () => {
     expect((component as HandleTableComponent).handlesRD$.value.payload.page).toEqual([otherMockHandle]);
   });
 
-  it('should not load the table again when a check after a delete answers after the component is destroyed', fakeAsync(() => {
-    const check$ = new Subject<RemoteData<PaginatedList<Handle>>>();
-    component.ngOnInit();
-    (handleDataService.findAll as jasmine.Spy).and.returnValue(check$);
-    component.refreshTableAfterDelete(selectedHandleId);
-    tick(250);
-    const loadTable = spyOn(component, 'getAllHandles');
-    (handleDataService.findAll as jasmine.Spy).calls.reset();
+  describe('while a handle is being deleted', () => {
+    let request$: Subject<any>;
+    let loadTable: jasmine.Spy;
 
-    component.ngOnDestroy();
-    check$.next(createSuccessfulRemoteDataObject(buildPaginatedList(new PageInfo(), [otherMockHandle])));
-    tick(1000);
+    beforeEach(() => {
+      request$ = new Subject<any>();
+      (requestService.getByUUID as jasmine.Spy).and.returnValue(request$);
+      component.ngOnInit();
+      loadTable = spyOn(component, 'getAllHandles');
+      component.switchSelectedHandle(selectedHandleId);
+      component.deleteHandles();
+    });
 
-    expect(loadTable).not.toHaveBeenCalled();
-    expect(handleDataService.findAll).not.toHaveBeenCalled();
-    discardPeriodicTasks();
-  }));
+    it('should load the table and report the result once, only after the server deleted the handle', () => {
+      request$.next(undefined);
+      expect(loadTable).not.toHaveBeenCalled();
+      expect(component.selectedHandle).toBe(selectedHandleId);
 
-  it('should reload the table once and keep the handle unselected when two checks after a delete overlap', fakeAsync(() => {
-    const checks$ = [new Subject<RemoteData<PaginatedList<Handle>>>(), new Subject<RemoteData<PaginatedList<Handle>>>()];
-    const withoutDeleted = createSuccessfulRemoteDataObject(buildPaginatedList(new PageInfo(), [otherMockHandle]));
-    component.ngOnInit();
-    component.switchSelectedHandle(selectedHandleId);
-    (handleDataService.findAll as jasmine.Spy).and.returnValues(...checks$);
-    const loadTable = spyOn(component, 'getAllHandles');
-    spyOn((component as any).cdr, 'detectChanges');
-    component.refreshTableAfterDelete(selectedHandleId);
-    tick(500);
+      request$.next({ response: { statusCode: 204 } });
+      request$.next({ response: { statusCode: 204 } });
 
-    checks$.forEach((check$) => check$.next(withoutDeleted));
+      expect(loadTable).toHaveBeenCalledTimes(1);
+      expect(notificationService.success).toHaveBeenCalledTimes(1);
+      expect(component.selectedHandle).toBeNull();
+    });
 
-    expect(component.selectedHandle).toBeNull();
-    expect(loadTable).toHaveBeenCalledTimes(1);
-    discardPeriodicTasks();
-  }));
+    it('should keep the rows and the selection when the delete fails', () => {
+      request$.next({ response: { statusCode: 500, errorMessage: 'error' } });
 
-  it('should report the result of a delete only once', () => {
-    const request$ = new Subject<any>();
-    (requestService.getByUUID as jasmine.Spy).and.returnValue(request$);
-    spyOn(component, 'refreshTableAfterDelete');
-    const success = notificationService.success;
-    component.ngOnInit();
-    component.switchSelectedHandle(selectedHandleId);
-    component.deleteHandles();
+      expect(loadTable).not.toHaveBeenCalled();
+      expect(notificationService.error).toHaveBeenCalledTimes(1);
+      expect(component.selectedHandle).toBe(selectedHandleId);
+      expect(component.isLoading).toBeFalse();
+    });
 
-    request$.next(undefined);
-    expect(success).not.toHaveBeenCalled();
-    request$.next({ response: { statusCode: 204 } });
-    request$.next({ response: { statusCode: 204 } });
+    it('should not send another delete before the first one ends', () => {
+      component.deleteHandles();
+      expect(requestService.send).toHaveBeenCalledTimes(1);
 
-    expect(success).toHaveBeenCalledTimes(1);
-  });
+      request$.next({ response: { statusCode: 500, errorMessage: 'error' } });
+      component.deleteHandles();
 
-  it('should stop waiting for the result of a delete when the page is left', () => {
-    const request$ = new Subject<any>();
-    (requestService.getByUUID as jasmine.Spy).and.returnValue(request$);
-    spyOn(component, 'refreshTableAfterDelete');
-    component.ngOnInit();
-    component.switchSelectedHandle(selectedHandleId);
-    component.deleteHandles();
-    expect(request$.observed).toBeTrue();
+      expect(requestService.send).toHaveBeenCalledTimes(2);
+    });
 
-    component.ngOnDestroy();
+    it('should keep a handle that was selected in the meantime', () => {
+      component.switchSelectedHandle(otherHandleId);
 
-    expect(request$.observed).toBeFalse();
+      request$.next({ response: { statusCode: 204 } });
+
+      expect(component.selectedHandle).toBe(otherHandleId);
+    });
+
+    it('should not load the table when the page is left', () => {
+      component.ngOnDestroy();
+
+      expect(request$.observed).toBeFalse();
+    });
   });
 
   it('should not allow to have two or more selected handles', () => {
@@ -368,19 +358,14 @@ describe('HandleTableComponent', () => {
   });
 
   it('should delete selected handle', () => {
-    spyOn((component as HandleTableComponent), 'refreshTableAfterDelete');
-
     (component as HandleTableComponent).ngOnInit();
     (component as HandleTableComponent).switchSelectedHandle(selectedHandleId);
     (component as HandleTableComponent).deleteHandles();
 
     expect((component as any).requestService.send).toHaveBeenCalled();
-    expect((component as HandleTableComponent).refreshTableAfterDelete).toHaveBeenCalled();
   });
 
   it('should delete only the selected handle and no other handle on the page', () => {
-    spyOn((component as HandleTableComponent), 'refreshTableAfterDelete');
-
     (component as HandleTableComponent).ngOnInit();
     (component as HandleTableComponent).switchSelectedHandle(selectedHandleId);
     (component as HandleTableComponent).deleteHandles();
@@ -388,13 +373,9 @@ describe('HandleTableComponent', () => {
     const sendSpy = (component as any).requestService.send;
     expect(sendSpy).toHaveBeenCalledTimes(1);
     expect(sendSpy.calls.mostRecent().args[0].href).toBe(mockHandle._links.self.href);
-    expect((component as HandleTableComponent).refreshTableAfterDelete).toHaveBeenCalledTimes(1);
-    expect((component as HandleTableComponent).refreshTableAfterDelete).toHaveBeenCalledWith(selectedHandleId);
   });
 
   it('should delete the selected handle when it is not the first row on the page', () => {
-    spyOn((component as HandleTableComponent), 'refreshTableAfterDelete');
-
     (component as HandleTableComponent).ngOnInit();
     (component as HandleTableComponent).switchSelectedHandle(otherHandleId);
     (component as HandleTableComponent).deleteHandles();
@@ -402,8 +383,6 @@ describe('HandleTableComponent', () => {
     const sendSpy = (component as any).requestService.send;
     expect(sendSpy).toHaveBeenCalledTimes(1);
     expect(sendSpy.calls.mostRecent().args[0].href).toBe(otherMockHandle._links.self.href);
-    expect((component as HandleTableComponent).refreshTableAfterDelete).toHaveBeenCalledTimes(1);
-    expect((component as HandleTableComponent).refreshTableAfterDelete).toHaveBeenCalledWith(otherHandleId);
   });
 
   it('should redirect only for the selected handle and no other handle on the page', () => {

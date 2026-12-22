@@ -1,6 +1,5 @@
 import { CommonModule } from '@angular/common';
 import {
-  ChangeDetectorRef,
   Component,
   OnDestroy,
   OnInit,
@@ -45,10 +44,7 @@ import {
 } from '../../core/handle/handle.resource-type';
 import { HandleResourceTypeIdSerializer } from '../../core/handle/HandleResourceTypeIdserializer';
 import { PaginationService } from '../../core/pagination/pagination.service';
-import {
-  getFirstSucceededRemoteData,
-  getRemoteDataPayload,
-} from '../../core/shared/operators';
+import { getFirstSucceededRemoteData } from '../../core/shared/operators';
 import { getEntityPageRoute } from '../../item-page/item-page-routing-paths';
 import { BtnDisabledDirective } from '../../shared/btn-disabled.directive';
 import {
@@ -99,7 +95,6 @@ export class HandleTableComponent implements OnInit, OnDestroy {
               private paginationService: PaginationService,
               public router: Router,
               private requestService: RequestService,
-              private cdr: ChangeDetectorRef,
               private translateService: TranslateService,
               private notificationsService: NotificationsService) {
   }
@@ -181,9 +176,14 @@ export class HandleTableComponent implements OnInit, OnDestroy {
   private handlesSub: Subscription;
 
   /**
-   * The running checks after a delete. They stop with the component, so a late answer cannot load the table again.
+   * Whether the server is deleting a handle. Another delete must wait until it answers.
    */
-  private deleteChecksSub = new Subscription();
+  isDeleting = false;
+
+  /**
+   * The wait for the answer of a delete. It stops with the component.
+   */
+  private deleteSub: Subscription;
 
   ngOnInit(): void {
     this.handleRoute = getHandleTableModulePath();
@@ -198,7 +198,7 @@ export class HandleTableComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.handlesSub?.unsubscribe();
-    this.deleteChecksSub.unsubscribe();
+    this.deleteSub?.unsubscribe();
   }
 
   /**
@@ -313,109 +313,38 @@ export class HandleTableComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Delete selected handle
+   * Delete the selected handle. The server answers after the handle is deleted, so the table is loaded then.
    */
   deleteHandles() {
-    // check if is selected some handle
-    if (isEmpty(this.selectedHandle)) {
+    const deletedHandle = this.handlesRD$.value?.payload?.page.find((handle) => handle.id === this.selectedHandle);
+    if (isEmpty(deletedHandle) || this.isDeleting) {
       return;
     }
 
-    let requestId = '';
-    // delete handle
-    this.handlesRD$.pipe(
-      // take just one value from subscription because if is the subscription active this code runs after every
-      // this.handleRD$ update
-      take(1),
-    ).subscribe((handleRD) => {
-      handleRD.payload.page.forEach(handle => {
-        if (handle.id === this.selectedHandle) {
-          requestId = this.requestService.generateRequestId();
-          const deleteRequest = new DeleteRequest(requestId, handle._links.self.href);
-          // call delete request
-          this.requestService.send(deleteRequest);
-          // unselect deleted handle
-          this.refreshTableAfterDelete(handle.id);
-        }
-      });
-    });
-
-    // check response
-    this.deleteChecksSub.add(this.requestService.getByUUID(requestId)
-      .pipe(
-        // wait for the response, the request emits also before it and after it
-        filter(info => isNotEmpty(info?.response?.statusCode)),
-        take(1),
-      )
-      .subscribe(info => {
-        if (info.response.statusCode.toString().startsWith(SUCCESSFUL_RESPONSE_START_CHAR)) {
-          this.notificationsService.success(null, this.translateService.get('handle-table.delete-handle.notify.successful'));
-        } else {
-          // write error in the notification
-          // compose error message with message definition and server error
-          let errorMessage = '';
-          this.translateService.get('handle-table.delete-handle.notify.error').pipe(
-            take(1),
-          ).subscribe( message => {
-            errorMessage = message + ': ' + info.response.errorMessage;
-          });
-
-          this.notificationsService.error(null, errorMessage);
-        }
-      }));
-  }
-
-  /**
-   * Deleted handle must be removed from the table. Wait for removing the handle from the server and then load
-   * the handles again.
-   * @param deletedHandleId
-   */
-  public refreshTableAfterDelete(deletedHandleId) {
-    let counter = 0;
-    // The timeout for checking if the handle was daleted in the database
-    // The timeout is set to 20 seconds by default.
-    const refreshTimeout = 20;
-
+    this.isDeleting = true;
     this.isLoading = true;
-    // All checks of this delete. The first one that finds the handle removed stops the others.
-    const checksSub = new Subscription();
-    this.deleteChecksSub.add(checksSub);
-    const interval = setInterval( () => {
-      let isHandleInTable = false;
-      // Load handle from the DB
-      checksSub.add(this.handleDataService.findAll( {
-        currentPage: this.options.currentPage,
-        elementsPerPage: this.options.pageSize,
-      }, false,
-      ).pipe(
-        getFirstSucceededRemoteData(),
-        getRemoteDataPayload(),
-      ).subscribe(handles => {
-        // check if the handle is in the table data
-        if (handles.page.some(handle => handle.id === deletedHandleId)) {
-          isHandleInTable = true;
-        }
+    const requestId = this.requestService.generateRequestId();
+    this.requestService.send(new DeleteRequest(requestId, deletedHandle._links.self.href));
 
-        // reload table if the handle was removed from the database
-        if (!isHandleInTable) {
-          checksSub.unsubscribe();
-          if (this.selectedHandle === deletedHandleId) {
-            this.selectedHandle = null;
-          }
-          this.getAllHandles();
-          this.cdr.detectChanges();
+    this.deleteSub = this.requestService.getByUUID(requestId).pipe(
+      // wait for the response, the request emits also before it and after it
+      filter(info => isNotEmpty(info?.response?.statusCode)),
+      take(1),
+    ).subscribe(info => {
+      this.isDeleting = false;
+      if (info.response.statusCode.toString().startsWith(SUCCESSFUL_RESPONSE_START_CHAR)) {
+        this.notificationsService.success(null, this.translateService.get('handle-table.delete-handle.notify.successful'));
+        if (this.selectedHandle === deletedHandle.id) {
+          this.selectedHandle = null;
         }
-      }));
-
-      // Clear interval after 20s timeout
-      if (counter === ( refreshTimeout * 1000 ) / 250) {
+        this.getAllHandles();
+      } else {
         this.isLoading = false;
-        this.cdr.detectChanges();
-        checksSub.unsubscribe();
+        // compose error message with message definition and server error
+        const errorMessage = this.translateService.instant('handle-table.delete-handle.notify.error') + ': ' + info.response.errorMessage;
+        this.notificationsService.error(null, errorMessage);
       }
-      counter++;
-    }, 250 );
-    checksSub.add(() => clearInterval(interval));
+    });
   }
 
   /**
