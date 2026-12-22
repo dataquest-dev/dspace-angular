@@ -88,7 +88,10 @@ export class DynamicClarinNameModel extends DynamicConcatModel {
     if (hasNoValue(tempValue)) {
       tempValue = '';
     }
-    const values: any[] = [...tempValue.split(this.separator).map((part) => part.trim()), null].map((v) =>
+    // Only the last comma separates the first name, so a last name with a suffix stays whole, e.g. `Smith, Jr., John`
+    const lastSeparator = tempValue.lastIndexOf(this.separator);
+    const parts = lastSeparator < 0 ? [tempValue] : [tempValue.slice(0, lastSeparator), tempValue.slice(lastSeparator + 1)];
+    const values: any[] = [...parts.map((part) => part.trim()), null].map((v) =>
       Object.assign(new FormFieldMetadataValueObject(), value, { display: v, value: v }));
 
     if (values[0].value) {

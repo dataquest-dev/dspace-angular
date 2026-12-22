@@ -40,6 +40,11 @@ export type DynamicComplexModelConfig = DynamicConcatModelConfig;
  */
 export class DynamicComplexModel extends DynamicConcatModel {
 
+  /**
+   * True while the value of the whole group is written into its inputs, so an input can tell it from a change by the user.
+   */
+  isSettingValue = false;
+
   constructor(config: DynamicComplexModelConfig, layout?: DynamicFormControlLayout) {
     super(config, layout);
     this.separator = SEPARATOR;
@@ -114,21 +119,20 @@ export class DynamicComplexModel extends DynamicConcatModel {
     // remove undefined values
     values = values.filter(v => v);
 
-    values.forEach((val, index) =>  {
+    this.isSettingValue = true;
+    // A part without an input cannot be shown
+    values.slice(0, this.group.length).forEach((val, index) =>  {
       if (val.value) {
         (this.get(index) as DsDynamicInputModel).value = val;
-        // for `local.sponsor` input field
-        if (this.name === SPONSOR_METADATA_NAME) {
-          // if funding type is `EU`
-          if (index === FUNDING_TYPE_INDEX && DEFAULT_EU_FUNDING_TYPES.includes(val.value)) {
-            // Show EU identifier input field
-            (this.get(EU_IDENTIFIER_INDEX) as DsDynamicInputModel).hidden = false;
-          }
-        }
       } else if (hasValue((this.get(index) as DsDynamicInputModel))) {
         (this.get(index) as DsDynamicInputModel).value = undefined;
       }
     });
+    // Show the EU identifier of a sponsor only if the funding type is `EU`
+    if (this.name === SPONSOR_METADATA_NAME && hasValue(this.get(EU_IDENTIFIER_INDEX))) {
+      (this.get(EU_IDENTIFIER_INDEX) as DsDynamicInputModel).hidden = !DEFAULT_EU_FUNDING_TYPES.includes(values[FUNDING_TYPE_INDEX].value);
+    }
+    this.isSettingValue = false;
   }
 
   /**

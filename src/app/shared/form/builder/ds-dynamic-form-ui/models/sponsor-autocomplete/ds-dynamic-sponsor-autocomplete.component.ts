@@ -55,6 +55,7 @@ import { DsDynamicAutocompleteComponent } from '../autocomplete/ds-dynamic-autoc
 import { AUTOCOMPLETE_COMPLEX_PREFIX } from '../autocomplete/ds-dynamic-autocomplete.model';
 import { DsDynamicAutocompleteService } from '../autocomplete/ds-dynamic-autocomplete.service';
 import {
+  DynamicComplexModel,
   EU_PROJECT_PREFIX,
   SEPARATOR,
   SPONSOR_METADATA_NAME,
@@ -100,9 +101,9 @@ export class DsDynamicSponsorAutocompleteComponent extends DsDynamicAutocomplete
 
   ngOnInit(): void {
     super.ngOnInit();
-    // a change of the funding type clears the model, the text must go too
-    this.clearedSub = this.model.valueChanges.pipe(filter((value) => isEmpty(value)))
-      .subscribe(() => this.setCurrentValue(''));
+    // A change of the funding type clears the model and a picked suggestion fills all inputs. The text must follow.
+    this.clearedSub = this.model.valueChanges.pipe(filter((value) => isEmpty(value) || this.pickedGroup?.isSettingValue))
+      .subscribe((value) => this.setCurrentValue(value));
   }
 
   ngOnDestroy(): void {
@@ -121,6 +122,10 @@ export class DsDynamicSponsorAutocompleteComponent extends DsDynamicAutocomplete
     }
   }
 
+  protected get pickedGroup(): DynamicComplexModel {
+    return this.model.parent instanceof DynamicComplexModel ? this.model.parent : null;
+  }
+
   /**
    * From suggestion update model: 1. openAIRE -> compose input from suggestion value,
    *                               2. metadata suggestion -> update as suggestion value.
@@ -134,6 +139,10 @@ export class DsDynamicSponsorAutocompleteComponent extends DsDynamicAutocomplete
     } else {
       // VocabularyEntry
       newValue = AUTOCOMPLETE_COMPLEX_PREFIX + SEPARATOR + updateValue.value;
+    }
+    if (this.pickedGroup) {
+      this.updateGroup(newValue.replace(AUTOCOMPLETE_COMPLEX_PREFIX + SEPARATOR, ''));
+      return;
     }
     this.dispatchUpdate(newValue);
   }
@@ -297,6 +306,6 @@ export class DsDynamicSponsorAutocompleteComponent extends DsDynamicAutocomplete
    * wrong separation.
    */
   private replaceSeparatorValue(value, replacement) {
-    return value.replace(SEPARATOR, replacement);
+    return value.split(SEPARATOR).join(replacement);
   }
 }

@@ -213,6 +213,21 @@ describe('Dynamic Dynamic Sponsor Scrollable Dropdown component', () => {
       expect(code.value).toEqual('12345');
     });
 
+    it('should keep all inputs when the value of the whole sponsor is set with another funding type', () => {
+      initWithFundingType(FUNDING_TYPE_OPTIONS[2]);
+      const sponsor = scrollableDropdownComp.model.parent as DynamicComplexModel;
+      const control = scrollableDropdownComp.group.get('dropdown');
+      // the container of the input copies the value of the model to the control
+      scrollableDropdownComp.model.valueChanges.subscribe((value) => control.setValue(value));
+      const parts = () => sponsor.group.map((input: any) => input.value?.value);
+
+      sponsor.value = 'euFunds;1;EC;Project;info:eu-repo/1';
+      expect(parts()).toEqual(['euFunds', '1', 'EC', 'Project', 'info:eu-repo/1']);
+
+      sponsor.value = 'N/A;2;Funder;Other';
+      expect(parts()).toEqual(['N/A', '2', 'Funder', 'Other', undefined]);
+    });
+
     it('should clear the code when the funding type changes to EU', () => {
       initWithFundingType(FUNDING_TYPE_OPTIONS[2]);
       expect(code.value).toEqual('12345');

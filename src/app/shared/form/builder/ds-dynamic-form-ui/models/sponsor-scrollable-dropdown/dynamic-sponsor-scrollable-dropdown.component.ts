@@ -114,8 +114,10 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
    */
   setCurrentValue(value: any, init = false): void {
     let result: Observable<string>;
+    const parent: unknown = this.model?.parent;
+    const isSetByGroup = parent instanceof DynamicComplexModel && parent.isSettingValue;
 
-    if (init) {
+    if (init || isSetByGroup) {
       result = this.getInitValueFromModel().pipe(
         map((formValue: FormFieldMetadataValueObject) => formValue.display),
       );
@@ -135,7 +137,10 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
         return;
       }
       this.setFundingType(fundingType);
-      this.cleanSponsorInputs(fundingType, this.model?.parent);
+      // The value of the whole sponsor fills the other inputs too
+      if (!isSetByGroup) {
+        this.cleanSponsorInputs(fundingType, parent);
+      }
     });
 
     this.currentValue = result;
