@@ -1,5 +1,28 @@
+# The address of your REST API
 rest:
-  ssl: true
-  host: sandbox.dspace.org
-  port: 443
+  ssl: false
+  host: localhost
+  port: 8080
   nameSpace: /server
+
+# Keep more server-rendered pages in memory (the defaults are 1000 for bots and 0 for anonymous users).
+# Each UI process has its own cache. One item page takes about 1.5 MB of memory.
+cache:
+  serverSide:
+    botCache:
+      max: 2000
+    anonymousCache:
+      max: 200
+
+# This list replaces the default one, which has 32 active languages
+languages:
+  - code: en
+    label: English
+    active: true
+  - code: cs
+    label: Čeština
+    active: true
+
+# The Matomo custom dimension for the item handle (0 = the handle is not sent)
+matomo:
+  dimensionId: 1
