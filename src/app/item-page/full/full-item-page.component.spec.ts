@@ -591,9 +591,9 @@ describe('FullItemPageComponent', () => {
         comp.ngOnInit();
       });
 
-      it('should navigate to /mydspace when reloadedObject is provided', () => {
+      it('should navigate to the workflow tasks when reloadedObject is provided', () => {
         comp.onWorkflowActionCompleted({ id: 'reloaded-1' });
-        expect(navigateSpy).toHaveBeenCalledWith(['/mydspace']);
+        expect(navigateSpy).toHaveBeenCalledWith(['/mydspace'], { queryParams: { configuration: 'workflow' } });
       });
 
       it('should not navigate when reloadedObject is null', () => {

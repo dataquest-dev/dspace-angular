@@ -152,6 +152,21 @@ describe('GeospatialMapComponent', () => {
       expect(layerCount).toEqual(6);
     });
 
+    it('search results map should sanitize the item title in the tooltip', () => {
+      component.mapInfo[0].points = [
+        { latitude: 32, longitude: -2, url: 'test url 1', title: 'Title <img src="x" onerror="void 0">' },
+      ];
+      component.ngOnInit();
+      component.ngAfterViewInit();
+      const tooltips = [];
+      component.leafletMap.eachLayer((layer) => {
+        if (layer.getTooltip?.()) {
+          tooltips.push(layer.getTooltip().getContent());
+        }
+      });
+      expect(tooltips).toEqual(['Title <img src="x">']);
+    });
+
   });
 
   describe('GeospatialMapComponent for browse facets', () => {

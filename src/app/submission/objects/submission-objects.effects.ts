@@ -10,14 +10,17 @@ import findKey from 'lodash/findKey';
 import isEqual from 'lodash/isEqual';
 import union from 'lodash/union';
 import {
+  AsyncSubject,
   from as observableFrom,
   Observable,
   of,
 } from 'rxjs';
 import {
   catchError,
-  concatMap,
+  exhaustMap,
   filter,
+  finalize,
+  groupBy,
   map,
   mergeMap,
   switchMap,
@@ -30,7 +33,10 @@ import { environment } from '../../../environments/environment';
 import { RemoteData } from '../../core/data/remote-data';
 import { jsonPatchOperationsByResourceType } from '../../core/json-patch/selectors';
 import { Item } from '../../core/shared/item.model';
-import { getFirstSucceededRemoteDataPayload } from '../../core/shared/operators';
+import {
+  getFirstCompletedRemoteData,
+  getFirstSucceededRemoteDataPayload,
+} from '../../core/shared/operators';
 import { SubmissionObject } from '../../core/submission/models/submission-object.model';
 import { WorkflowItem } from '../../core/submission/models/workflowitem.model';
 import { WorkspaceItem } from '../../core/submission/models/workspaceitem.model';
@@ -161,11 +167,12 @@ export class SubmissionObjectEffects {
    */
   saveSubmission$ = createEffect(() => this.actions$.pipe(
     ofType(SubmissionObjectActionTypes.SAVE_SUBMISSION_FORM),
-    concatMap((action: SaveSubmissionFormAction) => {
-      return this.operationsService.jsonPatchByResourceType(
+    mergeMap((action: SaveSubmissionFormAction) => {
+      return this.inQueue(action.payload.submissionId, () => this.operationsService.jsonPatchByResourceType(
         this.submissionService.getSubmissionObjectLinkName(),
         action.payload.submissionId,
-        'sections').pipe(
+        'sections')).pipe(
+        tap((response: SubmissionObject[]) => this.keepAnswer(action.payload.submissionId, response)),
         map((response: SubmissionObject[]) => new SaveSubmissionFormSuccessAction(action.payload.submissionId, response, action.payload.isManual, action.payload.isManual)),
         catchError(() => of(new SaveSubmissionFormErrorAction(action.payload.submissionId))));
     })));
@@ -175,11 +182,12 @@ export class SubmissionObjectEffects {
    */
   saveForLaterSubmission$ = createEffect(() => this.actions$.pipe(
     ofType(SubmissionObjectActionTypes.SAVE_FOR_LATER_SUBMISSION_FORM),
-    concatMap((action: SaveForLaterSubmissionFormAction) => {
-      return this.operationsService.jsonPatchByResourceType(
+    mergeMap((action: SaveForLaterSubmissionFormAction) => {
+      return this.inQueue(action.payload.submissionId, () => this.operationsService.jsonPatchByResourceType(
         this.submissionService.getSubmissionObjectLinkName(),
         action.payload.submissionId,
-        'sections').pipe(
+        'sections')).pipe(
+        tap((response: SubmissionObject[]) => this.keepAnswer(action.payload.submissionId, response)),
         map((response: SubmissionObject[]) => new SaveForLaterSubmissionFormSuccessAction(action.payload.submissionId, response)),
         catchError(() => of(new SaveSubmissionFormErrorAction(action.payload.submissionId))));
     })));
@@ -216,26 +224,23 @@ export class SubmissionObjectEffects {
   saveSection$ = createEffect(() => this.actions$.pipe(
     ofType(SubmissionObjectActionTypes.SAVE_SUBMISSION_SECTION_FORM),
     tap((action: SaveSubmissionSectionFormAction) => this.lastSectionSave = action),
-    concatMap((action: SaveSubmissionSectionFormAction) => {
-      return this.store$.pipe(
-        // A patch is not sent while another one is running, so wait until it is done
-        filter((state) => hasNoValue(jsonPatchOperationsByResourceType('sections')(state)?.transactionStartTime)),
-        take(1),
-        // The user may have left this submission in the meantime. The changes that wait now belong to another one
-        filter((state) => hasValue(state.submission?.objects?.[action.payload.submissionId])),
-        mergeMap(() => this.operationsService.jsonPatchByResourceID(
-          this.submissionService.getSubmissionObjectLinkName(),
-          action.payload.submissionId,
-          'sections',
-          action.payload.sectionId)),
+    mergeMap((action: SaveSubmissionSectionFormAction) => {
+      return this.inQueue(action.payload.submissionId, () => this.operationsService.jsonPatchByResourceID(
+        this.submissionService.getSubmissionObjectLinkName(),
+        action.payload.submissionId,
+        'sections',
+        action.payload.sectionId)).pipe(
         // An older save may have sent the changes of this one too. Then this one has no answer of its own
         map((response: SubmissionObject[]) => response ?? this.skippedAnswer),
-        tap((response: SubmissionObject[]) => {
-          const last = this.lastSectionSave;
-          this.skippedAnswer = action !== last && action.payload.submissionId === last.payload.submissionId ? response : null;
-        }),
         // The answer of an older save would put back values that the user changed in the meantime
-        filter(() => action === this.lastSectionSave),
+        filter((response: SubmissionObject[]) => {
+          const isLast = action === this.lastSectionSave;
+          if (isLast) {
+            this.lastSectionSave = null;
+          }
+          this.keepAnswer(action.payload.submissionId, response);
+          return isLast;
+        }),
         map((response: SubmissionObject[]) => new SaveSubmissionSectionFormSuccessAction(action.payload.submissionId, response)),
         catchError(() => {
           this.skippedAnswer = null;
@@ -256,21 +261,30 @@ export class SubmissionObjectEffects {
    */
   saveAndDeposit$ = createEffect(() => this.actions$.pipe(
     ofType(SubmissionObjectActionTypes.SAVE_AND_DEPOSIT_SUBMISSION),
-    withLatestFrom(this.submissionService.hasUnsavedModification()),
-    switchMap(([action, hasUnsavedModification]: [SaveAndDepositSubmissionAction, boolean]) => {
-      let response$: Observable<SubmissionObject[]>;
-      if (hasUnsavedModification) {
-        response$ = this.operationsService.jsonPatchByResourceType(
-          this.submissionService.getSubmissionObjectLinkName(),
-          action.payload.submissionId,
-          'sections') as Observable<SubmissionObject[]>;
-      } else {
-        response$ = this.submissionObjectService.findById(action.payload.submissionId, false, true, followLink('item'), followLink('collection')).pipe(
-          getFirstSucceededRemoteDataPayload(),
-          map((submissionObject: SubmissionObject) => [submissionObject]),
-        );
-      }
-      return response$.pipe(
+    groupBy((action: SaveAndDepositSubmissionAction) => action.payload.submissionId),
+    // Another click on Deposit is ignored while the first one is in progress
+    mergeMap((deposits$) => deposits$.pipe(exhaustMap((action: SaveAndDepositSubmissionAction) => {
+      return this.inQueue(action.payload.submissionId, () => this.submissionService.hasUnsavedModification().pipe(
+        take(1),
+        mergeMap((hasUnsavedModification: boolean) => {
+          if (hasUnsavedModification) {
+            return this.operationsService.jsonPatchByResourceType(
+              this.submissionService.getSubmissionObjectLinkName(),
+              action.payload.submissionId,
+              'sections') as Observable<SubmissionObject[]>;
+          }
+          return this.submissionObjectService.findById(action.payload.submissionId, false, true, followLink('item'), followLink('collection')).pipe(
+            getFirstCompletedRemoteData(),
+            map((submissionObject: RemoteData<SubmissionObject>) => {
+              if (submissionObject.hasFailed) {
+                throw new Error(submissionObject.errorMessage);
+              }
+              return [submissionObject.payload];
+            }),
+          );
+        }),
+      )).pipe(
+        tap((response: SubmissionObject[]) => this.keepAnswer(action.payload.submissionId, response)),
         map((response: SubmissionObject[]) => {
           if (this.canDeposit(response)) {
             return new DepositSubmissionAction(action.payload.submissionId);
@@ -285,7 +299,7 @@ export class SubmissionObjectEffects {
           }
         }),
         catchError(() => of(new SaveSubmissionFormErrorAction(action.payload.submissionId))));
-    })));
+    })))));
 
   /**
    * Dispatch a [DepositSubmissionSuccessAction] or a [DepositSubmissionErrorAction] on error
@@ -388,9 +402,14 @@ export class SubmissionObjectEffects {
   private lastSectionSave: SaveSubmissionSectionFormAction;
 
   /**
-   * The answer of an older section save that was not shown
+   * The last answer of the server, kept while a save of a section waits, see {@link keepAnswer}
    */
   private skippedAnswer: SubmissionObject[] = null;
+
+  /**
+   * Emits when the last save in the queue is done, see {@link inQueue}
+   */
+  private lastInQueue$: Observable<any> = of(null);
 
   constructor(
     private actions$: Actions,
@@ -424,6 +443,36 @@ export class SubmissionObjectEffects {
       });
     }
     return canDeposit;
+  }
+
+  /**
+   * Keep the answer for the section save that still waits. If this save sent its changes too, it gets no answer of its own.
+   */
+  private keepAnswer(submissionId: string, response: SubmissionObject[]) {
+    this.skippedAnswer = this.lastSectionSave?.payload.submissionId === submissionId ? response ?? this.skippedAnswer : null;
+  }
+
+  /**
+   * Run a save when all the saves before it are done. A patch is not sent while another one is running,
+   * and two saves that wait only for the running patch would both send the same changes.
+   */
+  private inQueue<T>(submissionId: string, save: () => Observable<T>): Observable<T> {
+    const previousSave$ = this.lastInQueue$;
+    const done$ = new AsyncSubject<void>();
+    this.lastInQueue$ = done$;
+    return previousSave$.pipe(
+      switchMap(() => this.store$),
+      // Some patches, e.g. of a file, do not use this queue
+      filter((state) => hasNoValue(jsonPatchOperationsByResourceType('sections')(state)?.transactionStartTime)),
+      take(1),
+      // The user may have left this submission in the meantime. The changes that wait now belong to another one
+      filter((state) => hasValue(state.submission?.objects?.[submissionId])),
+      mergeMap(save),
+      finalize(() => {
+        done$.next();
+        done$.complete();
+      }),
+    );
   }
 
   /**

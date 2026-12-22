@@ -64,6 +64,9 @@ A default/demo version of this image is built *automatically*.
 > serves requests for `localhost`, and `robots.txt` and the Google Scholar citation meta tags point at localhost.
 
 
+> All ports are published on `127.0.0.1` only. Set `HOST_IP` in your env file or shell to use another
+> address, e.g. `HOST_IP=0.0.0.0` for all addresses of the machine.
+
 ## To refresh / pull DSpace images from Dockerhub
 ```
 docker compose -f docker/docker-compose.yml pull

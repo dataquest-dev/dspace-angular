@@ -1,10 +1,15 @@
-import { CommonModule } from '@angular/common';
+import {
+  CommonModule,
+  isPlatformServer,
+} from '@angular/common';
 import {
   Component,
+  Inject,
   Input,
   OnChanges,
   OnDestroy,
   OnInit,
+  PLATFORM_ID,
   SimpleChanges,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -15,11 +20,15 @@ import {
   concatMap,
   EMPTY,
   expand,
+  last,
   map,
   Observable,
+  of,
   reduce,
   Subscription,
+  switchMap,
   takeUntil,
+  tap,
 } from 'rxjs';
 
 import { BitstreamDataService } from '../../core/data/bitstream-data.service';
@@ -89,7 +98,7 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
    */
   @Input() itemHandle: string;
 
-  canShowCurlDownload = false;
+  canShowCurlDownload: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
 
   /**
    * Whether the command was recently copied to clipboard
@@ -149,7 +158,8 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
               protected configurationService: ConfigurationDataService,
               protected modalService: NgbModal,
               protected bitstreamDataService: BitstreamDataService,
-              protected bundleDataService: BundleDataService) {
+              protected bundleDataService: BundleDataService,
+              @Inject(PLATFORM_ID) protected platformId: any) {
   }
 
   ngOnInit(): void {
@@ -200,15 +210,28 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
    * because an item can have hundreds of files. Fails when any page fails, a command without some files is wrong.
    */
   private getAllFileNames(): Observable<string[]> {
+    const getBundlePage = (currentPage: number): Observable<PaginatedList<Bundle>> => this.bundleDataService
+      .findAllByItem(this.item, { currentPage, elementsPerPage: MAX_PAGE_SIZE })
+      .pipe(getPayloadOrFail());
     const getPage = (bundle: Bundle, currentPage: number): Observable<PaginatedList<Bitstream>> => this.bitstreamDataService
       .findAllByBundle(bundle, { currentPage, elementsPerPage: MAX_PAGE_SIZE })
       .pipe(getPayloadOrFail());
 
-    return this.bundleDataService.findAllByItem(this.item, { elementsPerPage: MAX_PAGE_SIZE }).pipe(
-      getPayloadOrFail(),
-      concatMap((bundles) => bundles.page.filter((bundle) => bundle.name === 'ORIGINAL')),
+    // An entry removed between two requests shifts another one to a page that was already read.
+    const failOnChangedTotal = <T>(previous: PaginatedList<T>) => tap((next: PaginatedList<T>) => {
+      if (next.totalElements !== previous.totalElements) {
+        throw new Error('The files of the item changed while they were read');
+      }
+    });
+
+    return getBundlePage(1).pipe(
+      expand((bundles) => bundles.currentPage < bundles.totalPages
+        ? getBundlePage(bundles.currentPage + 1).pipe(failOnChangedTotal(bundles)) : EMPTY),
+      reduce((bundles, page) => [...bundles, ...page.page], [] as Bundle[]),
+      concatMap((bundles) => bundles.filter((bundle) => bundle.name === 'ORIGINAL')),
       concatMap((bundle) => getPage(bundle, 1).pipe(
-        expand((files) => files.currentPage < files.totalPages ? getPage(bundle, files.currentPage + 1) : EMPTY),
+        expand((files) => files.currentPage < files.totalPages
+          ? getPage(bundle, files.currentPage + 1).pipe(failOnChangedTotal(files)) : EMPTY),
       )),
       reduce((names, files) => [...names, ...files.page.map((file) => file.name)], []),
     );
@@ -276,14 +299,22 @@ export class ClarinFilesSectionComponent implements OnInit, OnChanges, OnDestroy
 
     this.currentItemHandle = handle;
     this.filesCount.next(0);
-    this.canShowCurlDownload = false;
+    this.canShowCurlDownload.next(false);
     this.filesSubscription?.unsubscribe();
-    this.filesSubscription = this.registryService
-      .getMetadataBitstream(handle, 'ORIGINAL', { currentPage: 1, elementsPerPage: FILES_PER_PAGE })
-      .pipe(getAllSucceededRemoteDataPayload())
-      .subscribe((files: PaginatedList<MetadataBitstream>) => {
-        this.filesCount.next(files.totalElements);
-        this.canShowCurlDownload = files.page.some((file) => file.canPreview);
-      });
+    const getFiles = (currentPage: number) => this.registryService
+      .getMetadataBitstream(handle, 'ORIGINAL', { currentPage, elementsPerPage: FILES_PER_PAGE });
+    const canPreviewAny = (files: PaginatedList<MetadataBitstream>) => files.page.some((file) => file.canPreview);
+
+    this.filesSubscription = getFiles(1).pipe(
+      getAllSucceededRemoteDataPayload(),
+      tap((files) => this.filesCount.next(files.totalElements)),
+      // The files of the first page can all be restricted while another file is not. The other pages are loaded one by one
+      // and only in the browser, because it takes long for an item with hundreds of files.
+      switchMap((firstFiles) => of(firstFiles).pipe(
+        expand((files) => canPreviewAny(files) || files.currentPage >= files.totalPages || isPlatformServer(this.platformId) ? EMPTY :
+          getFiles(files.currentPage + 1).pipe(getFirstSucceededRemoteDataPayload())),
+        last(),
+      )),
+    ).subscribe((files) => this.canShowCurlDownload.next(canPreviewAny(files)));
   }
 }

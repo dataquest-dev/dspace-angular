@@ -73,6 +73,9 @@
           <li><a href="https://lindat.mff.cuni.cz/en/monitoring">Service Status</a></li>
           <li><a href="https://lindat.mff.cuni.cz/repository/static/about">About and Policies</a></li>
           <li><a href="https://lindat.mff.cuni.cz/en/terms-of-use">Terms of Use</a></li>
+          @if (showCookieSettings) {
+            <li><button type="button" class="cookie-settings" (click)="openCookieSettings()">{{ 'footer.link.cookies' | translate }}</button></li>
+          }
         </ul>
       </div>
       <div id="badges-a">

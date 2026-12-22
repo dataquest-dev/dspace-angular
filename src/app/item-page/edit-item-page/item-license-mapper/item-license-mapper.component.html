@@ -6,9 +6,9 @@
         <a [href]="(currentLicense | async)?.definition" class="badge text-bg-info">
           {{(currentLicense | async)?.name}}
         </a>
-        <a class="ps-2 text-info" (click)="removeLicense()">
+        <button type="button" class="btn btn-link p-0 ps-2 text-info" (click)="removeLicense()">
           {{'item.edit.license.remove.license.message' | translate}}
-        </a>
+        </button>
       </div>
     </div>
   </div>
@@ -34,6 +34,7 @@
   </div>
   <div class="pt-2">
     <button class="btn btn-primary"
+      [dsBtnDisabled]="!hasChange()"
       (click)="updateLicense()">
       {{'item.edit.license.button.name.update' | translate}}
     </button>

@@ -206,6 +206,41 @@ describe('DsDatePickerComponent test suite', () => {
       });
     });
 
+    describe('when the date is empty and the keyboard is used', () => {
+      // the browser moves the focus only when the event is not prevented
+      const press = (input: string, key: string): Event => {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        document.getElementById(`${dateComp.model.id}_${input}`).dispatchEvent(event);
+        return event;
+      };
+
+      beforeEach(() => {
+        dateFixture = TestBed.createComponent(DsDatePickerComponent);
+        dateComp = dateFixture.componentInstance;
+        dateComp.group = DATE_TEST_GROUP;
+        dateComp.model = new DynamicDsDatePickerModel(DATE_TEST_MODEL_CONFIG);
+        dateFixture.detectChanges();
+        document.getElementById(`${dateComp.model.id}_year`).focus();
+      });
+
+      it('should let the tab key leave the date', () => {
+        const blur = spyOn(dateComp, 'onBlur');
+
+        expect(press('year', 'tab').defaultPrevented).toBeFalse();
+        expect(blur).not.toHaveBeenCalled();
+        expect(document.activeElement.id).toBe(`${dateComp.model.id}_year`);
+      });
+
+      it('should let the shift and tab keys leave the date', () => {
+        expect(press('year', 'shift.tab').defaultPrevented).toBeFalse();
+        expect(document.activeElement.id).toBe(`${dateComp.model.id}_year`);
+      });
+
+      it('should not stop the focus on the elements around the inputs', () => {
+        expect(dateFixture.nativeElement.querySelector('ds-number-picker[tabindex]')).toBeNull();
+      });
+    });
+
     describe('when init model value is not empty', () => {
       beforeEach(() => {
 

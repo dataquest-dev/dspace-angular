@@ -60,6 +60,7 @@ import {
 import { SsrExcludePatterns } from "./src/config/ssr-config.interface";
 import { getSsrCacheKey } from './src/app/shared/ssr-cache-key.util';
 import { getSsrPath } from './src/app/shared/ssr-path.util';
+import { addNameSpaceToRobotsTxt } from './src/app/shared/robots-txt.util';
 
 /*
  * Set path for the browser application's dist folder
@@ -147,12 +148,20 @@ export function app() {
   server.set('view engine', 'ejs');
 
   /**
-   * Serve the robots.txt ejs template, filling in the origin variable
+   * Serve the robots.txt ejs template, filling in the origin variable and the UI namespace.
+   * Crawlers only read it at the root of the host, so a proxy that serves the UI under a namespace has to send
+   * /robots.txt here too.
    */
-  server.get('/robots.txt', (req, res) => {
-    res.setHeader('content-type', 'text/plain');
+  server.get('/robots.txt', (req, res, next) => {
     res.render('assets/robots.txt.ejs', {
-      'origin': environment.ui.baseUrl,
+      'origin': environment.ui.baseUrl.replace(/\/$/, ''),
+    }, (err, robotsTxt) => {
+      if (hasValue(err)) {
+        next(err);
+        return;
+      }
+      res.setHeader('content-type', 'text/plain');
+      res.send(addNameSpaceToRobotsTxt(robotsTxt, environment.ui.nameSpace));
     });
   });
 
@@ -498,6 +507,8 @@ function saveToCache(req, page: any) {
     if (req.url.startsWith('/reload')) { return; }
     // Avoid caching not successful responses (status code different from 2XX status)
     if (hasNotSucceeded(req.res.statusCode)) { return; }
+    // Avoid caching pages with missing data, because a request to REST failed (see incompletePageInterceptor)
+    if (req.res.locals.incompletePage) { return; }
 
     // Retrieve response headers to save, if any
     const headers = retrieveHeaders(req.res);

@@ -717,6 +717,15 @@
 .lindat-common2 footer a:active {
   color: var(--footer-color);
 }
+.lindat-common2 footer .cookie-settings {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--footer-color);
+}
+.lindat-common2 footer .cookie-settings:hover {
+  text-decoration: underline;
+}
 .lindat-common2 footer h4 a,
 .lindat-common2 footer h4 a:hover,
 .lindat-common2 footer h4 a:active,

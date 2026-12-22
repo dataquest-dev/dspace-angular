@@ -8,15 +8,20 @@ import {
 } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
 import { By } from '@angular/platform-browser';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { RouterTestingModule } from '@angular/router/testing';
 import {
   NgbActiveModal,
   NgbModal,
   NgbTooltip,
 } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateModule } from '@ngx-translate/core';
+import {
+  TranslateModule,
+  TranslateService,
+} from '@ngx-translate/core';
 import {
   of,
+  Subject,
   throwError,
 } from 'rxjs';
 
@@ -145,6 +150,7 @@ describe('ClarinLicenseTableComponent', () => {
     await TestBed.configureTestingModule({
       imports: [
         CommonModule,
+        NoopAnimationsModule,
         ReactiveFormsModule,
         TranslateModule.forRoot(),
         RouterTestingModule.withRoutes([]),
@@ -195,6 +201,54 @@ describe('ClarinLicenseTableComponent', () => {
     expect((component as ClarinLicenseTableComponent).licensesRD$).not.toBeNull();
   });
 
+  it('should show an error when the licenses cannot be loaded and load them with a new search', () => {
+    const error = () => fixture.debugElement.query(By.css('ds-error'));
+    (clarinLicenseDataService.searchBy as jasmine.Spy).and.returnValue(createFailedRemoteDataObject$());
+    component.searchLicenses();
+    fixture.detectChanges();
+
+    expect(component.isLoading).toBeFalse();
+    expect(error()).not.toBeNull();
+
+    (clarinLicenseDataService.searchBy as jasmine.Spy).and.returnValue(mockLicenseRD$);
+    component.searchLicenses();
+    fixture.detectChanges();
+
+    expect(error()).toBeNull();
+    expect(fixture.debugElement.query(By.css('tr[id^="clarin-license-row-"]'))).not.toBeNull();
+  });
+
+  it('should ignore an old answer that comes after a newer one', () => {
+    const oldAnswer$ = new Subject<any>();
+    (clarinLicenseDataService.searchBy as jasmine.Spy).and.returnValues(oldAnswer$, mockLicenseRD$);
+    component.searchLicenses();
+    component.searchLicenses();
+
+    oldAnswer$.next(createFailedRemoteDataObject());
+
+    expect(component.licensesRD$.value.hasSucceeded).toBeTrue();
+  });
+
+  it('should stop the running request when the component is destroyed', () => {
+    const answer$ = new Subject<any>();
+    (clarinLicenseDataService.searchBy as jasmine.Spy).and.returnValue(answer$);
+    component.searchLicenses();
+
+    fixture.destroy();
+
+    expect(answer$.observed).toBeFalse();
+  });
+
+  it('should name the license in the checkbox of its row', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { 'clarin-license.table.select.aria': 'Select license {{name}}' });
+    translate.use('en');
+    fixture.detectChanges();
+
+    const checkbox = fixture.debugElement.query(By.css('tr[id^="clarin-license-row-"] input[type="checkbox"]'));
+    expect(checkbox.nativeElement.getAttribute('aria-label')).toBe(`Select license ${mockLicense.name}`);
+  });
+
   it('should create new clarin license and reload the licenses table', () => {
     (component as ClarinLicenseTableComponent).defineNewLicense(mockLicense);
     expect((component as any).clarinLicenseService.create).toHaveBeenCalled();
@@ -209,6 +263,52 @@ describe('ClarinLicenseTableComponent', () => {
     // non extended ll has no icon
     (component as ClarinLicenseTableComponent).defineLicenseLabel(mockNonExtendedLicenseLabel);
     expect((component as any).notificationService.success).toHaveBeenCalled();
+  });
+
+  describe('when the icon file cannot be read', () => {
+    beforeEach(() => {
+      notificationService.success.calls.reset();
+      notificationService.error.calls.reset();
+      // the browser calls onloadend after onerror, too
+      spyOn(FileReader.prototype, 'readAsArrayBuffer').and.callFake(function (this: FileReader) {
+        setTimeout(() => {
+          const event = { target: { readyState: FileReader.DONE, result: null } } as any;
+          this.onerror(event);
+          this.onloadend?.(event);
+        });
+      });
+    });
+
+    it('should not create the label', fakeAsync(() => {
+      (clarinLicenseLabelDataService.create as jasmine.Spy).calls.reset();
+
+      component.defineLicenseLabel(Object.assign(new ClarinLicenseLabel(), { ...mockExtendedLicenseLabel }));
+      tick();
+
+      expect(clarinLicenseLabelDataService.create).not.toHaveBeenCalled();
+      expect(notificationService.success).not.toHaveBeenCalled();
+      expect(notificationService.error).toHaveBeenCalled();
+    }));
+
+    it('should not update the label', fakeAsync(() => {
+      (clarinLicenseLabelDataService.put as jasmine.Spy).calls.reset();
+
+      component.editLicenseLabel({ label: 'EDIT', title: 'Edited title', extended: true, icon: [new Blob()] },
+        mockExtendedLicenseLabel);
+      tick();
+
+      expect(clarinLicenseLabelDataService.put).not.toHaveBeenCalled();
+      expect(notificationService.success).not.toHaveBeenCalled();
+      expect(notificationService.error).toHaveBeenCalled();
+    }));
+  });
+
+  it('should open the license form with the edit title', () => {
+    component.selectedLicense = mockLicense;
+    component.openEditLicenseForm();
+
+    expect(modalServiceStub.open.calls.mostRecent().returnValue.componentInstance.titleKey)
+      .toBe('clarin-license.button.edit-license');
   });
 
   // NOTE: the v7 original wrapped this in fakeAsync() and never tick()ed, so the whenStable()

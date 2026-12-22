@@ -888,6 +888,19 @@ describe('SubmissionService test suite', () => {
     });
   });
 
+  describe('getUnsavedFields', () => {
+    it('should return the metadata fields of the pending operations', () => {
+      (service as any).jsonPatchOperationService.getPendingPaths = jasmine.createSpy('getPendingPaths')
+        .and.returnValue(of(['/sections/traditionalpageone/dc.title/0', '/sections/traditionalpageone/dc.contributor.author']));
+
+      let fields: string[];
+      service.getUnsavedFields('traditionalpageone').subscribe((result) => fields = result);
+
+      expect((service as any).jsonPatchOperationService.getPendingPaths).toHaveBeenCalledWith('sections', 'traditionalpageone');
+      expect(fields).toEqual(['dc.title', 'dc.contributor.author']);
+    });
+  });
+
   describe('isSectionHidden', () => {
     describe('when submission scope is workspace', () => {
       beforeEach(() => {

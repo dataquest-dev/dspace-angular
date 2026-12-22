@@ -3,12 +3,11 @@
   <h2 class="h6"><i class="fa fa-paperclip" aria-hidden="true"></i> {{'item.page.files.head' | translate}}</h2>
   <div class="pb-3">
     <span class="pe-1">
-      @if (canShowCurlDownload) {
-        <a class="btn btn-download" (click)="openCommandModal(commandModal)" style="text-decoration: none"
-          >
-          <i class="fa fa-download fa-3x" style="display: block">&nbsp;</i>
+      @if (canShowCurlDownload | async) {
+        <button type="button" class="btn btn-download" (click)="openCommandModal(commandModal)">
+          <i class="fa fa-download fa-3x" style="display: block" aria-hidden="true">&nbsp;</i>
           {{'item.page.download.button.command.line' | translate}}
-        </a>
+        </button>
       }
     </span>
 
@@ -41,14 +40,13 @@
     <span>
       @if (
         (totalFileSizes | async) > (downloadZipMinFileSize | async) &&
-        (totalFileSizes | async) < (downloadZipMaxFileSize | async) &&
+        (totalFileSizes | async) <= (downloadZipMaxFileSize | async) &&
         (filesCount | async) >= (downloadZipMinFileCount | async)) {
-        <a
-          class="btn btn-download" id="download-all-button" (click)="downloadFiles()"
-          style="visibility: visible">
-          <i style="display: block" class="fa fa-download fa-3x">&nbsp;</i>
+        <button type="button"
+          class="btn btn-download" id="download-all-button" (click)="downloadFiles()">
+          <i style="display: block" class="fa fa-download fa-3x" aria-hidden="true">&nbsp;</i>
           {{'item.page.download.button.all.files.zip' | translate}} ({{ (totalFileSizes | async) | dsFileSize }})
-        </a>
+        </button>
       }
     </span>
   </div>

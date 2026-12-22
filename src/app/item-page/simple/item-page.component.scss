@@ -42,7 +42,7 @@
   text-decoration-thickness: 0.08em;
 }
 
-.item-page ::ng-deep a:focus-visible {
+.item-page ::ng-deep :is(a, button):focus-visible {
   outline: 2px solid #{$primary};
   outline-offset: 2px;
 }

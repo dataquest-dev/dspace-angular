@@ -14,8 +14,10 @@ import {
   hot,
 } from 'jasmine-marbles';
 import {
+  from,
   Observable,
   of,
+  Subject,
   throwError as observableThrowError,
 } from 'rxjs';
 
@@ -45,6 +47,7 @@ import {
 } from '../../shared/mocks/submission.mock';
 import { TranslateLoaderMock } from '../../shared/mocks/translate-loader.mock';
 import { NotificationsService } from '../../shared/notifications/notifications.service';
+import { createFailedRemoteDataObject$ } from '../../shared/remote-data.utils';
 import { NotificationsServiceStub } from '../../shared/testing/notifications-service.stub';
 import { SectionsServiceStub } from '../../shared/testing/sections-service.stub';
 import { StoreMock } from '../../shared/testing/store.mock';
@@ -224,6 +227,10 @@ describe('SubmissionObjectEffects test suite', () => {
   });
 
   describe('saveSubmission$', () => {
+    beforeEach(() => {
+      store.nextState({ submission: { objects: { [submissionId]: {} } } } as any);
+    });
+
     it('should finish the first save before it starts the second one', () => {
       const save = { type: SubmissionObjectActionTypes.SAVE_SUBMISSION_FORM, payload: { submissionId } };
       actions = hot('-ab----', { a: save, b: save });
@@ -327,6 +334,10 @@ describe('SubmissionObjectEffects test suite', () => {
   });
 
   describe('saveForLaterSubmission$', () => {
+    beforeEach(() => {
+      store.nextState({ submission: { objects: { [submissionId]: {} } } } as any);
+    });
+
     it('should return a SAVE_FOR_LATER_SUBMISSION_FORM_SUCCESS action on success', () => {
       actions = hot('--a-', {
         a: {
@@ -974,7 +985,123 @@ describe('SubmissionObjectEffects test suite', () => {
     });
   });
 
+  describe('a save of the whole form while another patch is running', () => {
+    const patches = (transactionStartTime: number) =>
+      ({ submission: { objects: { [submissionId]: {} } }, core: { 'json/patch': { sections: { children: {}, transactionStartTime, commitPending: true } } } } as any);
+
+    [
+      { effect: 'saveSubmission$', type: SubmissionObjectActionTypes.SAVE_SUBMISSION_FORM },
+      { effect: 'saveForLaterSubmission$', type: SubmissionObjectActionTypes.SAVE_FOR_LATER_SUBMISSION_FORM },
+      { effect: 'saveAndDeposit$', type: SubmissionObjectActionTypes.SAVE_AND_DEPOSIT_SUBMISSION },
+    ].forEach(({ effect, type }) => {
+      it(`should be sent by ${effect} after the running patch is done`, () => {
+        store.nextState(patches(1));
+        actions = of({ type, payload: { submissionId } });
+        submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType.and.returnValue(of([{ ...mockSubmissionRestResponse[0], sections: mockSectionsDataTwo }]));
+
+        submissionObjectEffects[effect].subscribe();
+        expect(submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType).not.toHaveBeenCalled();
+
+        store.nextState(patches(null));
+        expect(submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('should not be sent together with a save of a section that waits for the same patch', () => {
+      const sectionSave$ = new Subject<any>();
+      submissionJsonPatchOperationsServiceStub.jsonPatchByResourceID.and.returnValue(sectionSave$);
+      submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType.and.returnValue(of(mockSubmissionRestResponse));
+      store.nextState(patches(1));
+      actions = from([
+        { type: SubmissionObjectActionTypes.SAVE_SUBMISSION_SECTION_FORM, payload: { submissionId, sectionId: 'traditionalpageone' } },
+        { type: SubmissionObjectActionTypes.SAVE_SUBMISSION_FORM, payload: { submissionId } },
+      ]);
+      submissionObjectEffects.saveSection$.subscribe();
+      submissionObjectEffects.saveSubmission$.subscribe();
+
+      store.nextState(patches(null));
+      expect(submissionJsonPatchOperationsServiceStub.jsonPatchByResourceID).toHaveBeenCalledTimes(1);
+      expect(submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType).not.toHaveBeenCalled();
+
+      sectionSave$.complete();
+      expect(submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType).toHaveBeenCalledTimes(1);
+    });
+
+    it('should be sent after a deposit that could not load the submission', () => {
+      submissionServiceStub.hasUnsavedModification.and.returnValue(of(false));
+      submissionObjectDataServiceStub.findById.and.returnValue(createFailedRemoteDataObject$());
+      submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType.and.returnValue(of(mockSubmissionRestResponse));
+      store.nextState(patches(null));
+      actions = from([
+        { type: SubmissionObjectActionTypes.SAVE_AND_DEPOSIT_SUBMISSION, payload: { submissionId } },
+        { type: SubmissionObjectActionTypes.SAVE_SUBMISSION_FORM, payload: { submissionId } },
+      ]);
+      const results = [];
+
+      submissionObjectEffects.saveAndDeposit$.subscribe((action) => results.push(action.type));
+      submissionObjectEffects.saveSubmission$.subscribe((action) => results.push(action.type));
+
+      expect(results).toEqual([SubmissionObjectActionTypes.SAVE_SUBMISSION_FORM_ERROR, SubmissionObjectActionTypes.SAVE_SUBMISSION_FORM_SUCCESS]);
+    });
+
+    [
+      { effect: 'saveSubmission$', type: SubmissionObjectActionTypes.SAVE_SUBMISSION_FORM },
+      { effect: 'saveForLaterSubmission$', type: SubmissionObjectActionTypes.SAVE_FOR_LATER_SUBMISSION_FORM },
+      { effect: 'saveAndDeposit$', type: SubmissionObjectActionTypes.SAVE_AND_DEPOSIT_SUBMISSION },
+    ].forEach(({ effect, type }) => {
+      it(`should give the answer of ${effect} to a later save of a section that has nothing left to send`, () => {
+        const older = [{ ...mockSubmissionRestResponse[0], id: 'older' }];
+        const newer = [{ ...mockSubmissionRestResponse[0], id: 'newer' }];
+        const firstSection$ = new Subject<any>();
+        submissionJsonPatchOperationsServiceStub.jsonPatchByResourceID.and.returnValues(firstSection$, of(null));
+        submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType.and.returnValue(of(newer));
+        store.nextState(patches(null));
+        const saveSection = () => ({ type: SubmissionObjectActionTypes.SAVE_SUBMISSION_SECTION_FORM, payload: { submissionId, sectionId: 'traditionalpageone' } });
+        const actions$ = new Subject<any>();
+        actions = actions$;
+        const answers = [];
+        submissionObjectEffects.saveSection$.subscribe((action: any) => answers.push(action.payload.submissionObject));
+        submissionObjectEffects[effect].subscribe();
+
+        actions$.next(saveSection());
+        actions$.next({ type, payload: { submissionId } });
+        actions$.next(saveSection());
+        firstSection$.next(older);
+        firstSection$.complete();
+
+        expect(answers).toEqual([newer]);
+      });
+    });
+
+    it('should not ignore a Deposit of another submission', () => {
+      const first$ = new Subject<any>();
+      submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType.and.returnValues(first$, new Subject<any>());
+      store.nextState({ submission: { objects: { [submissionId]: {}, another: {} } } } as any);
+      actions = from([submissionId, 'another'].map((id) => ({ type: SubmissionObjectActionTypes.SAVE_AND_DEPOSIT_SUBMISSION, payload: { submissionId: id } })));
+
+      submissionObjectEffects.saveAndDeposit$.subscribe();
+      first$.complete();
+
+      expect(submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType.calls.mostRecent().args[1]).toBe('another');
+    });
+
+    it('should ignore another click on Deposit while the first one is in progress', () => {
+      submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType.and.returnValue(new Subject<any>());
+      store.nextState(patches(null));
+      const deposit = { type: SubmissionObjectActionTypes.SAVE_AND_DEPOSIT_SUBMISSION, payload: { submissionId } };
+      actions = from([deposit, deposit]);
+
+      submissionObjectEffects.saveAndDeposit$.subscribe();
+
+      expect(submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('saveAndDepositSection$', () => {
+    beforeEach(() => {
+      store.nextState({ submission: { objects: { [submissionId]: {} } } } as any);
+    });
+
     it('should return a DEPOSIT_SUBMISSION action on success', () => {
       actions = hot('--a-', {
         a: {

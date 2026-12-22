@@ -37,6 +37,7 @@ import {
   createFailedRemoteDataObject,
   createSuccessfulRemoteDataObject,
 } from '../../shared/remote-data.utils';
+import { MatomoService } from '../../statistics/matomo.service';
 import { ROUTES } from '../bitstream-page-routes';
 import { ClarinBitstreamTokenExpiredComponent } from '../clarin-bitstream-token-expired/clarin-bitstream-token-expired.component';
 import { ClarinLicenseAgreementPageComponent } from '../clarin-license-agreement-page/clarin-license-agreement-page.component';
@@ -77,6 +78,7 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
   let fileService;
   let hardRedirectService;
   let halService;
+  let matomoService;
   let rdbService;
   let requestService;
   let router;
@@ -112,6 +114,8 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
     halService = jasmine.createSpyObj('halService', {
       getRootHref: 'rest-api',
     });
+    matomoService = jasmine.createSpyObj('matomoService', ['appendVisitorIdToDownload']);
+    matomoService.appendVisitorIdToDownload.and.callFake((url: string) => of(url));
     // The CLARIN check refuses unless a test says otherwise
     rdbService = jasmine.createSpyObj('rdbService', {
       buildFromRequestUUID: of(createFailedRemoteDataObject(
@@ -135,6 +139,7 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
         { provide: FileService, useValue: fileService },
         { provide: HardRedirectService, useValue: hardRedirectService },
         { provide: HALEndpointService, useValue: halService },
+        { provide: MatomoService, useValue: matomoService },
         { provide: RemoteDataBuildService, useValue: rdbService },
         { provide: RequestService, useValue: requestService },
       ],
@@ -231,6 +236,29 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
 
     expect(component.redirectToContent).toHaveBeenCalledWith(
       contentHref + '?authentication-token=short-lived&accessToken=' + accessToken);
+  });
+
+  it('should add the Matomo visitor id to the file url of an anonymous user', () => {
+    matomoService.appendVisitorIdToDownload.and.callFake((url: string) => of(url + '&trackerId=12345'));
+    rdbService.buildFromRequestUUID.and.returnValue(of(createSuccessfulRemoteDataObject({})));
+    activatedRoute.snapshot.queryParams = { dtoken: dtoken };
+
+    component.ngOnInit();
+
+    expect(hardRedirectService.redirect).toHaveBeenCalledOnceWith(contentHref + '?dtoken=' + dtoken + '&trackerId=12345');
+  });
+
+  it('should add the Matomo visitor id to the file link of a logged-in user', () => {
+    matomoService.appendVisitorIdToDownload.and.callFake((url: string) => of(url + '&trackerId=12345'));
+    authService.isAuthenticated.and.returnValue(of(true));
+    authorizationService.isAuthorized.and.returnValue(of(true));
+    fileService.retrieveFileDownloadLink.and.returnValue(of(contentHref + '?authentication-token=short-lived'));
+    rdbService.buildFromRequestUUID.and.returnValue(of(createSuccessfulRemoteDataObject({})));
+
+    component.ngOnInit();
+
+    expect(component.redirectToContent).toHaveBeenCalledOnceWith(
+      contentHref + '?authentication-token=short-lived&trackerId=12345');
   });
 
   it('should show the denial page and not download when the CLARIN check refuses the access token', () => {
