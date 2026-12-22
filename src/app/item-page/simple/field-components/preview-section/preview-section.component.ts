@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import {
+  ChangeDetectorRef,
   Component,
   ElementRef,
   Input,
@@ -45,6 +46,8 @@ export class PreviewSectionComponent implements OnInit, OnChanges, OnDestroy {
 
   listOfFiles: BehaviorSubject<MetadataBitstream[]> = new BehaviorSubject<MetadataBitstream[]>([] as any);
   emailToContact: string;
+  /** The loading text waits for the help desk address, so that it never ends without it. */
+  helpDeskLoaded = false;
   hasNoFiles: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(true);
   /** number of files on all pages */
   filesCount = 0;
@@ -58,12 +61,18 @@ export class PreviewSectionComponent implements OnInit, OnChanges, OnDestroy {
 
   constructor(protected registryService: RegistryService,
               private configService: ConfigurationDataService,
-              private elementRef: ElementRef<HTMLElement>) {}
+              private elementRef: ElementRef<HTMLElement>,
+              private changeDetector: ChangeDetectorRef) {}
 
   ngOnInit(): void {
-    this.configSubscription = this.configService.findByPropertyName('lr.help.mail')?.subscribe(remoteData => {
-      this.emailToContact = remoteData.payload?.values?.[0];
-    });
+    this.configSubscription = this.configService.findByPropertyName('lr.help.mail')
+      ?.pipe(getAllCompletedRemoteData())
+      .subscribe(remoteData => {
+        this.emailToContact = remoteData.payload?.values?.[0];
+        this.helpDeskLoaded = true;
+        // the item page has the OnPush strategy, so the response alone does not refresh the loader
+        this.changeDetector.markForCheck();
+      });
   }
 
   ngOnChanges(changes: SimpleChanges): void {

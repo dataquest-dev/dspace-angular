@@ -139,12 +139,23 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
         const fundingType = this.normalizeFundingType(resultValue);
         if (fundingType !== this.fundingType) {
           this.setFundingType(fundingType);
+          this.showEUIdentifier(fundingType, parent);
           this.cleanSponsorInputs(fundingType, parent);
         }
       });
     }
 
     this.currentValue = result;
+  }
+
+  /**
+   * Show the EU identifier input only for the EU funding type
+   */
+  private showEUIdentifier(fundingType: string, complexInputField: any) {
+    const euIdentifier = complexInputField?.group?.[EU_IDENTIFIER_INDEX] as DsDynamicInputModel;
+    if (complexInputField instanceof DynamicComplexModel && euIdentifier) {
+      euIdentifier.hidden = fundingType !== DEFAULT_EU_DISPLAY_VALUE;
+    }
   }
 
   /**
