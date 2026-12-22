@@ -34,6 +34,7 @@ import {
 import {
   MATOMO_SCRIPT_FACTORY,
   provideMatomo,
+  withPageUrlProvider,
   withRouteData,
   withRouter,
   withRouterInterceptors,
@@ -42,6 +43,7 @@ import { customMatomoScriptFactory } from 'src/app/statistics/matomo.factory';
 import {
   matomoConsentInterceptor,
   matomoItemDimensionInterceptor,
+  matomoPageUrlProvider,
   MatomoService,
 } from 'src/app/statistics/matomo.service';
 
@@ -173,6 +175,7 @@ export const browserAppConfig: ApplicationConfig = mergeApplicationConfig({
         mode: 'deferred',
       },
       withRouter(),
+      withPageUrlProvider(matomoPageUrlProvider),
       withRouteData(),
       withRouterInterceptors([matomoItemDimensionInterceptor, matomoConsentInterceptor]),
     ),
