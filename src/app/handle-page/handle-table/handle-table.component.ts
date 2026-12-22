@@ -44,7 +44,7 @@ import {
 } from '../../core/handle/handle.resource-type';
 import { HandleResourceTypeIdSerializer } from '../../core/handle/HandleResourceTypeIdserializer';
 import { PaginationService } from '../../core/pagination/pagination.service';
-import { getFirstSucceededRemoteData } from '../../core/shared/operators';
+import { getFirstCompletedRemoteData } from '../../core/shared/operators';
 import { getEntityPageRoute } from '../../item-page/item-page-routing-paths';
 import { BtnDisabledDirective } from '../../shared/btn-disabled.directive';
 import {
@@ -181,6 +181,11 @@ export class HandleTableComponent implements OnInit, OnDestroy {
   isDeleting = false;
 
   /**
+   * The load of the table that was asked for during a delete.
+   */
+  private loadAfterDelete: { resetPage: boolean } = null;
+
+  /**
    * The wait for the answer of a delete. It stops with the component.
    */
   private deleteSub: Subscription;
@@ -205,6 +210,11 @@ export class HandleTableComponent implements OnInit, OnDestroy {
    * Load all handles based on the pagination and sorting options.
    */
   getAllHandles(resetPage = false) {
+    if (this.isDeleting) {
+      // The server could still answer with the deleted handle, so the table is loaded when the delete ends
+      this.loadAfterDelete = { resetPage };
+      return;
+    }
     this.handlesRD$ = new BehaviorSubject<RemoteData<PaginatedList<Handle>>>(null);
     this.isLoading = true;
 
@@ -227,10 +237,13 @@ export class HandleTableComponent implements OnInit, OnDestroy {
       }),
       // The route that catches up with the search asks for the same page again.
       distinctUntilChanged(isEqual),
-      switchMap((options) => this.handleDataService.findAll(options, false).pipe(getFirstSucceededRemoteData())),
+      switchMap((options) => this.handleDataService.findAll(options, false).pipe(getFirstCompletedRemoteData())),
     ).subscribe((res: RemoteData<PaginatedList<Handle>>) => {
       this.handlesRD$.next(res);
       this.isLoading = false;
+      if (res.hasFailed) {
+        this.notificationsService.error(null, res.errorMessage);
+      }
     });
   }
 
@@ -299,7 +312,7 @@ export class HandleTableComponent implements OnInit, OnDestroy {
       // this.handleRD$ update
       take(1),
     ).subscribe((handleRD) => {
-      handleRD.payload.page.forEach(handle => {
+      handleRD?.payload?.page.forEach(handle => {
         if (handle.id === this.selectedHandle) {
           this.switchSelectedHandle(this.selectedHandle);
           this.router.navigate([this.handleRoute, this.editHandlePath],
@@ -321,6 +334,7 @@ export class HandleTableComponent implements OnInit, OnDestroy {
       return;
     }
 
+    const isLastRow = this.handlesRD$.value.payload.page.length === 1;
     this.isDeleting = true;
     this.isLoading = true;
     const requestId = this.requestService.generateRequestId();
@@ -331,18 +345,37 @@ export class HandleTableComponent implements OnInit, OnDestroy {
       filter(info => isNotEmpty(info?.response?.statusCode)),
       take(1),
     ).subscribe(info => {
+      const load = this.loadAfterDelete;
       this.isDeleting = false;
+      this.loadAfterDelete = null;
       if (info.response.statusCode.toString().startsWith(SUCCESSFUL_RESPONSE_START_CHAR)) {
         this.notificationsService.success(null, this.translateService.get('handle-table.delete-handle.notify.successful'));
         if (this.selectedHandle === deletedHandle.id) {
           this.selectedHandle = null;
         }
-        this.getAllHandles();
+        if (isLastRow && !load) {
+          this.openPreviousPage();
+        }
+        this.getAllHandles(load?.resetPage);
       } else {
         this.isLoading = false;
+        if (load) {
+          this.getAllHandles(load.resetPage);
+        }
         // compose error message with message definition and server error
         const errorMessage = this.translateService.instant('handle-table.delete-handle.notify.error') + ': ' + info.response.errorMessage;
         this.notificationsService.error(null, errorMessage);
+      }
+    });
+  }
+
+  /**
+   * Leave a page that has no rows any more. The table follows the route.
+   */
+  private openPreviousPage() {
+    this.getCurrentPagination().pipe(take(1)).subscribe(({ currentPage }) => {
+      if (currentPage > 1) {
+        this.paginationService.updateRoute(this.options.id, { page: currentPage - 1 }, {}, false, { replaceUrl: true });
       }
     });
   }

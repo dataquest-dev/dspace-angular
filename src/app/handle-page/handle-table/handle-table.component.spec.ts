@@ -27,6 +27,7 @@ import { PageInfo } from '../../core/shared/page-info.model';
 import { NotificationsService } from '../../shared/notifications/notifications.service';
 import { PaginationComponent } from '../../shared/pagination/pagination.component';
 import {
+  createFailedRemoteDataObject$,
   createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
 } from '../../shared/remote-data.utils';
@@ -309,6 +310,66 @@ describe('HandleTableComponent', () => {
       component.ngOnDestroy();
 
       expect(request$.observed).toBeFalse();
+    });
+  });
+
+  describe('when the table is loaded again around a delete', () => {
+    let request$: Subject<any>;
+    let findAll: jasmine.Spy;
+
+    beforeEach(() => {
+      request$ = new Subject<any>();
+      (requestService.getByUUID as jasmine.Spy).and.returnValue(request$);
+      findAll = handleDataService.findAll as jasmine.Spy;
+      component.ngOnInit();
+      component.switchSelectedHandle(selectedHandleId);
+    });
+
+    it('should not read the old list for a search during the delete', () => {
+      component.deleteHandles();
+      findAll.calls.reset();
+      component.searchOption = component.handleOption;
+      component.searchHandles();
+      expect(findAll).not.toHaveBeenCalled();
+
+      request$.next({ response: { statusCode: 204 } });
+
+      expect(findAll).toHaveBeenCalledTimes(1);
+      expect(component.isLoading).toBeFalse();
+    });
+
+    it('should run the search after a failed delete', () => {
+      component.deleteHandles();
+      findAll.calls.reset();
+      component.searchOption = component.handleOption;
+      component.searchHandles();
+
+      request$.next({ response: { statusCode: 500, errorMessage: 'error' } });
+
+      expect(findAll).toHaveBeenCalledTimes(1);
+    });
+
+    it('should open the previous page when the last row of a page is deleted', () => {
+      const pagination$ = new BehaviorSubject({ ...defaultPagination, currentPage: 2 });
+      paginationService.getCurrentPagination.and.returnValue(pagination$);
+      findAll.and.returnValue(createSuccessfulRemoteDataObject$(buildPaginatedList(new PageInfo(), [mockHandle])));
+      component.getAllHandles();
+      paginationService.updateRoute.calls.reset();
+
+      component.deleteHandles();
+      request$.next({ response: { statusCode: 204 } });
+
+      expect(paginationService.updateRoute).toHaveBeenCalledWith(paginationID, { page: 1 }, {}, false, { replaceUrl: true });
+    });
+
+    it('should end the loading and show the error when the list cannot be loaded', () => {
+      findAll.and.returnValue(createFailedRemoteDataObject$('list error', 500));
+
+      component.getAllHandles();
+
+      expect(component.isLoading).toBeFalse();
+      expect(notificationService.error).toHaveBeenCalledTimes(1);
+      expect(() => component.redirectWithHandleParams()).not.toThrow();
     });
   });
 
