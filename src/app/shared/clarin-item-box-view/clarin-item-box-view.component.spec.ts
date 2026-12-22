@@ -108,6 +108,16 @@ describe('ClarinItemBoxViewComponent', () => {
     expect(component).toBeDefined();
   });
 
+  it('should reuse the license that is already in the cache', fakeAsync(() => {
+    clarinLicenseServiceMock.searchBy.and.returnValue(createNoContentRemoteDataObject$());
+
+    (component as any).loadItemLicense();
+    flush();
+
+    // No `false` for the cache: the browser reuses what the server has loaded
+    expect(clarinLicenseServiceMock.searchBy.calls.mostRecent().args.length).toBe(2);
+  }));
+
   it('should not throw when the license cannot be loaded', fakeAsync(() => {
     clarinLicenseServiceMock.searchBy.and.returnValue(createFailedRemoteDataObject$('error', 500));
 
