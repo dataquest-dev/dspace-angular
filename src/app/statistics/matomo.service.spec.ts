@@ -1,3 +1,4 @@
+import { APP_BASE_HREF } from '@angular/common';
 import {
   EnvironmentInjector,
   Injector,
@@ -8,8 +9,15 @@ import {
   tick,
 } from '@angular/core/testing';
 import {
+  provideRouter,
+  Router,
+} from '@angular/router';
+import {
   MatomoInitializerService,
   MatomoTracker,
+  provideMatomo,
+  withPageUrlProvider,
+  withRouter,
 } from 'ngx-matomo-client';
 import { MatomoTestingModule } from 'ngx-matomo-client/testing';
 import {
@@ -38,6 +46,7 @@ import {
   MATOMO_TRACKER_URL,
   matomoConsentInterceptor,
   matomoItemDimensionInterceptor,
+  matomoPageUrlProvider,
   MatomoService,
 } from './matomo.service';
 
@@ -52,7 +61,7 @@ describe('MatomoService', () => {
 
   beforeEach(() => {
     paq = [];
-    matomoTracker = jasmine.createSpyObj('MatomoTracker', ['setConsentGiven', 'forgetConsentGiven', 'getVisitorId', 'setCustomDimension', 'deleteCustomDimension', 'setCustomRequestProcessing', 'trackPageView']);
+    matomoTracker = jasmine.createSpyObj('MatomoTracker', ['setConsentGiven', 'forgetConsentGiven', 'getVisitorId', 'setCustomDimension', 'deleteCustomDimension', 'setCustomRequestProcessing', 'trackPageView', 'setReferrerUrl']);
     // like ngx-matomo, the tracker queues its commands for matomo.js
     matomoTracker.setConsentGiven.and.callFake(() => paq.push(['setConsentGiven']));
     matomoTracker.forgetConsentGiven.and.callFake(() => paq.push(['forgetConsentGiven']));
@@ -88,6 +97,35 @@ describe('MatomoService', () => {
     orejimeService.getSavedPreferences.and.returnValue(of({ matomo: true }));
     service.init();
     expect(nativeWindowService.nativeWindow.changeMatomoConsent).toBe(service.changeMatomoConsent);
+  });
+
+  describe('referrer of the first page view', () => {
+    let previousProduction: boolean;
+
+    beforeEach(() => {
+      previousProduction = environment.production;
+      environment.production = true;
+    });
+
+    afterEach(() => {
+      environment.production = previousProduction;
+    });
+
+    it('should mask a token in it', () => {
+      nativeWindowService.nativeWindow.document = { referrer: 'https://example.org/repository/items/x?dtoken=abc' } as Document;
+
+      service.init();
+
+      expect(matomoTracker.setReferrerUrl).toHaveBeenCalledWith('https://example.org/repository/items/x?dtoken=***');
+    });
+
+    it('should leave it to Matomo when it has no token', () => {
+      nativeWindowService.nativeWindow.document = { referrer: 'https://www.google.com/' } as Document;
+
+      service.init();
+
+      expect(matomoTracker.setReferrerUrl).not.toHaveBeenCalled();
+    });
   });
 
   it('should initialize tracker with values from angular configuration', () => {
@@ -545,4 +583,57 @@ describe('MatomoService', () => {
     });
   });
 
+});
+
+describe('matomoPageUrlProvider', () => {
+  let tracker: jasmine.SpyObj<MatomoTracker>;
+  let router: Router;
+
+  beforeEach(() => {
+    tracker = jasmine.createSpyObj('MatomoTracker', ['setDocumentTitle', 'setCustomUrl', 'trackPageView', 'setReferrerUrl', 'enableLinkTracking']);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: '**', children: [] }]),
+        provideMatomo({ mode: 'deferred' }, withRouter(), withPageUrlProvider(matomoPageUrlProvider)),
+        { provide: MatomoTracker, useValue: tracker },
+        { provide: APP_BASE_HREF, useValue: '/repository/' },
+      ],
+    });
+    router = TestBed.inject(Router);
+  });
+
+  // The page URL ngx-matomo sends after the navigation
+  const trackedUrl = (navigate: () => Promise<boolean>): string => {
+    void navigate();
+    tick();
+    return tracker.setCustomUrl.calls.mostRecent().args[0];
+  };
+
+  it('should keep the base href and the URLs without a token', fakeAsync(() => {
+    expect(trackedUrl(() => router.navigateByUrl('/search?query=x'))).toBe('/repository/search?query=x');
+    expect(trackedUrl(() => router.navigateByUrl('/items/x/request-a-copy?bitstream=y'))).toBe('/repository/items/x/request-a-copy?bitstream=y');
+    expect(trackedUrl(() => router.navigateByUrl('/register'))).toBe('/repository/register');
+  }));
+
+  it('should mask a token in the query, also for the referrer of the next page view', fakeAsync(() => {
+    expect(trackedUrl(() => router.navigateByUrl('/items/x?accessToken=a%2Bb&dtoken=def'))).toBe('/repository/items/x?accessToken=***&dtoken=***');
+    expect(tracker.setReferrerUrl).toHaveBeenCalledWith('/repository/items/x?accessToken=***&dtoken=***');
+    expect(trackedUrl(() => router.navigateByUrl('/items/x?ACCESSTOKEN=abc'))).toBe('/repository/items/x?ACCESSTOKEN=***');
+    expect(trackedUrl(() => router.navigateByUrl('/login/auth-failed?netid=abc'))).toBe('/repository/login/auth-failed?netid=***');
+  }));
+
+  it('should mask a token in the path', fakeAsync(() => {
+    expect(trackedUrl(() => router.navigateByUrl('/forgot/abc'))).toBe('/repository/forgot/***');
+    expect(trackedUrl(() => router.navigateByUrl('/request-a-copy/abc/grant'))).toBe('/repository/request-a-copy/***/grant');
+    expect(trackedUrl(() => router.navigateByUrl('/register/abc'))).toBe('/repository/register/***');
+    expect(trackedUrl(() => router.navigateByUrl('/external-login/abc'))).toBe('/repository/external-login/***');
+    expect(trackedUrl(() => router.navigateByUrl('/review-account/abc'))).toBe('/repository/review-account/***');
+  }));
+
+  it('should mask tokens in the redirect of the end user agreement page', fakeAsync(() => {
+    const redirect = (url: string) => () => router.navigate(['/info/end-user-agreement'], { queryParams: { redirect: encodeURIComponent(url) } });
+
+    expect(trackedUrl(redirect('/items/x?accessToken=a+b&x=1'))).toBe('/repository/info/end-user-agreement?redirect=%252Fitems%252Fx%253FaccessToken%253D***%2526x%253D1');
+    expect(trackedUrl(redirect('/request-a-copy/abc/grant'))).toBe('/repository/info/end-user-agreement?redirect=%252Frequest-a-copy%252F***%252Fgrant');
+  }));
 });

@@ -1,4 +1,6 @@
+/* eslint-disable max-classes-per-file */
 import {
+  ChangeDetectionStrategy,
   Component,
   Input,
   SimpleChange,
@@ -27,9 +29,11 @@ import { ResourceType } from 'src/app/core/shared/resource-type';
 import { ConfigurationDataService } from '../../../../core/data/configuration-data.service';
 import { buildPaginatedList } from '../../../../core/data/paginated-list.model';
 import { RemoteData } from '../../../../core/data/remote-data';
+import { ConfigurationProperty } from '../../../../core/shared/configuration-property.model';
 import { PageInfo } from '../../../../core/shared/page-info.model';
 import { TranslateLoaderMock } from '../../../../shared/mocks/translate-loader.mock';
 import {
+  createFailedRemoteDataObject,
   createFailedRemoteDataObject$,
   createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
@@ -46,6 +50,7 @@ describe('PreviewSectionComponent', () => {
 
   beforeEach(async () => {
     mockConfigService = jasmine.createSpyObj(['findByPropertyName']);
+    mockConfigService.findByPropertyName.and.returnValue(createSuccessfulRemoteDataObject$(helpDesk('help@example.com')));
     mockRegistryService = jasmine.createSpyObj('RegistryService', [
       'getMetadataBitstream',
     ]);
@@ -106,6 +111,8 @@ describe('PreviewSectionComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  const helpDesk = (...values: string[]) => Object.assign(new ConfigurationProperty(), { name: 'lr.help.mail', values });
+
   const getFiles = (totalElements: number) =>
     buildPaginatedList(new PageInfo({ elementsPerPage: 20, totalElements, totalPages: 2, currentPage: 1 }), [metadatabitstream]);
 
@@ -144,6 +151,39 @@ describe('PreviewSectionComponent', () => {
 
     expect(fixture.nativeElement.textContent).not.toContain('item.preview.loading-files');
     expect(fixture.debugElement.query(By.directive(MockFileDescriptionComponent))).not.toBeNull();
+  });
+
+  it('should show the loading text only together with the help desk address', () => {
+    const helpDeskRD = new Subject<RemoteData<ConfigurationProperty>>();
+    mockConfigService.findByPropertyName.and.returnValue(helpDeskRD);
+    mockRegistryService.getMetadataBitstream.and.returnValue(new Subject<RemoteData<any>>());
+    const host = TestBed.createComponent(OnPushHostComponent);
+    host.detectChanges();
+
+    expect(host.nativeElement.querySelector('.spinner-border')).not.toBeNull();
+    expect(host.nativeElement.textContent).not.toContain('item.preview.loading-files');
+
+    helpDeskRD.next(createSuccessfulRemoteDataObject(helpDesk('help@example.com')));
+    host.detectChanges();
+
+    expect(host.nativeElement.textContent).toContain('item.preview.loading-files');
+    expect(host.nativeElement.querySelector('a.email-text').getAttribute('href')).toBe('mailto:help@example.com');
+  });
+
+  it('should show the loading text without an address until an answer has one', () => {
+    const helpDeskRD = new BehaviorSubject<RemoteData<ConfigurationProperty>>(createFailedRemoteDataObject('Not found', 404));
+    mockConfigService.findByPropertyName.and.returnValue(helpDeskRD);
+    mockRegistryService.getMetadataBitstream.and.returnValue(new Subject<RemoteData<any>>());
+    const host = TestBed.createComponent(OnPushHostComponent);
+    host.detectChanges();
+
+    expect(host.nativeElement.textContent).toContain('item.preview.loading-files');
+    expect(host.nativeElement.querySelector('a.email-text')).toBeNull();
+
+    helpDeskRD.next(createSuccessfulRemoteDataObject(helpDesk('help@example.com')));
+    host.detectChanges();
+
+    expect(host.nativeElement.querySelector('a.email-text').getAttribute('href')).toBe('mailto:help@example.com');
   });
 
   it('should show no pagination when all files fit on one page', () => {
@@ -217,6 +257,18 @@ describe('PreviewSectionComponent', () => {
     expect(fileDescription.componentInstance.item).toBe(component.item);
   });
 });
+
+// The item page has the OnPush strategy too
+@Component({
+  template: '<ds-preview-section [item]="item"></ds-preview-section>',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    PreviewSectionComponent,
+  ],
+})
+class OnPushHostComponent {
+  item = Object.assign(new Item(), { handle: '12345' });
+}
 
 @Component({
   selector: 'ds-file-description',

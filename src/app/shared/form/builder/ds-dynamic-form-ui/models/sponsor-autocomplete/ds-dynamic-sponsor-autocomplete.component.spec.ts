@@ -46,6 +46,9 @@ import { MockLookupRelationService } from '../../../../../testing/lookup-relatio
 import { MockMetadataValueService } from '../../../../../testing/metadata-value-data-service.mock';
 import { createTestComponent } from '../../../../../testing/utils.test';
 import { VocabularyServiceStub } from '../../../../../testing/vocabulary-service.stub';
+import { FormFieldMetadataValueObject } from '../../../models/form-field-metadata-value.model';
+import { DynamicComplexModel } from '../ds-dynamic-complex.model';
+import { DsDynamicInputModel } from '../ds-dynamic-input.model';
 import { DsDynamicSponsorAutocompleteComponent } from './ds-dynamic-sponsor-autocomplete.component';
 import { DsDynamicSponsorAutocompleteModel } from './ds-dynamic-sponsor-autocomplete.model';
 
@@ -183,6 +186,39 @@ describe('DsDynamicSponsorAutocompleteComponent test suite', () => {
 
         expect(autComp.change.emit).not.toHaveBeenCalled();
         expect(autComp.model.value as any).toBe(autComp.composeSponsorInput(project));
+      });
+
+      it('should split a picked project into the inputs of the sponsor before the change is emitted', () => {
+        const [type, code, funder, , euId] = [0, 1, 2, 3, 4].map((i) => new DsDynamicInputModel({ ...AUT_TEST_MODEL_CONFIG, id: 'part' + i } as any));
+        const sponsor = new DynamicComplexModel({ ...AUT_TEST_MODEL_CONFIG, id: 'sponsor', separator: ';', group: [type, code, funder, autComp.model, euId] } as any);
+        sponsor.name = 'local.sponsor';
+        sponsor.group.forEach((subfield) => subfield.parent = sponsor);
+        const project = Object.assign(new ExternalSourceEntry(), {
+          id: 'info:eu-repo/grantAgreement/EC/H2020/825460',
+          value: 'Test; a; project',
+          metadata: { 'project.funder.name': [{ value: 'European Commission' }] },
+        });
+        const saved = [];
+        autComp.change.subscribe(() => saved.push((sponsor.value as FormFieldMetadataValueObject).value));
+
+        autComp.onSelectItem({ item: project, preventDefault: () => undefined });
+        expect(autComp.currentValue).toEqual('Test a project');
+        autComp.onBlur(new Event('blur'));
+        expect(saved).toEqual(['euFunds;EC/H2020/825460;European Commission;Test a project;info:eu-repo/grantAgreement/EC/H2020/825460']);
+
+        funder.value = 'Other funder';
+        expect((sponsor.value as FormFieldMetadataValueObject).value)
+          .toEqual('euFunds;EC/H2020/825460;Other funder;Test a project;info:eu-repo/grantAgreement/EC/H2020/825460');
+      });
+
+      it('should show the new text when the value of the whole sponsor is set', () => {
+        const type = new DsDynamicInputModel({ ...AUT_TEST_MODEL_CONFIG, id: 'type' } as any);
+        const sponsor = new DynamicComplexModel({ ...AUT_TEST_MODEL_CONFIG, id: 'sponsor', separator: ';', group: [type, autComp.model] } as any);
+        autComp.model.parent = sponsor;
+
+        sponsor.value = 'nationalFunds;12345';
+
+        expect(autComp.currentValue).toEqual('12345');
       });
 
       it('should init component properly', () => {
