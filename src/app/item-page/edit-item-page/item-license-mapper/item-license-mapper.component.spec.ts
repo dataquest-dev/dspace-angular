@@ -77,6 +77,7 @@ describe('ItemLicenseMapperComponent', () => {
   beforeEach(async () => {
     clarinLicenseService = jasmine.createSpyObj('clarinLicenseService', {
       findAll: of(createSuccessfulRemoteDataObject(createPaginatedList([]))),
+      findById: NEVER,
       searchBy: of(createSuccessfulRemoteDataObject(createPaginatedList([]))),
     });
     requestService = getMockRequestService();
@@ -218,6 +219,36 @@ describe('ItemLicenseMapperComponent', () => {
 
       expectSentLicenseId(5);
       expectUpdateDisabled(true);
+    });
+
+    it('should show the attached license when the list of all licenses is not loaded yet', () => {
+      const newLicense = Object.assign(new ClarinLicense(), { id: 5, name: 'New license' });
+      (clarinLicenseService.findAll as jasmine.Spy).and.returnValue(NEVER);
+      (clarinLicenseService.findById as jasmine.Spy).and.returnValue(createSuccessfulRemoteDataObject$(newLicense));
+      initWithCurrentLicense(of(currentLicenseRD));
+      // The page rendered on the server already offers the licenses
+      component.selectedLicenseId = 5;
+      fixture.detectChanges();
+
+      clickOn('button.btn-primary');
+
+      expect(clarinLicenseService.findById).toHaveBeenCalledWith('5');
+      expect(fixture.nativeElement.querySelector('.alert-info a').textContent.trim()).toBe('New license');
+    });
+
+    it('should keep the license removed when it is removed while the attached one is loading', () => {
+      const response$ = new Subject<any>();
+      (clarinLicenseService.findById as jasmine.Spy).and.returnValue(response$);
+      initWithCurrentLicense(of(currentLicenseRD));
+      component.selectedLicenseId = 5;
+      fixture.detectChanges();
+
+      clickOn('button.btn-primary');
+      clickOn('button.text-info');
+      response$.next(createSuccessfulRemoteDataObject(Object.assign(new ClarinLicense(), { id: 5, name: 'New license' })));
+      fixture.detectChanges();
+
+      expect(component.currentLicense.value).toBeNull();
     });
   });
 });
