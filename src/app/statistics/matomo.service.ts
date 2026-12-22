@@ -370,8 +370,12 @@ export function matomoConsentInterceptor(): void {
 /** A URL character given by its hex code, encoded once or more, e.g. %2F or %252F for / */
 const encoded = (hex: string) => `%(?:25)*(?:${hex})`;
 
-/** The value of a query parameter whose name ends with token or netid, up to the next & or #, encoded or not */
-const TOKEN_PARAM = new RegExp(`((?:token|netid)(?:=|${encoded('3D')}))(?:(?![&#]|${encoded('26|23')}).)+`, 'gi');
+/** The value of a parameter after ? & or # whose name ends with token or netid, up to the next & or #, encoded or not */
+const TOKEN_PARAM = new RegExp(
+  `((?:[?&#]|${encoded('3F|26|23')})[^=&#%]*(?:token|netid)(?:=|${encoded('3D')}))` +
+  `(?:(?![&#]|${encoded('26|23')}).)+`,
+  'gi',
+);
 
 /** The path segment after a page that takes a token, up to the next / ? & or #, encoded or not */
 const TOKEN_SEGMENT = new RegExp(

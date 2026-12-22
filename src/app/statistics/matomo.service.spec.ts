@@ -613,6 +613,7 @@ describe('matomoPageUrlProvider', () => {
     expect(trackedUrl(() => router.navigateByUrl('/search?query=x'))).toBe('/repository/search?query=x');
     expect(trackedUrl(() => router.navigateByUrl('/items/x/request-a-copy?bitstream=y'))).toBe('/repository/items/x/request-a-copy?bitstream=y');
     expect(trackedUrl(() => router.navigateByUrl('/register'))).toBe('/repository/register');
+    expect(trackedUrl(() => router.navigateByUrl('/search?query=accessToken=abc'))).toBe('/repository/search?query=accessToken%3Dabc');
   }));
 
   it('should mask a token in the query, also for the referrer of the next page view', fakeAsync(() => {
