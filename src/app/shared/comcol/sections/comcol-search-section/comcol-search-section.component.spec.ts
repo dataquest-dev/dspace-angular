@@ -11,6 +11,8 @@ import { ActivatedRoute } from '@angular/router';
 
 import { APP_CONFIG } from '../../../../../config/app-config.interface';
 import { environment } from '../../../../../environments/environment.test';
+import { Community } from '../../../../core/shared/community.model';
+import { createSuccessfulRemoteDataObject } from '../../../remote-data.utils';
 import { ThemedSearchComponent } from '../../../search/themed-search.component';
 import { ActivatedRouteStub } from '../../../testing/active-router.stub';
 import { ComcolSearchSectionComponent } from './comcol-search-section.component';
@@ -38,7 +40,9 @@ describe('ComcolSearchSectionComponent', () => {
 
   beforeEach(async () => {
     route = new ActivatedRouteStub();
-    route.parent = new ActivatedRouteStub();
+    route.parent = new ActivatedRouteStub({}, {
+      dso: createSuccessfulRemoteDataObject(Object.assign(new Community(), { id: 'community-id' })),
+    });
 
     await TestBed.configureTestingModule({
       imports: [ComcolSearchSectionComponent],
@@ -68,6 +72,7 @@ describe('ComcolSearchSectionComponent', () => {
 
   it('should render the item list on the server', () => {
     const search: SearchStubComponent = fixture.debugElement.query(By.directive(SearchStubComponent)).componentInstance;
+    expect(search.scope).toEqual('community-id');
     expect(search.renderOnServerSide).toBeTrue();
   });
 });
