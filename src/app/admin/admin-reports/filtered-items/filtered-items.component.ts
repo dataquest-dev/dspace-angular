@@ -21,15 +21,19 @@ import {
 } from '@ngx-translate/core';
 import {
   BehaviorSubject,
+  forkJoin,
   map,
   Observable,
+  switchMap,
 } from 'rxjs';
 import { CollectionDataService } from 'src/app/core/data/collection-data.service';
 import { CommunityDataService } from 'src/app/core/data/community-data.service';
 import { AuthorizationDataService } from 'src/app/core/data/feature-authorization/authorization-data.service';
 import { MetadataFieldDataService } from 'src/app/core/data/metadata-field-data.service';
 import { MetadataSchemaDataService } from 'src/app/core/data/metadata-schema-data.service';
+import { PaginatedList } from 'src/app/core/data/paginated-list.model';
 import { ScriptDataService } from 'src/app/core/data/processes/script-data.service';
+import { RemoteData } from 'src/app/core/data/remote-data';
 import { RestRequestMethod } from 'src/app/core/data/rest-request-method';
 import { DspaceRestService } from 'src/app/core/dspace-rest/dspace-rest.service';
 import { RawRestResponse } from 'src/app/core/dspace-rest/raw-rest-response.model';
@@ -37,7 +41,10 @@ import { MetadataField } from 'src/app/core/metadata/metadata-field.model';
 import { MetadataSchema } from 'src/app/core/metadata/metadata-schema.model';
 import { Collection } from 'src/app/core/shared/collection.model';
 import { Community } from 'src/app/core/shared/community.model';
-import { getFirstSucceededRemoteListPayload } from 'src/app/core/shared/operators';
+import {
+  getFirstCompletedRemoteData,
+  getFirstSucceededRemoteListPayload,
+} from 'src/app/core/shared/operators';
 import { isEmpty } from 'src/app/shared/empty.util';
 import { ThemedLoadingComponent } from 'src/app/shared/loading/themed-loading.component';
 import { environment } from 'src/environments/environment';
@@ -136,26 +143,25 @@ export class FilteredItemsComponent implements OnInit {
     const wholeRepo$ = this.translateService.stream('admin.reports.items.wholeRepo');
     this.collections.push(OptionVO.collectionLoc('', wholeRepo$));
 
+    // Wait for the collections of every community, so each one is listed under its own community.
     this.communityService.findAll({ elementsPerPage: MAX_PAGE_SIZE, currentPage: 1 }).pipe(
       getFirstSucceededRemoteListPayload(),
+      switchMap((communitiesRest: Community[]) => forkJoin(communitiesRest.map(community =>
+        this.collectionService.findByParent(community.uuid, { elementsPerPage: MAX_PAGE_SIZE, currentPage: 1 }).pipe(
+          getFirstCompletedRemoteData(),
+          map((collectionsRD: RemoteData<PaginatedList<Collection>>) => {
+            const collections = collectionsRD.hasSucceeded ? collectionsRD.payload.page : [];
+            return [
+              OptionVO.collection(community.uuid, community.name, true),
+              ...collections.map(collection => OptionVO.collection(collection.uuid, '–' + collection.name)),
+            ];
+          }),
+        ),
+      ))),
     ).subscribe(
-      (communitiesRest: Community[]) => {
-        communitiesRest.forEach(community => {
-          const commVO = OptionVO.collection(community.uuid, community.name, true);
-          this.collections.push(commVO);
-
-          this.collectionService.findByParent(community.uuid, { elementsPerPage: MAX_PAGE_SIZE, currentPage: 1 }).pipe(
-            getFirstSucceededRemoteListPayload(),
-          ).subscribe(
-            (collectionsRest: Collection[]) => {
-              collectionsRest.forEach(collection => {
-                const collVO = OptionVO.collection(collection.uuid, '–' + collection.name);
-                this.collections.push(collVO);
-              });
-              this.loadingCollections$.next(false);
-            },
-          );
-        });
+      (groups: OptionVO[][]) => {
+        groups.forEach(group => this.collections.push(...group));
+        this.loadingCollections$.next(false);
       },
     );
   }
