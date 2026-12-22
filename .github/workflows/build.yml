@@ -42,9 +42,9 @@ jobs:
       # against ghcr.io/dspace/* with their own GITHUB_TOKEN (and the images there require
       # auth), so on forks we fall back to docker.io where the same images are public.
       DOCKER_REGISTRY: ${{ github.repository == 'dspace/dspace-angular' && 'ghcr.io' || 'docker.io' }}
-      # Test against the CLARIN backend of this branch, not against vanilla DSpace
-      DOCKER_OWNER: dataquest
-      DSPACE_VER: dtq-dev-93
+      # Test against the CLARIN backend of UFAL, not against vanilla DSpace
+      DOCKER_OWNER: ufal
+      DSPACE_VER: dtq-dev-9-base
     strategy:
       # Create a matrix of Node versions to test against (in parallel)
       matrix:
