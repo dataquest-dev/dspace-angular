@@ -33,6 +33,7 @@ import { ConfigurationProperty } from '../../../../core/shared/configuration-pro
 import { PageInfo } from '../../../../core/shared/page-info.model';
 import { TranslateLoaderMock } from '../../../../shared/mocks/translate-loader.mock';
 import {
+  createFailedRemoteDataObject,
   createFailedRemoteDataObject$,
   createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
@@ -169,14 +170,20 @@ describe('PreviewSectionComponent', () => {
     expect(host.nativeElement.querySelector('a.email-text').getAttribute('href')).toBe('mailto:help@example.com');
   });
 
-  it('should show the loading text without an address when the help desk address is not available', () => {
-    mockConfigService.findByPropertyName.and.returnValue(createFailedRemoteDataObject$('Not found', 404));
+  it('should show the loading text without an address until an answer has one', () => {
+    const helpDeskRD = new BehaviorSubject<RemoteData<ConfigurationProperty>>(createFailedRemoteDataObject('Not found', 404));
+    mockConfigService.findByPropertyName.and.returnValue(helpDeskRD);
     mockRegistryService.getMetadataBitstream.and.returnValue(new Subject<RemoteData<any>>());
     const host = TestBed.createComponent(OnPushHostComponent);
     host.detectChanges();
 
     expect(host.nativeElement.textContent).toContain('item.preview.loading-files');
     expect(host.nativeElement.querySelector('a.email-text')).toBeNull();
+
+    helpDeskRD.next(createSuccessfulRemoteDataObject(helpDesk('help@example.com')));
+    host.detectChanges();
+
+    expect(host.nativeElement.querySelector('a.email-text').getAttribute('href')).toBe('mailto:help@example.com');
   });
 
   it('should show no pagination when all files fit on one page', () => {

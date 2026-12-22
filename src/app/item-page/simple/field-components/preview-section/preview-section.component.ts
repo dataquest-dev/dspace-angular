@@ -18,10 +18,7 @@ import {
 import { MetadataBitstream } from 'src/app/core/metadata/metadata-bitstream.model';
 import { RegistryService } from 'src/app/core/registry/registry.service';
 import { Item } from 'src/app/core/shared/item.model';
-import {
-  getAllCompletedRemoteData,
-  getFirstCompletedRemoteData,
-} from 'src/app/core/shared/operators';
+import { getAllCompletedRemoteData } from 'src/app/core/shared/operators';
 
 import { ConfigurationDataService } from '../../../../core/data/configuration-data.service';
 import { PaginatedList } from '../../../../core/data/paginated-list.model';
@@ -69,7 +66,7 @@ export class PreviewSectionComponent implements OnInit, OnChanges, OnDestroy {
 
   ngOnInit(): void {
     this.configSubscription = this.configService.findByPropertyName('lr.help.mail')
-      ?.pipe(getFirstCompletedRemoteData())
+      ?.pipe(getAllCompletedRemoteData())
       .subscribe(remoteData => {
         this.emailToContact = remoteData.payload?.values?.[0];
         this.helpDeskLoaded = true;
