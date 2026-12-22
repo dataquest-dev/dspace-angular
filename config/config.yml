@@ -13,6 +13,8 @@ cache:
       max: 2000
     anonymousCache:
       max: 200
+      # With true, the page rendered after a stale copy is not saved and the next visitor waits again
+      allowStale: false
 
 # This list replaces the default one, which has 32 active languages
 languages:
