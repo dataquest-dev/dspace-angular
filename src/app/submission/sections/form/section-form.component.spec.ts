@@ -835,6 +835,21 @@ describe('SubmissionSectionFormComponent test suite', () => {
 
     });
 
+    it('should not replace a removed author row when a new row is added at its place', () => {
+      const author = new FormFieldMetadataValueObject('Smith, John');
+      comp.sectionData.data = {};
+      spyOn(comp, 'hasStoredValue').and.returnValue(false);
+      formBuilderService.getPath.and.returnValue(['author', '1']);
+      formOperationsService.getFieldPathSegmentedFromChangeEvent.and.returnValue(AUTHOR_METADATA_FIELD_NAME);
+      formOperationsService.getFieldValueFromChangeEvent.and.returnValue(author);
+      comp.onChange(dynamicFormControlEvent);
+
+      comp.onRemove(dynamicFormControlEvent);
+
+      // the operations service replaces the row only if the previous value has the same path
+      expect(compAsAny.previousValue.isPathEqual(['author', '1'])).toBeFalsy();
+    });
+
     it('should check if has stored value in the section state', () => {
       comp.sectionData.data = {
         'dc.title': [new FormFieldMetadataValueObject('test')],

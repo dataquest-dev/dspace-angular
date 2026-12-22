@@ -572,7 +572,8 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
       event,
       this.previousValue,
       this.hasStoredValue(fieldId, fieldIndex));
-
+    // The remembered row is gone, so a value typed into a new row at its place must be added, not replaced
+    this.previousValue.delete();
   }
 
   /**
