@@ -2497,6 +2497,8 @@
 
   "item.edit.register-doi.header": "Register a new or pending DOI",
 
+  "item.edit.register-doi.title": "Register DOI",
+
   "item.edit.register-doi.description": "Review any pending identifiers and item metadata below and click Confirm to proceed with DOI registration, or Cancel to back out",
 
   "item.edit.register-doi.confirm": "Confirm",
@@ -3220,6 +3222,8 @@
   "correction-type.manage-relation.action.notification.reinstate": "Reinstate request sent.",
 
   "correction-type.manage-relation.action.notification.withdrawn": "Withdraw request sent.",
+
+  "correction-type.manage-relation.action.notification.error": "The request could not be sent.",
 
   "item.version.create.modal.submitted.text": "The new version is being created. This may take some time if the item has a lot of relationships.",
 
@@ -4940,6 +4944,8 @@
 
   "default.search.results.head": "Search Results",
 
+  "homepage.search.results.head": "Search Results",
+
   "items.search.results.head": "Search Results",
 
   "default-relationships.search.results.head": "Search Results",
@@ -5446,6 +5452,8 @@
 
   "submission.sections.describe.relationship-lookup.search-tab.toggle-dropdown": "Toggle dropdown",
 
+  "submission.sections.describe.relationship-lookup.toggle-dropdown": "Toggle dropdown",
+
   "submission.sections.describe.relationship-lookup.selection-tab.settings": "Settings",
 
   "submission.sections.describe.relationship-lookup.selection-tab.no-selection": "Your selection is currently empty.",
@@ -5942,6 +5950,8 @@
 
   "subscriptions.table.subscription_frequency": "Subscription Frequency",
 
+  "context-menu.actions.subscription.frequency.required": "Please select a frequency",
+
   "subscriptions.table.action": "Action",
 
   "subscriptions.table.edit": "Edit",
@@ -6055,6 +6065,8 @@
   "workflow-item.send-back.button.confirm": "Send back",
 
   "workflow-item.view.breadcrumbs": "Workflow View",
+
+  "workflow-item.view.title": "Workflow View",
 
   "workspace-item.view.breadcrumbs": "Workspace View",
 
@@ -6617,6 +6629,7 @@
   "ldn-new-service.form.error.ipRange": "Please enter a valid IP range",
   "ldn-new-service.form.hint.ipRange": "Please enter a valid IpV4 in both range bounds (note: for single IP, please enter the same value in both fields)",
   "ldn-new-service.form.error.ldnurl": "LDN URL is required",
+  "ldn-new-service.form.error.ldnurl.ldnUrlAlreadyAssociated": "This LDN URL is already associated with another service",
   "ldn-new-service.form.error.patterns": "At least a pattern is required",
   "ldn-new-service.form.error.score": "Please enter a valid score (between 0 and 1). Use the “.” as decimal separator",
 
@@ -6643,6 +6656,8 @@
   "ldn-service-notification.created.warning.title": "Please select at least one Inbound Pattern",
   "ldn-enable-service.notification.success.title": "Successful status updated",
   "ldn-enable-service.notification.success.content": "The service status has been updated",
+  "ldn-enable-service.notification.error.title": "Failed to update status",
+  "ldn-enable-service.notification.error.content": "The service status has not been updated",
   "ldn-service-delete.notification.success.title": "Successful Deletion",
   "ldn-service-delete.notification.success.content": "The service has been deleted",
   "ldn-service-delete.notification.error.title": "Failed Deletion",
@@ -6819,6 +6834,8 @@
   "menu.section.coar_notify": "COAR Notify",
 
   "admin-notify-dashboard.title": "Notify Dashboard",
+
+  "admin.notify.dashboard.page.title": "Notify Dashboard",
 
   "admin-notify-dashboard.description": "The Notify dashboard monitor the general usage of the COAR Notify protocol across the repository. In the “Metrics” tab are statistics about usage of the COAR Notify protocol. In the “Logs/Inbound” and “Logs/Outbound” tabs it’s possible to search and check the individual status of each LDN message, either received or sent.",
 
@@ -7190,6 +7207,8 @@
 
   "external-login.confirmation.email-label": "User Email",
 
+  "external-login.confirmation.email": "Email",
+
   "external-login.confirmation.email-invalid": "Invalid email format.",
 
   "external-login.confirm.button.label": "Confirm this email",
@@ -7249,6 +7268,8 @@
   "external-login-page.orcid-confirmation.lastname.label": "Last name",
 
   "external-login-page.orcid-confirmation.netid": "Account Identifier",
+
+  "external-login-page.orcid-confirmation.netid.label": "Account Identifier",
 
   "external-login-page.orcid-confirmation.netid.placeholder": "xxxx-xxxx-xxxx-xxxx",
 
@@ -7622,6 +7643,8 @@
   "item.refbox.citation.featured-service.message": "Please use the following text to cite this item or export to a predefined format:",
   "item.refbox.citation.bibtex.button": "bibtex",
   "item.refbox.citation.cmdi.button": "cmdi",
+  "item.refbox.citation.copy.button": "Copy citation",
+  "item.page.identifier.copy.button": "Copy identifier",
   "item.refbox.featured-service.heading": "This resource is also integrated in following services:",
   "item.refbox.featured-service.share.message": "Share",
   "item.refbox.featured-service.share.facebook": "Share this item on Facebook",
@@ -7693,8 +7716,8 @@
   "clarin.autoregistration.table.value": "Value",
   "clarin.autoregistration.repository.policy.message": ["We use only the required attributes as stated in","However we may log the attributes and keep them for a time period."],
   "clarin.autoregistration.button.continue.to.login": "Continue to login",
-  "clarin.autoregistration.token.not.valid.message": "Verification token is not valid.",
-  "clarin.autologin.error.message": "Something went wrong, the user cannot be signed in automatically.",
+  "clarin.autoregistration.token.not.valid.message": "The link from the e-mail is not valid or was already used. If you have an account, please log in.",
+  "clarin.autologin.error.message": "Your account is ready, but we could not log you in automatically. Please log in.",
   "menu.section.browse_global_by_language": "By Language",
   "menu.section.icon.statistics": "Show site statistics",
   "menu.section.icon.submissions": "Show my submissions",
@@ -7717,6 +7740,7 @@
   "clarin-license.table.label": "License Label",
   "clarin-license.table.extended-labels": "Extended Labels",
   "clarin-license.table.bitstreams": "Used by Bitstreams",
+  "clarin-license.table.select.aria": "Select license {{name}}",
   "clarin-license.button.define": "Define",
   "clarin-license.button.define-license": "Define License",
   "clarin-license.button.define-license-label": "Define License Label",
@@ -7827,6 +7851,7 @@
   "submission.sections.clarin-license.head.license-not-offer-proceed-email": ["Send an email to","Help Desk","with the license details."],
   "submission.sections.clarin-license.head.license-not-offer-proceed-wait": "Save the unfinished submission and wait. We will add the license to the selection list and contact you.",
   "submission.sections.clarin-license.head.license-not-offer-proceed-continue": "You will be able to continue the submission afterwards.",
+  "submission.sections.clarin-license.load-again": "Load the licenses again",
   "submission.sections.clarin-license.toggle.off-text": "Click to accept",
   "submission.sections.clarin-license.toggle.on-text": "Accepted",
   "submission.sections.clarin-notice.message": ["The submission process for this collection (\"","\") is still being fine-tuned. If you find yourself unable to continue the submission because you can't provide the required information, because the required format for a field is too strict, because there's no appropriate field for your information, or for any other reason","let us know"],
@@ -7946,6 +7971,8 @@
   "epic-handle-table.edit-handle.notify.error.no-handle": "No handle specified.",
   "epic-handle-table.edit-handle.notify.error.invalid-handle": "Invalid handle format.",
   "epic-handle-table.pid.placeholder": "Enter PID suffix",
+  "epic-handle-table.pid.invalid": "This is not a valid PID. Enter a suffix or a whole PID in the form prefix/suffix.",
+  "epic-handle-table.pid.notfound": "This PID was not found.",
   "epic-handle-table.go-to-pid.button": "Go to PID",
   "epic-handle-table.pid.prefix-suffix-required": "Suffix is required!",
   "epic-handle-table.breadcrumbs": "ePIC Handles",

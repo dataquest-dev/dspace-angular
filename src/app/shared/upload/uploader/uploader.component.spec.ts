@@ -327,6 +327,27 @@ describe('Uploader component', () => {
     expect(app.onUploadError.emit).not.toHaveBeenCalled();
   }));
 
+  it('should not upload queued files when the config arrives after destroy', () => {
+    const maxFileSize$ = new Subject<RemoteData<ConfigurationProperty>>();
+    spyOn(TestBed.inject(ConfigurationDataService), 'findByPropertyName').and.returnValue(maxFileSize$);
+    const fixture = TestBed.createComponent(UploaderComponent);
+    const app = fixture.componentInstance;
+    app.uploadFilesOptions = testComp.uploadFilesOptions;
+    fixture.detectChanges();
+    spyOn(app.uploader, 'uploadItem');
+    spyOn(app.uploader, 'uploadAll').and.callThrough();
+
+    app.uploader.addToQueue([new File([new Uint8Array(512)], 'small.zip')]);
+    expect(app.uploader.queue.map((item) => item.file.name)).toEqual(['small.zip']);
+
+    fixture.destroy();
+    maxFileSize$.next(maxFileSizeProperty('1KB'));
+
+    expect(app.uploader.uploadAll).not.toHaveBeenCalled();
+    expect(app.uploader.uploadItem).not.toHaveBeenCalled();
+    expect(app.uploader.options.autoUpload).toBeFalse();
+  });
+
   it('should not send files added before the limit is known and drop the ones over it', inject([UploaderComponent], (app: UploaderComponent) => {
     const maxFileSize$ = new Subject<RemoteData<ConfigurationProperty>>();
     initWithMaxFileSize(app, maxFileSize$);

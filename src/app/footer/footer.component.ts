@@ -1,15 +1,44 @@
-import { Component } from '@angular/core';
+import {
+  Component,
+  Inject,
+  OnInit,
+  Optional,
+} from '@angular/core';
+import { TranslateModule } from '@ngx-translate/core';
+
+import {
+  APP_CONFIG,
+  AppConfig,
+} from '../../config/app-config.interface';
+import { OrejimeService } from '../shared/cookies/orejime.service';
 
 /**
  * The footer customized for CLARIN-DSpace (LINDAT/CLARIAH-CZ common footer).
- * The template is fully static, so no additional imports or services are required.
+ * Everything except the cookie settings is static.
  */
 @Component({
   selector: 'ds-base-footer',
   styleUrls: ['footer.component.scss'],
   templateUrl: 'footer.component.html',
-  imports: [],
+  imports: [
+    TranslateModule,
+  ],
 })
-export class FooterComponent {
+export class FooterComponent implements OnInit {
   dateObj: number = Date.now();
+  showCookieSettings = false;
+
+  constructor(
+    @Optional() public cookies: OrejimeService,
+    @Inject(APP_CONFIG) protected appConfig: AppConfig,
+  ) {
+  }
+
+  ngOnInit(): void {
+    this.showCookieSettings = this.appConfig.info.enableCookieConsentPopup;
+  }
+
+  openCookieSettings(): void {
+    this.cookies?.showSettings();
+  }
 }

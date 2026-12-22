@@ -272,8 +272,10 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
    *
    * @param sectionData
    *    the section data retrieved from the server
+   * @param unsavedFields
+   *    the metadata fields the user has changed in the meantime
    */
-  hasMetadataEnrichment(sectionData: WorkspaceitemSectionFormObject): boolean {
+  hasMetadataEnrichment(sectionData: WorkspaceitemSectionFormObject, unsavedFields: string[] = []): boolean {
 
     const sectionDataToCheck = {};
     Object.keys(sectionData).forEach((key) => {
@@ -281,7 +283,8 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
       // because that drops the text the user is typing.
       // todo: removing Relationships works due to a bug -- dspace.entity.type is included in sectionData, which is what triggers the update;
       //       if we use only this.sectionMetadata.includes(key), this field is filtered out and removed Relationships won't disappear from the form.
-      if (this.inCurrentSubmissionScope(key) && (this.sectionMetadata?.includes(key) || this.hasRelationshipOrGroupField())) {
+      if (this.inCurrentSubmissionScope(key) && !unsavedFields.includes(key)
+        && (this.sectionMetadata?.includes(key) || this.hasRelationshipOrGroupField())) {
         sectionDataToCheck[key] = sectionData[key];
       }
     });
@@ -302,6 +305,21 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
         });
       });
     return isNotEmpty(diffResult);
+  }
+
+  /**
+   * Replace the values from the server with the ones in the form for the fields that are not saved yet
+   */
+  private keepUnsavedValues(sectionData: WorkspaceitemSectionFormObject, unsavedFields: string[]): WorkspaceitemSectionFormObject {
+    const values = { ...sectionData };
+    unsavedFields.forEach((field) => {
+      if (isNotEmpty(this.formData[field])) {
+        values[field] = this.formData[field];
+      } else {
+        delete values[field];
+      }
+    });
+    return values;
   }
 
   /**
@@ -362,14 +380,17 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
    *
    * @param sectionData
    *    the section data retrieved from the server
+   * @param unsavedFields
+   *    the metadata fields the user has changed in the meantime
    */
-  initForm(sectionData: WorkspaceitemSectionFormObject, errorsToShow: SubmissionSectionError[], serverValidationErrors: SubmissionSectionError[]): void {
+  initForm(sectionData: WorkspaceitemSectionFormObject, errorsToShow: SubmissionSectionError[], serverValidationErrors: SubmissionSectionError[],
+    unsavedFields: string[] = []): void {
     try {
       this.formModel = this.formBuilderService.modelFromConfiguration(
         this.submissionId,
         this.formConfig,
         this.collectionId,
-        sectionData,
+        this.keepUnsavedValues(sectionData, unsavedFields),
         this.submissionService.getSubmissionScope(),
         this.isSectionReadonly,
       );
@@ -403,12 +424,14 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
     if (isNotEmpty(sectionData) && (!isEqual(sectionData, this.sectionData.data) || isPickedValueSaved)) {
       const previousData = this.sectionData.data as WorkspaceitemSectionFormObject;
       this.sectionData.data = sectionData;
-      if (isPickedValueSaved || this.hasMetadataEnrichment(sectionData) || this.hasRemovedMetadata(previousData, sectionData)) {
+      let unsavedFields: string[];
+      this.submissionService.getUnsavedFields(this.sectionData.id).pipe(take(1)).subscribe((fields) => unsavedFields = fields);
+      if (isPickedValueSaved || this.hasMetadataEnrichment(sectionData, unsavedFields) || this.hasRemovedMetadata(previousData, sectionData)) {
         this.pickedValue = undefined;
         this.isUpdating = true;
         this.formModel = null;
         this.cdr.detectChanges();
-        this.initForm(sectionData, errors, sectionState.serverValidationErrors);
+        this.initForm(sectionData, errors, sectionState.serverValidationErrors, unsavedFields);
         // The new form does not show any errors yet
         this.sectionData.errorsToShow = [];
         this.checksForErrors(errors);
@@ -500,6 +523,8 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
     // Rebuild the form once the server returns that row saved, so each subfield shows its own part.
     if (isSponsorOrAuthor && (event.model as DsDynamicAutocompleteModel).suggestionPicked) {
       this.pickedValue = { metadata, index: this.formOperationsService.getArrayIndexFromEvent(event), value: value?.value };
+    } else if (this.pickedValue?.metadata === metadata && this.pickedValue.index === this.formOperationsService.getArrayIndexFromEvent(event)) {
+      this.pickedValue = undefined;
     }
   }
 

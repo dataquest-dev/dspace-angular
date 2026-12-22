@@ -25,10 +25,12 @@ describe('ClarinNavbarTopComponent', () => {
 
   const ROOT_HREF = 'http://localhost:8080/server/api';
 
-  async function createComponent(authenticated: boolean, scriptsLoad: Promise<any>) {
+  async function createComponent(authenticated: boolean, scriptsLoad: Promise<any>, impersonating = false) {
     authService = jasmine.createSpyObj('authService', {
       isAuthenticated: of(authenticated),
       getAuthenticatedUserFromStore: of(EPersonMock),
+      isImpersonating: impersonating,
+      stopImpersonatingAndRefresh: undefined,
     });
     scriptLoader = jasmine.createSpyObj('scriptLoaderService', { load: scriptsLoad });
     halService = jasmine.createSpyObj('halEndpointService', { getRootHref: ROOT_HREF });
@@ -74,6 +76,21 @@ describe('ClarinNavbarTopComponent', () => {
     expect(component.authenticatedUser).toBeNull();
   });
 
+  it('should stop impersonating with the button in the badge', async () => {
+    await createComponent(true, Promise.resolve(), true);
+    const button: HTMLElement = fixture.nativeElement.querySelector('.clarin-logout-badge button');
+
+    button.click();
+
+    expect(authService.stopImpersonatingAndRefresh).toHaveBeenCalled();
+  });
+
+  it('should not show the button to stop impersonating to a normally logged-in user', async () => {
+    await createComponent(true, Promise.resolve());
+
+    expect(fixture.nativeElement.querySelector('.clarin-logout-badge button')).toBeNull();
+  });
+
   it('should publish the repository path the DiscoJuice script reads', async () => {
     await createComponent(false, Promise.resolve());
 
@@ -98,6 +115,33 @@ describe('ClarinNavbarTopComponent', () => {
 
     expect(component.scriptsReady).toBeTrue();
     expect(signOn.nativeElement.style.pointerEvents).toEqual('');
+  });
+
+  it('should open the login from the keyboard once the scripts are ready', async () => {
+    let releaseScripts: () => void;
+    await createComponent(false, new Promise<void>(resolve => releaseScripts = resolve));
+    const signOn: HTMLElement = fixture.nativeElement.querySelector('#clarin-signon-discojuice');
+    const clicked = jasmine.createSpy('clicked');
+    signOn.addEventListener('click', clicked);
+    expect(signOn.tabIndex).toBe(0);
+
+    signOn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(clicked).not.toHaveBeenCalled();
+
+    releaseScripts();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    signOn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    signOn.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+    expect(clicked).toHaveBeenCalledTimes(2);
+  });
+
+  it('should have buttons for the languages, so the keyboard reaches them', async () => {
+    await createComponent(false, Promise.resolve());
+    const flags: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.language-icon'));
+
+    expect(flags.map((flag) => flag.tagName)).toEqual(['BUTTON', 'BUTTON']);
+    flags[1].click();
+    expect(localeService.setCurrentLanguageCode).toHaveBeenCalledWith('cs');
   });
 
   it('should change the language through the locale service', async () => {

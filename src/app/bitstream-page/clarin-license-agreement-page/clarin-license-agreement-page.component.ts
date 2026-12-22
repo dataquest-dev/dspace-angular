@@ -2,6 +2,7 @@ import { AsyncPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
   Component,
+  inject,
   Input,
   OnInit,
 } from '@angular/core';
@@ -77,6 +78,7 @@ import { NotificationsService } from '../../shared/notifications/notifications.s
 import { ClarinSafeHtmlPipe } from '../../shared/utils/clarin-safehtml.pipe';
 import { followLink } from '../../shared/utils/follow-link-config.model';
 import { VarDirective } from '../../shared/utils/var.directive';
+import { MatomoService } from '../../statistics/matomo.service';
 
 /**
  * The component shows the user's filled in user metadata and the user can fill in other required user metadata.
@@ -180,6 +182,8 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
    */
   isLoading: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
 
+  private matomoService = inject(MatomoService);
+
   constructor(
     protected clarinLicenseResourceMappingService: ClarinLicenseResourceMappingService,
     protected configurationDataService: ConfigurationDataService,
@@ -263,24 +267,17 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
     if (!this.isDownloadingZIP() && isNotEmpty(this.accessToken)) {
       url += '&accessToken=' + encodeURIComponent(this.accessToken);
     }
-    if (isEmpty(this.userMetadata$.value) || isEmpty(this.userMetadata$.value.page)) {
-      this.userMetadata$.next(buildPaginatedList(undefined, [], false, undefined));
-    }
-    if (this.userMetadata$.value?.page) {
-      // Filter the page array to exclude items with metadataKey "IP"
-      // and exclude items that are not in the requiredInfo list
-      this.userMetadata$.value.page =
-        this.userMetadata$.value.page.filter(item => item.metadataKey !== 'IP' &&
-          this.requiredInfo$?.value?.some(requiredInfo =>
-            requiredInfo.name === item.metadataKey));
-    }
+    // Filter the page array to exclude items with metadataKey "IP"
+    // and exclude items that are not in the requiredInfo list
+    const userMetadata = (this.userMetadata$.value?.page ?? []).filter(item => item.metadataKey !== 'IP' &&
+      this.requiredInfo$.value.some(requiredInfo => requiredInfo.name === item.metadataKey));
     // Add IP address into request. Every restricted download must have stored IP address in the `user_metadata` table.
-    this.userMetadata$.value?.page.push(Object.assign(new ClarinUserMetadata(), {
+    userMetadata.push(Object.assign(new ClarinUserMetadata(), {
       type: ClarinUserMetadata.type,
       metadataKey: 'IP',
       metadataValue: this.ipAddress$.value,
     }));
-    const postRequest = new PostRequest(requestId, url, this.userMetadata$.value?.page, requestOptions);
+    const postRequest = new PostRequest(requestId, url, userMetadata, requestOptions);
     // Send POST request
     this.requestService.send(postRequest);
     // Get response
@@ -347,7 +344,7 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
       // Determine whether the URL already contains query parameters
       const separator = fileLink.includes('?') ? '&' : '?';
       const redirectUrl = isEmpty(params) ? fileLink : fileLink + separator + params.join('&');
-      this.hardRedirectService.redirect(redirectUrl);
+      this.hardRedirectService.redirect(await firstValueFrom(this.matomoService.appendVisitorIdToDownload(redirectUrl)));
     } catch (error) {
       this.notificationsService.error(this.translateService.instant('clarin-license-agreement-page.download-error'));
     }
@@ -433,7 +430,8 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
             }
             this.clarinLicense$.next(clarinLicense?.payload);
             // Load required info from ClarinLicense. We don't want to display SEND_TOKEN as an input field
-            this.requiredInfo$.next(clarinLicense?.payload?.requiredInfo?.filter((info) => info.name !== 'SEND_TOKEN'));
+            this.requiredInfo$.next(isEmpty(clarinLicense?.payload) ? null :
+              (clarinLicense.payload.requiredInfo ?? []).filter((info) => info.name !== 'SEND_TOKEN'));
           });
       });
   }
@@ -489,6 +487,9 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
   }
 
   private checkFilledInRequiredInfo() {
+    if (!hasValue(this.requiredInfo$.value)) {
+      return false;
+    }
     const areFilledIn = [];
     // Every requiredInfo.name === userMetadata.metadataKey must have the value in the userMetadata.metadataValue
     this.requiredInfo$?.value?.forEach(requiredInfo => {

@@ -28,6 +28,12 @@ import { getMockTranslateService } from 'src/app/shared/mocks/translate.service.
 import { TranslateLoaderMock } from 'src/app/shared/mocks/translate-loader.mock';
 import { NotificationsService } from 'src/app/shared/notifications/notifications.service';
 import { PaginationComponent } from 'src/app/shared/pagination/pagination.component';
+import {
+  createFailedRemoteDataObject,
+  createNoContentRemoteDataObject,
+  createNoContentRemoteDataObject$,
+  createPendingRemoteDataObject,
+} from 'src/app/shared/remote-data.utils';
 import { PaginationServiceStub } from 'src/app/shared/testing/pagination-service.stub';
 
 import { EpicHandleTableComponent } from './epic-handle-table.component';
@@ -64,7 +70,7 @@ describe('EpicHandleTableComponent', () => {
     },
   };
   beforeEach(async () => {
-    const epicHandleDataServiceSpy = jasmine.createSpyObj('EpicHandleDataService', ['findAll', 'deleteByHandleId']);
+    const epicHandleDataServiceSpy = jasmine.createSpyObj('EpicHandleDataService', ['findAll', 'deleteByHandleId', 'findByPrefixAndSuffix']);
     const notificationsSpy = jasmine.createSpyObj('NotificationsService', ['success', 'error']);
     const routerSpy = jasmine.createSpyObj('Router', ['navigate']);
     translateService = getMockTranslateService();
@@ -105,7 +111,7 @@ describe('EpicHandleTableComponent', () => {
     epicHandleDataService.findAll.and.returnValue(of(mockResponse));
     // epicHandleDataService.deleteByHandleId && (epicHandleDataService.deleteByHandleId as jasmine.Spy).and.returnValue(of({ hasSucceeded: true, statusCode: 204 }));
     if (epicHandleDataService.deleteByHandleId) {
-      (epicHandleDataService.deleteByHandleId as jasmine.Spy).and.returnValue(of({ hasSucceeded: true, statusCode: 204 }));
+      (epicHandleDataService.deleteByHandleId as jasmine.Spy).and.returnValue(createNoContentRemoteDataObject$());
     }
     fixture.detectChanges();
   });
@@ -163,7 +169,7 @@ describe('EpicHandleTableComponent', () => {
 
       setTimeout(() => {
         expect(component.isLoading).toBe(false);
-        expect(notificationsService.error).toHaveBeenCalled();
+        expect(notificationsService.error).toHaveBeenCalledWith(null, 'epic-handle-table.notify.error.load-failed');
         done();
       }, 100);
     });
@@ -299,10 +305,11 @@ describe('EpicHandleTableComponent', () => {
   describe('Delete Functionality', () => {
     beforeEach(() => {
       fixture.detectChanges();
-      epicHandleDataService.deleteByHandleId.and.returnValue(of({
-        hasSucceeded: true,
-        statusCode: 204,
-      } as any));
+      // the request is still running when the first value arrives
+      epicHandleDataService.deleteByHandleId.and.returnValue(of(
+        createPendingRemoteDataObject(),
+        createNoContentRemoteDataObject(),
+      ));
     });
 
     it('should not delete when no handle selected', () => {
@@ -322,6 +329,7 @@ describe('EpicHandleTableComponent', () => {
       setTimeout(() => {
         expect(epicHandleDataService.deleteByHandleId).toHaveBeenCalledWith('11148/TEST-001');
         expect(notificationsService.success).toHaveBeenCalled();
+        expect(notificationsService.error).not.toHaveBeenCalled();
         expect(component.getAllHandles).toHaveBeenCalled();
         done();
       }, 100);
@@ -338,6 +346,28 @@ describe('EpicHandleTableComponent', () => {
         expect(component.isLoading).toBe(false);
         done();
       }, 100);
+    });
+
+    it('should show why the ePIC service did not delete the handle', () => {
+      epicHandleDataService.deleteByHandleId.and.returnValue(of(createFailedRemoteDataObject('The login was refused', 502)));
+      component.selectedHandle = '11148/TEST-001';
+
+      component.deleteHandle();
+
+      expect(notificationsService.error).toHaveBeenCalledWith('epic-handle-table.delete-handle.notify.error', 'The login was refused');
+      expect(component.isLoading).toBe(false);
+    });
+  });
+
+  describe('Go to PID', () => {
+    it('should show a translated message for a PID that does not exist', () => {
+      fixture.detectChanges();
+      epicHandleDataService.findByPrefixAndSuffix.and.returnValue(throwError(() => ({ status: 404, error: { status: 404, message: 'Epic handle not found' } })));
+      component.pidQuery = '11148/NO-SUCH';
+
+      component.goToPID();
+
+      expect(notificationsService.error).toHaveBeenCalledWith(null, 'epic-handle-table.pid.notfound');
     });
   });
 

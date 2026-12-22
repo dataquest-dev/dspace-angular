@@ -21,6 +21,7 @@ import { BtnDisabledDirective } from '../../../../shared/btn-disabled.directive'
 import { secureImageData } from '../../../../shared/clarin-shared-util';
 import { isNull } from '../../../../shared/empty.util';
 import { CharToEndPipe } from '../../../../shared/utils/char-to-end.pipe';
+import { FileValueAccessorDirective } from '../../../../shared/utils/file-value-accessor.directive';
 
 /**
  * The component for defining the Clarin License Label
@@ -30,6 +31,7 @@ import { CharToEndPipe } from '../../../../shared/utils/char-to-end.pipe';
   imports: [
     BtnDisabledDirective,
     CharToEndPipe,
+    FileValueAccessorDirective,
     ReactiveFormsModule,
     TranslateModule,
   ],

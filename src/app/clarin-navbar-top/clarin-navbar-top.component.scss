@@ -4,14 +4,32 @@
   z-index: 12;
 }
 
+// On a narrow screen only the user name gets shorter, so the bar stays in one row
+.ds-language-selection {
+  flex-shrink: 0;
+
+  + div {
+    min-width: 0;
+  }
+}
+
 .clarin-logout-badge {
   background-color: #428bca;
   font-size: 13px;
   border-top-left-radius: unset;
   border-top-right-radius: unset;
-  display: inherit;
+  display: flex;
   position: relative;
   z-index: 2;
+}
+
+// Cut only the sides, with room for the focus frame. `hidden` would also cut the top of the icon
+.clarin-user-name {
+  min-width: 0;
+  margin: 0 -3px;
+  padding: 0 3px;
+  overflow-x: clip;
+  text-overflow: ellipsis;
 }
 
 .clarin-login-badge {
@@ -27,5 +45,7 @@
 }
 
 .language-icon {
-  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
 }

@@ -213,7 +213,14 @@ describe('My DSpace page', () => {
     cy.get('#dc_title').type('Workflow test item');
     cy.get('#dc_date_issued_year').type(currentYear.toString());
     cy.get('input[name="dc.type"]').click();
-    cy.get('.dropdown-menu').should('be.visible').contains('button', 'Other').click();
+    cy.get('.dropdown-menu').should('be.visible').contains('button', 'Corpus').click();
+    // CLARIN: the second page of the form has more required fields
+    cy.get('textarea#dc_description').type('Workflow test item');
+    cy.get('input#dc_subject').type('test{enter}');
+    cy.get('#section_traditionalpagetwo input[id$="dc_language_iso"]:visible').type('English');
+    cy.get('ngb-typeahead-window').contains('button', 'English').click();
+    cy.get('#section_traditionalpagetwo input[name="metashare.ResourceInfo#ContentInfo.mediaType"]:visible').click();
+    cy.get('button[role="option"][title="text"]:visible').click();
     cy.get('ds-clarin-license-distribution ng-toggle').click();
 
     //Press deposit button
@@ -278,5 +285,15 @@ describe('My DSpace page', () => {
     cy.get('@selectedItem').within(() => {
       cy.get('ds-claimed-task-actions').should('exist');
     });
+
+    //When the task is approved, the list of tasks is loaded again
+    cy.intercept('POST', '/server/api/workflow/claimedtasks/*').as('approve');
+    cy.get('@selectedItem').within(() => {
+      cy.get('ds-claimed-task-actions-approve button').click();
+    });
+    cy.wait('@approve');
+    cy.wait('@workflowSearch');
+    cy.get('ds-search-results-skeleton').should('not.exist');
+    cy.get('ds-claimed-approved-search-result-list-element').should('not.exist');
   });
 });

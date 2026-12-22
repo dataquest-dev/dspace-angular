@@ -14,7 +14,10 @@ import {
   TranslateLoader,
   TranslateModule,
 } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
+import {
+  BehaviorSubject,
+  Subject,
+} from 'rxjs';
 import { MetadataBitstream } from 'src/app/core/metadata/metadata-bitstream.model';
 import { RegistryService } from 'src/app/core/registry/registry.service';
 import { HALLink } from 'src/app/core/shared/hal-link.model';
@@ -176,6 +179,25 @@ describe('PreviewSectionComponent', () => {
     expect(component.currentPage).toBe(1);
     expect(component.listOfFiles.value).toEqual([metadatabitstream]);
     expect(mockRegistryService.getMetadataBitstream.calls.mostRecent().args[3]).toBeFalse();
+  });
+
+  it('should cancel the page-1 request of the empty-page fallback on destroy', () => {
+    changeItem();
+    const pageTwo = new BehaviorSubject(createSuccessfulRemoteDataObject(
+      buildPaginatedList(new PageInfo({ elementsPerPage: 20, totalElements: 20, totalPages: 1, currentPage: 2 }), [])));
+    const pageOne = new Subject<RemoteData<any>>();
+    mockRegistryService.getMetadataBitstream.and.returnValues(pageTwo, pageOne);
+
+    component.changePage(2);
+
+    expect(pageTwo.observed).toBeFalse();
+    expect(pageOne.observed).toBeTrue();
+    expect(mockRegistryService.getMetadataBitstream)
+      .toHaveBeenCalledWith('12345', 'ORIGINAL', { currentPage: 1, elementsPerPage: 20 }, false);
+
+    component.ngOnDestroy();
+
+    expect(pageOne.observed).toBeFalse();
   });
 
   it('should say that the item has no files only when there are none', () => {

@@ -87,6 +87,17 @@ describe('ClarinItemAuthorPreviewComponent', () => {
     expect(links[0].nativeElement.textContent).toContain('Novak, Jan');
   });
 
+  it('should have a button for the full author list, so the keyboard reaches it', async () => {
+    await render(itemWithAuthors(['A', 'B', 'C', 'D', 'E', 'F'].map((value) => ({ value }))));
+    const button: HTMLElement = fixture.nativeElement.querySelector('button');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+
+    button.click();
+    fixture.detectChanges();
+
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('should toggle the full author list', () => {
     expect(component.showEveryAuthor.value).toBeFalse();
 

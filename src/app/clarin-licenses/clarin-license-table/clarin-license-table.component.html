@@ -40,7 +40,8 @@
                     [ngModel]="selectedLicense?.id === cLicense.id"
                     (change)="switchSelectedLicense(cLicense)"
                     type="checkbox"
-                    name="{{cLicense.id}}">
+                    name="{{cLicense.id}}"
+                    [attr.aria-label]="'clarin-license.table.select.aria' | translate:{name: cLicense.name}">
                 </td>
                 <td class="w-25">{{cLicense?.name}}</td>
                 <td class="w-20">{{cLicense?.definition}}</td>
@@ -55,6 +56,9 @@
         </table>
         @if (isLoading) {
           <ds-loading class="text-center"></ds-loading>
+        }
+        @if ((licensesRD$ | async)?.hasFailed) {
+          <ds-error message="{{'clarin.license.all-page.load-error' | translate}}"></ds-error>
         }
       </ds-pagination>
 

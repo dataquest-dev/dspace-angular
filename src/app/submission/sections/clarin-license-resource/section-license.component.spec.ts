@@ -15,10 +15,15 @@ import {
   ReactiveFormsModule,
 } from '@angular/forms';
 import { By } from '@angular/platform-browser';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { NgbCollapseConfig } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import {
+  concat,
+  NEVER,
+  of,
+} from 'rxjs';
 import { SubmissionFormsConfigDataService } from 'src/app/core/config/submission-forms-config-data.service';
 
 import { RemoteDataBuildService } from '../../../core/cache/builders/remote-data-build.service';
@@ -45,7 +50,10 @@ import {
   mockSubmissionId,
 } from '../../../shared/mocks/submission.mock';
 import { NotificationsService } from '../../../shared/notifications/notifications.service';
-import { createSuccessfulRemoteDataObject$ } from '../../../shared/remote-data.utils';
+import {
+  createFailedRemoteDataObject$,
+  createSuccessfulRemoteDataObject$,
+} from '../../../shared/remote-data.utils';
 import { NotificationsServiceStub } from '../../../shared/testing/notifications-service.stub';
 import { SectionsServiceStub } from '../../../shared/testing/sections-service.stub';
 import { SubmissionServiceStub } from '../../../shared/testing/submission-service.stub';
@@ -139,6 +147,7 @@ describe('SubmissionSectionClarinLicenseComponent', () => {
       imports: [
         CommonModule,
         FormsModule,
+        NoopAnimationsModule,
         ReactiveFormsModule,
         TranslateModule.forRoot(),
         FormComponent,
@@ -330,6 +339,54 @@ describe('SubmissionSectionClarinLicenseComponent', () => {
 
     it('should prevent the page from scrolling when space is pressed', () => {
       expect(dispatchSpaceKey(toggle(), 'keydown').defaultPrevented).toBeTrue();
+    });
+  });
+
+  describe('when the licenses cannot be loaded', () => {
+    let fixture: ComponentFixture<SubmissionSectionClarinLicenseComponent>;
+
+    const render = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const query = (selector: string): HTMLElement => fixture.nativeElement.querySelector(selector);
+
+    beforeEach(async () => {
+      mockClarinDataService.findAll = jasmine.createSpy('findAll').and.returnValue(concat(createFailedRemoteDataObject$(), NEVER));
+      mockItemDataService.findByHref.and.returnValue(createSuccessfulRemoteDataObject$({
+        metadata: { 'dc.rights': [{ value: 'Test Licence' }] },
+      }));
+      sectionsServiceStub.isSectionReadOnly.and.returnValue(of(false));
+      sectionsServiceStub.getSectionErrors.and.returnValue(of([]));
+      (TestBed.inject(SubmissionService) as any).retrieveSubmission.and.returnValue(
+        createSuccessfulRemoteDataObject$({ _links: { self: { href: 'self' }, item: { href: 'item' } } }),
+      );
+
+      fixture = TestBed.createComponent(SubmissionSectionClarinLicenseComponent);
+      await render();
+    });
+
+    afterEach(() => {
+      fixture.destroy();
+    });
+
+    it('should show an error and still show the saved license', () => {
+      expect(query('ds-error')).not.toBeNull();
+      expect((query('#aspect_submission_StepTransformer_field_license') as HTMLInputElement).value).toBe('Test Licence');
+      expect(sectionsServiceStub.getSectionErrors).toHaveBeenCalled();
+    });
+
+    it('should load the licenses again with the button', async () => {
+      mockClarinDataService.findAll.and.returnValue(createSuccessfulRemoteDataObject$(createPaginatedList([
+        Object.assign(new ClarinLicense(), { id: 7, name: 'Test Licence', clarinLicenseLabel: { label: 'PUB' } }),
+      ])));
+      query('ds-error + button').click();
+      await render();
+
+      expect(query('ds-error')).toBeNull();
+      expect(query('#license_option_7')).not.toBeNull();
+      expect((query('#aspect_submission_StepTransformer_field_license') as HTMLInputElement).value).toBe('Test Licence');
     });
   });
 

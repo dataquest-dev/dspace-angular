@@ -292,7 +292,7 @@ export class ClarinItemBoxViewComponent implements OnInit {
     this.clarinLicenseService.searchBy('byName', options, false)
       .pipe(
         getFirstCompletedRemoteData(),
-        switchMap((clList: RemoteData<PaginatedList<ClarinLicense>>) => clList?.payload?.page))
+        switchMap((clList: RemoteData<PaginatedList<ClarinLicense>>) => clList?.payload?.page ?? []))
       .subscribe(clarinLicense => {
         const iconsList = [];
         clarinLicense.extendedClarinLicenseLabels.forEach(extendedCll => {

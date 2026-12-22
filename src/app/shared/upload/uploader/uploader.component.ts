@@ -5,6 +5,7 @@ import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  DestroyRef,
   EventEmitter,
   HostListener,
   Input,
@@ -12,6 +13,7 @@ import {
   Output,
   ViewEncapsulation,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   TranslateModule,
   TranslateService,
@@ -167,6 +169,7 @@ export class UploaderComponent implements OnInit, AfterViewInit {
     private liveRegionService: LiveRegionService,
     private configurationService: ConfigurationDataService,
     private translate: TranslateService,
+    private destroyRef: DestroyRef,
   ) {
   }
 
@@ -344,6 +347,7 @@ export class UploaderComponent implements OnInit, AfterViewInit {
   private setMaxFileSizeFromConfig(): void {
     this.configurationService.findByPropertyName(MAX_UPLOAD_FILE_SIZE_CFG_PROPERTY).pipe(
       getFirstCompletedRemoteData(),
+      takeUntilDestroyed(this.destroyRef),
     ).subscribe((propertyRD: RemoteData<ConfigurationProperty>) => {
       const maxFileSize = propertyRD.hasSucceeded ? this.dataSizeToBytes(propertyRD.payload.values[0]) : undefined;
       this.uploader.options.maxFileSize = maxFileSize;

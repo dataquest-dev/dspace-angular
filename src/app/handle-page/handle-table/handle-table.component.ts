@@ -12,13 +12,15 @@ import {
   TranslateModule,
   TranslateService,
 } from '@ngx-translate/core';
+import isEqual from 'lodash/isEqual';
 import {
   BehaviorSubject,
   combineLatest,
   Subscription,
 } from 'rxjs';
 import {
-  scan,
+  distinctUntilChanged,
+  map,
   switchMap,
   take,
 } from 'rxjs/operators';
@@ -177,6 +179,11 @@ export class HandleTableComponent implements OnInit, OnDestroy {
    */
   private handlesSub: Subscription;
 
+  /**
+   * The running checks after a delete. They stop with the component, so a late answer cannot load the table again.
+   */
+  private deleteChecksSub = new Subscription();
+
   ngOnInit(): void {
     this.handleRoute = getHandleTableModulePath();
     this.initializePaginationOptions();
@@ -190,37 +197,36 @@ export class HandleTableComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.handlesSub?.unsubscribe();
+    this.deleteChecksSub.unsubscribe();
   }
 
   /**
    * Load all handles based on the pagination and sorting options.
    */
-  getAllHandles() {
+  getAllHandles(resetPage = false) {
     this.handlesRD$ = new BehaviorSubject<RemoteData<PaginatedList<Handle>>>(null);
     this.isLoading = true;
 
     // load the current pagination and sorting options
     const currentPagination$ = this.getCurrentPagination();
     const currentSort$ = this.getCurrentSort();
-    const searchTerm$ = new BehaviorSubject<string>(this.searchQuery);
 
     this.handlesSub?.unsubscribe();
-    this.handlesSub = combineLatest([currentPagination$, currentSort$, searchTerm$]).pipe(
-      scan((prevState, [currentPagination, currentSort, searchTerm]) => {
-        // If search term has changed, reset to page 1; otherwise, keep current page
-        const currentPage = prevState.searchTerm !== searchTerm ? 1 : currentPagination.currentPage;
-        return { currentPage, currentPagination, currentSort, searchTerm };
-      }, { searchTerm: '', currentPage: 1, currentPagination: this.getCurrentPagination(),
-        currentSort: this.getCurrentSort() }),
-      switchMap(({ currentPage, currentPagination, currentSort, searchTerm }) => {
-        return this.handleDataService.findAll({
-          currentPage: currentPage,
+    this.handlesSub = combineLatest([currentPagination$, currentSort$]).pipe(
+      map(([currentPagination, currentSort]) => {
+        // Reset to page 1 until the route catches up with the search.
+        if (currentPagination.currentPage === 1) {
+          resetPage = false;
+        }
+        return {
+          currentPage: resetPage ? 1 : currentPagination.currentPage,
           elementsPerPage: currentPagination.pageSize,
           sort: { field: currentSort.field, direction: currentSort.direction },
-        }, false,
-        );
+        };
       }),
-      getFirstSucceededRemoteData(),
+      // The route that catches up with the search asks for the same page again.
+      distinctUntilChanged(isEqual),
+      switchMap((options) => this.handleDataService.findAll(options, false).pipe(getFirstSucceededRemoteData())),
     ).subscribe((res: RemoteData<PaginatedList<Handle>>) => {
       this.handlesRD$.next(res);
       this.isLoading = false;
@@ -374,7 +380,7 @@ export class HandleTableComponent implements OnInit, OnDestroy {
     const interval = setInterval( () => {
       let isHandleInTable = false;
       // Load handle from the DB
-      this.handleDataService.findAll( {
+      this.deleteChecksSub.add(this.handleDataService.findAll( {
         currentPage: this.options.currentPage,
         elementsPerPage: this.options.pageSize,
       }, false,
@@ -394,7 +400,7 @@ export class HandleTableComponent implements OnInit, OnDestroy {
           this.cdr.detectChanges();
           clearInterval(interval);
         }
-      });
+      }));
 
       // Clear interval after 20s timeout
       if (counter === ( refreshTimeout * 1000 ) / 250) {
@@ -404,6 +410,7 @@ export class HandleTableComponent implements OnInit, OnDestroy {
       }
       counter++;
     }, 250 );
+    this.deleteChecksSub.add(() => clearInterval(interval));
   }
 
   /**
@@ -489,7 +496,7 @@ export class HandleTableComponent implements OnInit, OnDestroy {
     // The results start on page 1. Replace the URL instead of adding a history entry,
     // because Back cannot restore the search filter, which is not in the URL.
     this.paginationService.updateRoute(this.options.id, { page: 1 }, {}, false, { replaceUrl: true });
-    this.getAllHandles();
+    this.getAllHandles(true);
   }
 
   private initializePaginationOptions() {

@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import {
   AfterViewInit,
+  ChangeDetectorRef,
   Component,
   ElementRef,
   Input,
@@ -35,6 +36,7 @@ import { BitstreamDataService } from '../../../../../core/data/bitstream-data.se
 import { ConfigurationDataService } from '../../../../../core/data/configuration-data.service';
 import { AuthorizationDataService } from '../../../../../core/data/feature-authorization/authorization-data.service';
 import { FeatureID } from '../../../../../core/data/feature-authorization/feature-id';
+import { MetadataBitstreamDataService } from '../../../../../core/data/metadata-bitstream-data.service';
 import { RemoteData } from '../../../../../core/data/remote-data';
 import { Bitstream } from '../../../../../core/shared/bitstream.model';
 import { FileService } from '../../../../../core/shared/file.service';
@@ -92,6 +94,9 @@ export class FileDescriptionComponent implements OnInit, OnDestroy, AfterViewIni
   @ViewChild('previewButton') previewButton: ElementRef<HTMLElement>;
 
   previewCollapsed = true;
+  previewLoading = false;
+  private htmlRequested = false;
+  htmlContent: string;
 
   emailToContact: string;
   content_url$: Observable<string>;
@@ -111,7 +116,9 @@ export class FileDescriptionComponent implements OnInit, OnDestroy, AfterViewIni
               private auth: AuthService,
               private authDataService: AuthorizationDataService,
               private fileService: FileService,
-              private configService: ConfigurationDataService) { }
+              private configService: ConfigurationDataService,
+              private metadataBitstreamService: MetadataBitstreamDataService,
+              private changeDetector: ChangeDetectorRef) { }
 
   ngOnInit(): void {
     this.configService.findByPropertyName('lr.help.mail')
@@ -287,6 +294,26 @@ export class FileDescriptionComponent implements OnInit, OnDestroy, AfterViewIni
 
   public togglePreview() {
     this.previewCollapsed = !this.previewCollapsed;
+    if (!this.previewCollapsed && this.isHtml() && !this.htmlRequested) {
+      this.loadHtmlPreview();
+    }
+  }
+
+  /**
+   * The list of files comes without the content of HTML files, so load it when the user opens the preview.
+   */
+  private loadHtmlPreview() {
+    this.htmlRequested = true;
+    this.previewLoading = true;
+    this.subscriptions.add(this.metadataBitstreamService.findHtmlPreview(this.fileInput.id).pipe(
+      getFirstCompletedRemoteData(),
+    ).subscribe((fileRD: RemoteData<MetadataBitstream>) => {
+      this.previewLoading = false;
+      this.htmlRequested = !fileRD.hasFailed;
+      this.htmlContent = fileRD.payload?.fileInfo?.[0]?.content;
+      // the item page has the OnPush strategy, so the response alone does not refresh the panel
+      this.changeDetector.markForCheck();
+    }));
   }
 
   /**
@@ -325,7 +352,7 @@ export class FileDescriptionComponent implements OnInit, OnDestroy, AfterViewIni
 
   hasNoPreview() {
     // this.fileInput.fileInfo.length === 0 means that the file has no preview
-    return this.fileInput?.fileInfo?.length === 0;
+    return this.isHtml() ? !this.htmlContent : this.fileInput?.fileInfo?.length === 0;
   }
 
   ngOnDestroy(): void {

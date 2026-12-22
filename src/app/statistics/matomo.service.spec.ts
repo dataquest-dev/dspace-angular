@@ -1,4 +1,7 @@
-import { Injector } from '@angular/core';
+import {
+  EnvironmentInjector,
+  Injector,
+} from '@angular/core';
 import {
   fakeAsync,
   TestBed,
@@ -12,10 +15,12 @@ import { MatomoTestingModule } from 'ngx-matomo-client/testing';
 import {
   firstValueFrom,
   of,
+  Subject,
 } from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import { ConfigurationDataService } from '../core/data/configuration-data.service';
+import { RemoteData } from '../core/data/remote-data';
 import {
   NativeWindowRef,
   NativeWindowService,
@@ -24,6 +29,7 @@ import { ConfigurationProperty } from '../core/shared/configuration-property.mod
 import { OrejimeService } from '../shared/cookies/orejime.service';
 import {
   createFailedRemoteDataObject$,
+  createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
 } from '../shared/remote-data.utils';
 import {
@@ -234,6 +240,68 @@ describe('MatomoService', () => {
       Object.assign(environment, previousEnvironment);
     });
 
+    const delaySiteId = () => {
+      const siteId$ = new Subject<RemoteData<ConfigurationProperty>>();
+      configService.findByPropertyName.withArgs(MATOMO_SITE_ID).and.returnValue(siteId$);
+      return () => siteId$.next(createSuccessfulRemoteDataObject(Object.assign(new ConfigurationProperty(), { values: ['1'] })));
+    };
+
+    it('should keep a consent given before the configuration has loaded', () => {
+      const emitSiteId = delaySiteId();
+      service.init();
+      consent(true);
+      expect(matomoInitializer.initializeTracker).not.toHaveBeenCalled();
+
+      routerPageView('/landing');
+      routerPageView('/current');
+      emitSiteId();
+      runQueue();
+
+      expect(matomoInitializer.initializeTracker).toHaveBeenCalledOnceWith({ siteId: '1', trackerUrl });
+      expect(sent).toEqual(['url=/landing', 'url=/current']);
+    });
+
+    it('should keep a revocation made before the configuration has loaded', () => {
+      const emitSiteId = delaySiteId();
+      orejimeService.getSavedPreferences.and.returnValue(of({ matomo: true }));
+      service.init();
+
+      consent(false);
+      emitSiteId();
+
+      expect(matomoInitializer.initializeTracker).not.toHaveBeenCalled();
+    });
+
+    it('should ignore a late saved preference after an explicit revocation', () => {
+      const emitSiteId = delaySiteId();
+      const preferences$ = new Subject<{ matomo: boolean }>();
+      orejimeService.getSavedPreferences.and.returnValue(preferences$);
+      service.init();
+
+      consent(false);
+      preferences$.next({ matomo: true });
+      emitSiteId();
+
+      expect(matomoInitializer.initializeTracker).not.toHaveBeenCalled();
+    });
+
+    it('should send every page view of a returning visitor while the configuration loads', async () => {
+      const emitSiteId = delaySiteId();
+      const url = 'http://example.com/';
+      orejimeService.getSavedPreferences.and.returnValue(of({ matomo: true }));
+      service.init();
+
+      expect(await firstValueFrom(service.appendVisitorId(url))).toBe(url);
+      expect(matomoTracker.getVisitorId).not.toHaveBeenCalled();
+      routerPageView('/landing');
+      routerPageView('/current');
+      emitSiteId();
+      runQueue();
+
+      expect(matomoInitializer.initializeTracker).toHaveBeenCalledOnceWith({ siteId: '1', trackerUrl });
+      expect(sent).toEqual(['url=/landing', 'url=/current']);
+    });
+
     it('should load Matomo and track the current page only once the visitor consents', () => {
       service.init();
       routerPageView('/items/before-consent');
@@ -325,6 +393,89 @@ describe('MatomoService', () => {
       consent(false);
 
       expect(await firstValueFrom(service.appendVisitorId(url))).toBe(url);
+    });
+
+    describe('appendVisitorIdToDownload', () => {
+      const url = 'http://example.com/';
+      let result: string;
+
+      beforeEach(() => {
+        result = undefined;
+        matomoTracker.getVisitorId.and.returnValue(Promise.resolve('12345'));
+        service.init();
+      });
+
+      const download = () => service.appendVisitorIdToDownload(url).subscribe((value: string) => result = value);
+
+      it('should wait for Matomo to load and add the visitor id', fakeAsync(() => {
+        consent(true);
+        download();
+        tick(500);
+
+        expect(result).toBeUndefined();
+
+        service.markAsLoaded();
+        tick();
+
+        expect(result).toBe('http://example.com/?trackerId=12345');
+      }));
+
+      it('should not hold a download without consent', () => {
+        download();
+
+        expect(result).toBe(url);
+      });
+
+      it('should not hold a download when Matomo cannot be loaded', () => {
+        consent(true);
+        service.markAsError();
+        download();
+
+        expect(result).toBe(url);
+      });
+
+      it('should not hold a download when Matomo is disabled and the visitor consents', () => {
+        configService.findByPropertyName.withArgs(MATOMO_ENABLED).and.returnValue(
+          createSuccessfulRemoteDataObject$(Object.assign(new ConfigurationProperty(), { values: ['false'] })));
+        const disabledService = TestBed.runInInjectionContext(() => new MatomoService(TestBed.inject(EnvironmentInjector)));
+        disabledService.init();
+        disabledService.changeMatomoConsent(true);
+
+        disabledService.appendVisitorIdToDownload(url).subscribe((value: string) => result = value);
+
+        expect(result).toBe(url);
+      });
+
+      it('should not hold a download when Matomo is disabled and its other settings are still loading', () => {
+        configService.findByPropertyName.withArgs(MATOMO_ENABLED).and.returnValue(
+          createSuccessfulRemoteDataObject$(Object.assign(new ConfigurationProperty(), { values: ['false'] })));
+        configService.findByPropertyName.withArgs(MATOMO_SITE_ID).and.returnValue(new Subject<RemoteData<ConfigurationProperty>>());
+        const disabledService = TestBed.runInInjectionContext(() => new MatomoService(TestBed.inject(EnvironmentInjector)));
+        disabledService.init();
+        disabledService.changeMatomoConsent(true);
+
+        disabledService.appendVisitorIdToDownload(url).subscribe((value: string) => result = value);
+
+        expect(result).toBe(url);
+      });
+
+      it('should not hold a download longer than a second when Matomo does not load', fakeAsync(() => {
+        consent(true);
+        download();
+        tick(1000);
+
+        expect(result).toBe(url);
+      }));
+
+      it('should not hold a download longer than a second when Matomo does not answer', fakeAsync(() => {
+        matomoTracker.getVisitorId.and.returnValue(new Promise(() => undefined));
+        consent(true);
+        service.markAsLoaded();
+        download();
+        tick(1000);
+
+        expect(result).toBe(url);
+      }));
     });
   });
 

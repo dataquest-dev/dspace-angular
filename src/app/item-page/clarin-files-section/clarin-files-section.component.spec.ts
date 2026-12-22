@@ -1,4 +1,6 @@
 import {
+  ChangeDetectionStrategy,
+  Component,
   NO_ERRORS_SCHEMA,
   SimpleChange,
 } from '@angular/core';
@@ -9,11 +11,16 @@ import {
 import { Router } from '@angular/router';
 import { NgbModalModule } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
+import {
+  of,
+  Subject,
+} from 'rxjs';
 
 import { BitstreamDataService } from '../../core/data/bitstream-data.service';
 import { BundleDataService } from '../../core/data/bundle-data.service';
 import { ConfigurationDataService } from '../../core/data/configuration-data.service';
 import { buildPaginatedList } from '../../core/data/paginated-list.model';
+import { LocaleService } from '../../core/locale/locale.service';
 import { MetadataBitstream } from '../../core/metadata/metadata-bitstream.model';
 import { RegistryService } from '../../core/registry/registry.service';
 import { Bitstream } from '../../core/shared/bitstream.model';
@@ -26,6 +33,7 @@ import { ResourceType } from '../../core/shared/resource-type';
 import { RouterMock } from '../../shared/mocks/router.mock';
 import {
   createFailedRemoteDataObject$,
+  createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
 } from '../../shared/remote-data.utils';
 import { HALEndpointServiceStub } from '../../shared/testing/hal-endpoint-service.stub';
@@ -33,6 +41,16 @@ import { createPaginatedList } from '../../shared/testing/utils.test';
 import { ClarinLicenseInfoComponent } from '../clarin-license-info/clarin-license-info.component';
 import { PreviewSectionComponent } from '../simple/field-components/preview-section/preview-section.component';
 import { ClarinFilesSectionComponent } from './clarin-files-section.component';
+
+/** The item page is also OnPush, so it is not rendered again without a notice. */
+@Component({
+  template: '<ds-clarin-files-section itemHandle="123456789/22"></ds-clarin-files-section>',
+  imports: [
+    ClarinFilesSectionComponent,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class ItemPageTestComponent {}
 
 describe('ClarinFilesSectionComponent', () => {
   let component: ClarinFilesSectionComponent;
@@ -115,6 +133,7 @@ describe('ClarinFilesSectionComponent', () => {
         { provide: ConfigurationDataService, useValue: configurationServiceSpy },
         { provide: BitstreamDataService, useValue: bitstreamDataService },
         { provide: BundleDataService, useValue: bundleDataService },
+        { provide: LocaleService, useValue: { getCurrentLanguageCode: () => of('en') } },
       ],
     })
       .overrideComponent(ClarinFilesSectionComponent, {
@@ -134,9 +153,10 @@ describe('ClarinFilesSectionComponent', () => {
   });
 
   describe('when the item has more files than fit on one page', () => {
-    const changeItem = (files: MetadataBitstream[], totalElements: number) => {
-      mockRegistryService.getMetadataBitstream.and.returnValue(createSuccessfulRemoteDataObject$(
-        buildPaginatedList(new PageInfo({ elementsPerPage: 20, totalElements, totalPages: 2, currentPage: 1 }), files)));
+    const changeItem = (files: MetadataBitstream[], totalElements: number, pagesWithPreview: number[] = []) => {
+      mockRegistryService.getMetadataBitstream.and.callFake((handle, type, { currentPage }) => createSuccessfulRemoteDataObject$(
+        buildPaginatedList(new PageInfo({ elementsPerPage: 20, totalElements, totalPages: Math.ceil(totalElements / 20), currentPage }),
+          currentPage === 1 ? files : [createMetadataBitstream('b.txt', pagesWithPreview.includes(currentPage))])));
       component.itemHandle = '123456789/20';
       component.ngOnChanges({ itemHandle: new SimpleChange(undefined, component.itemHandle, false) });
     };
@@ -151,10 +171,27 @@ describe('ClarinFilesSectionComponent', () => {
 
     it('should show the curl button only when a file can be previewed', () => {
       changeItem([createMetadataBitstream('a.txt', false), createMetadataBitstream('b.txt', true)], 21);
-      expect(component.canShowCurlDownload).toBeTrue();
+      expect(component.canShowCurlDownload.value).toBeTrue();
 
       changeItem([createMetadataBitstream('a.txt', false)], 21);
-      expect(component.canShowCurlDownload).toBeFalse();
+      expect(component.canShowCurlDownload.value).toBeFalse();
+    });
+
+    it('should have buttons for the downloads, so the keyboard reaches them', () => {
+      const openCommandModal = spyOn(component, 'openCommandModal');
+      const downloadFiles = spyOn(component, 'downloadFiles');
+      changeItem([createMetadataBitstream('a.txt')], 21);
+      component.totalFileSizes.next(2);
+      component.downloadZipMinFileSize.next(1);
+      component.downloadZipMaxFileSize.next(3);
+      component.downloadZipMinFileCount.next(1);
+      fixture.detectChanges();
+
+      const buttons: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('button.btn-download'));
+      buttons.forEach((button) => button.click());
+
+      expect(openCommandModal).toHaveBeenCalledTimes(1);
+      expect(downloadFiles).toHaveBeenCalledTimes(1);
     });
 
     it('should hide the buttons of the previous item until the new files are loaded', () => {
@@ -165,7 +202,49 @@ describe('ClarinFilesSectionComponent', () => {
       component.ngOnChanges({ itemHandle: new SimpleChange('123456789/20', component.itemHandle, false) });
 
       expect(component.filesCount.value).toBe(0);
-      expect(component.canShowCurlDownload).toBeFalse();
+      expect(component.canShowCurlDownload.value).toBeFalse();
+    });
+
+    it('should load the next pages until a file can be previewed', () => {
+      mockRegistryService.getMetadataBitstream.calls.reset();
+      changeItem([createMetadataBitstream('a.txt', false)], 80, [2]);
+
+      expect(component.canShowCurlDownload.value).toBeTrue();
+      expect(component.filesCount.value).toBe(80);
+      expect(mockRegistryService.getMetadataBitstream.calls.allArgs().map((args) => args[2].currentPage)).toEqual([1, 2]);
+    });
+
+    it('should render the curl button when a later page comes after the item page was rendered', () => {
+      const createPage = (currentPage: number, canPreview: boolean) => createSuccessfulRemoteDataObject(
+        buildPaginatedList(new PageInfo({ elementsPerPage: 20, totalElements: 21, totalPages: 2, currentPage }),
+          [createMetadataBitstream('a.txt', canPreview)]));
+      const secondPage$ = new Subject();
+      mockRegistryService.getMetadataBitstream.and.callFake((handle, type, { currentPage }) =>
+        currentPage === 1 ? of(createPage(1, false)) : secondPage$);
+      const pageFixture = TestBed.createComponent(ItemPageTestComponent);
+      const isShown = () => pageFixture.nativeElement.querySelector('.btn-download:not(#download-all-button)') !== null;
+
+      pageFixture.detectChanges();
+      expect(isShown()).toBeFalse();
+
+      secondPage$.next(createPage(2, true));
+      pageFixture.detectChanges();
+      expect(isShown()).toBeTrue();
+    });
+
+    it('should not load the next pages on the server', () => {
+      (component as any).platformId = 'server';
+      mockRegistryService.getMetadataBitstream.calls.reset();
+      changeItem([createMetadataBitstream('a.txt', false)], 80, [2]);
+
+      expect(mockRegistryService.getMetadataBitstream).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not request more files when a file of the first page can be previewed', () => {
+      mockRegistryService.getMetadataBitstream.calls.reset();
+      changeItem([createMetadataBitstream('a.txt')], 21);
+
+      expect(mockRegistryService.getMetadataBitstream).toHaveBeenCalledTimes(1);
     });
 
     it('should put the files of all pages and all ORIGINAL bundles into the curl command', () => {
@@ -179,6 +258,53 @@ describe('ClarinFilesSectionComponent', () => {
       expect(bitstreamDataService.findAllByBundle.calls.allArgs().map(([bundle, options]) => [bundle, options.currentPage]))
         .toEqual([[bundles[0], 1], [bundles[0], 2], [bundles[2], 1]]);
       expect(component.command.match(/-o "[^"]+"/g)).toEqual(['-o "first.txt"', '-o "second.txt"', '-o "third.txt"']);
+    });
+
+    const createBundlePage = (currentPage: number, name: string) => createSuccessfulRemoteDataObject$(
+      buildPaginatedList(new PageInfo({ elementsPerPage: 1, totalElements: 2, totalPages: 2, currentPage }), [createBundle(name)]));
+
+    it('should put the files of ORIGINAL bundles from every page of bundles into the curl command', () => {
+      bundleDataService.findAllByItem.and.returnValues(createBundlePage(1, 'TEXT'), createBundlePage(2, 'ORIGINAL'));
+      bitstreamDataService.findAllByBundle.and.returnValue(createFilesPage(1, 1, 'second.txt'));
+
+      component.openCommandModal('content');
+
+      expect(bundleDataService.findAllByItem).toHaveBeenCalledWith(mockItem, jasmine.objectContaining({ currentPage: 2 }));
+      expect(component.commandFailed).toBeFalse();
+      expect(component.command).toContain('-o "second.txt"');
+    });
+
+    it('should reject a partial command when a later bundle page fails', () => {
+      bundleDataService.findAllByItem.and.returnValues(createBundlePage(1, 'ORIGINAL'), createFailedRemoteDataObject$('error', 500));
+      bitstreamDataService.findAllByBundle.and.returnValue(createFilesPage(1, 1, 'first.txt'));
+
+      component.openCommandModal('content');
+
+      expect(component.commandFailed).toBeTrue();
+      expect(component.command).toBeUndefined();
+    });
+
+    it('should report an error when the bundles change while their pages are read', () => {
+      const emptyPage = createSuccessfulRemoteDataObject$(
+        buildPaginatedList(new PageInfo({ elementsPerPage: 1, totalElements: 1, totalPages: 1, currentPage: 2 }), []));
+      bundleDataService.findAllByItem.and.returnValues(createBundlePage(1, 'ORIGINAL'), emptyPage);
+      bitstreamDataService.findAllByBundle.and.returnValue(createFilesPage(1, 1, 'first.txt'));
+
+      component.openCommandModal('content');
+
+      expect(component.commandFailed).toBeTrue();
+      expect(component.command).toBeUndefined();
+    });
+
+    it('should report an error when the files change while their pages are read', () => {
+      const emptyPage = createSuccessfulRemoteDataObject$(
+        buildPaginatedList(new PageInfo({ elementsPerPage: 1, totalElements: 1, totalPages: 1, currentPage: 2 }), []));
+      bitstreamDataService.findAllByBundle.and.returnValues(createFilesPage(1, 2, 'first.txt'), emptyPage);
+
+      component.openCommandModal('content');
+
+      expect(component.commandFailed).toBeTrue();
+      expect(component.command).toBeUndefined();
     });
 
     it('should report an error instead of a command without any file', () => {
@@ -199,6 +325,20 @@ describe('ClarinFilesSectionComponent', () => {
       expect(component.command).toBeUndefined();
       expect(component.commandFailed).toBeTrue();
     });
+  });
+
+  it('should show the ZIP button up to the maximal size, including it', () => {
+    component.downloadZipMinFileSize.next(10);
+    component.downloadZipMaxFileSize.next(100);
+    component.downloadZipMinFileCount.next(1);
+    component.filesCount.next(2);
+    const isShown = (size: number) => {
+      component.totalFileSizes.next(size);
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('#download-all-button') !== null;
+    };
+
+    expect([99, 100, 101].map(isShown)).toEqual([true, true, false]);
   });
 
   describe('generateCurlCommand', () => {

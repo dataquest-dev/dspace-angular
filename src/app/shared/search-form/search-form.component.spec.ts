@@ -110,6 +110,12 @@ describe('SearchFormComponent', () => {
     expect(Array.from(label.classList)).toContain('visually-hidden');
   }));
 
+  it('should stay under the UI namespace when the browser submits the form before the app starts', () => {
+    const action = de.nativeElement.getAttribute('action');
+
+    expect(new URL(action, 'https://repo.example.org/repository/').pathname).toEqual('/repository/search');
+  });
+
   it('should select correct scope option in scope select', fakeAsync(() => {
 
     fixture.detectChanges();

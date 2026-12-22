@@ -10,7 +10,7 @@
   }
   <!-- Show list of files -->
   <div id="item-files">
-    @for (file of files; track file) {
+    @for (file of files; track file.id) {
       <div>
         <ds-file-description [fileInput]="file" [item]="item"></ds-file-description>
       </div>
