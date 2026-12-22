@@ -27,8 +27,8 @@ describe('ThemedSearchComponent', () => {
         { provide: ThemeService, useValue: getMockThemeService() },
       ],
     });
-    spyOn(ThemedSearchComponent.prototype as any, 'importThemedComponent').and.returnValue(Promise.reject(new Error('no theme')));
-    spyOn(ThemedSearchComponent.prototype as any, 'importUnthemedComponent').and.returnValue(Promise.resolve({ SearchComponent: SearchStubComponent }));
+    spyOn(ThemedSearchComponent.prototype as any, 'importThemedComponent').and.callFake(() => Promise.reject(new Error('no theme')));
+    spyOn(ThemedSearchComponent.prototype as any, 'importUnthemedComponent').and.callFake(() => Promise.resolve({ SearchComponent: SearchStubComponent }));
   });
 
   it('should pass renderOnServerSide to the search component', async () => {

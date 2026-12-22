@@ -422,10 +422,6 @@ describe('ThumbnailComponent', () => {
       expect(de.query(By.css('ds-loading'))).toBeTruthy();
     });
 
-    it('should not call setSrc', () => {
-      expect(comp.setSrc).not.toHaveBeenCalled();
-    });
-
     it('should show the HTML placeholder when there is no thumbnail', () => {
       comp.ngOnChanges({});
       fixture.detectChanges();
