@@ -12,6 +12,7 @@ import {
   of,
 } from 'rxjs';
 import {
+  catchError,
   map,
   switchMap,
 } from 'rxjs/operators';
@@ -46,12 +47,17 @@ export const browseByGuard: CanActivateFn = (
   }
   const scope = route.queryParams.scope ?? route.parent?.params.id;
   const value = route.queryParams.value;
-  const metadataTranslated = translate.instant(`browse.metadata.${id}`);
+  const metadataKey = `browse.metadata.${id}`;
   return browseDefinition$.pipe(
     switchMap((browseDefinition: BrowseDefinition | undefined) => {
       if (hasValue(browseDefinition)) {
-        route.data = createData(title, id, browseDefinition, metadataTranslated, value, route, scope);
-        return of(true);
+        return translate.get(metadataKey).pipe(
+          catchError(() => of(translate.instant(metadataKey))),
+          map((metadataTranslated: string) => {
+            route.data = createData(title, id, browseDefinition, metadataTranslated, value, route, scope);
+            return true;
+          }),
+        );
       } else {
         void router.navigate([PAGE_NOT_FOUND_PATH]);
         return of(false);
