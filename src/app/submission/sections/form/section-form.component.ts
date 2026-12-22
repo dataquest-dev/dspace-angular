@@ -544,6 +544,9 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
     } else if (isNotEmpty(value) && ((typeof value === 'object' && isNotEmpty(value.value)) || (typeof value === 'string'))) {
       this.previousValue.path = path;
       this.previousValue.value = value;
+    } else {
+      // An empty field has no previous value, so the text typed into it must be added, not replaced
+      this.previousValue.delete();
     }
   }
 
@@ -555,6 +558,8 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
    *    the [[DynamicFormControlEvent]] emitted
    */
   onRemove(event: DynamicFormControlEvent): void {
+    // Without the removed value, no remove would be sent when only empty rows are left
+    this.onFocus(event);
     const fieldId = this.formBuilderService.getId(event.model);
     const fieldIndex = this.formOperationsService.getArrayIndexFromEvent(event);
 
@@ -572,7 +577,7 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
       event,
       this.previousValue,
       this.hasStoredValue(fieldId, fieldIndex));
-    // The remembered row is gone, so a value typed into a new row at its place must be added, not replaced
+    // The row is gone, so a value typed into a new row at its place must be added, not replaced
     this.previousValue.delete();
   }
 

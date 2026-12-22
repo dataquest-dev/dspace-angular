@@ -835,19 +835,33 @@ describe('SubmissionSectionFormComponent test suite', () => {
 
     });
 
-    it('should not replace a removed author row when a new row is added at its place', () => {
-      const author = new FormFieldMetadataValueObject('Smith, John');
-      comp.sectionData.data = {};
+    it('should know the removed row only while the remove is sent', () => {
+      let sentPath: string | string[];
       spyOn(comp, 'hasStoredValue').and.returnValue(false);
       formBuilderService.getPath.and.returnValue(['author', '1']);
-      formOperationsService.getFieldPathSegmentedFromChangeEvent.and.returnValue(AUTHOR_METADATA_FIELD_NAME);
-      formOperationsService.getFieldValueFromChangeEvent.and.returnValue(author);
-      comp.onChange(dynamicFormControlEvent);
+      formBuilderService.hasMappedGroupValue.and.returnValue(false);
+      formOperationsService.getFieldValueFromChangeEvent.and.returnValue(new FormFieldMetadataValueObject('Smith, John'));
+      formOperationsService.dispatchOperationsFromEvent.and.callFake((path, event, previousValue) => sentPath = previousValue.path);
 
       comp.onRemove(dynamicFormControlEvent);
 
-      // the operations service replaces the row only if the previous value has the same path
-      expect(compAsAny.previousValue.isPathEqual(['author', '1'])).toBeFalsy();
+      expect(sentPath).toEqual(['author', '1']);
+      // a new row at the same place would be replaced otherwise
+      expect(compAsAny.previousValue.path).toBeNull();
+      expect(compAsAny.previousValue.value).toBeNull();
+    });
+
+    it('should forget the previous value when an empty row gets the focus', () => {
+      compAsAny.previousValue.path = ['author', '0'];
+      compAsAny.previousValue.value = new FormFieldMetadataValueObject('Smith, John');
+      formBuilderService.getPath.and.returnValue(['author', '2']);
+      formBuilderService.hasMappedGroupValue.and.returnValue(false);
+      formOperationsService.getFieldValueFromChangeEvent.and.returnValue(new FormFieldMetadataValueObject(''));
+
+      comp.onFocus(dynamicFormControlEvent);
+
+      expect(compAsAny.previousValue.path).toBeNull();
+      expect(compAsAny.previousValue.value).toBeNull();
     });
 
     it('should check if has stored value in the section state', () => {
