@@ -1,9 +1,11 @@
+import { Location } from '@angular/common';
 import {
   EnvironmentInjector,
   inject,
   Injectable,
   runInInjectionContext,
 } from '@angular/core';
+import { NavigationEnd } from '@angular/router';
 import {
   MatomoInitializerService,
   MatomoTracker,
@@ -119,6 +121,12 @@ export class MatomoService {
       // Set before the router queues its first page view. Matomo then empties, and never sends, every request
       // queued without consent, even when it runs the queue after a later consent.
       this.matomoTracker.setCustomRequestProcessing((request: string) => this.consentInQueue ? request : '');
+      // The first page view sends document.referrer, which can be a page of this site with a token
+      const referrer = this._window.nativeWindow?.document?.referrer ?? '';
+      const maskedReferrer = maskTokens(referrer);
+      if (maskedReferrer !== referrer) {
+        this.matomoTracker.setReferrerUrl(maskedReferrer);
+      }
 
       if (environment.info?.enableCookieConsentPopup === false) {
         this.changeMatomoConsent(true);
@@ -357,4 +365,32 @@ export function matomoItemDimensionInterceptor(): void {
  */
 export function matomoConsentInterceptor(): void {
   inject(MatomoService).notePageView();
+}
+
+/** A URL character given by its hex code, encoded once or more, e.g. %2F or %252F for / */
+const encoded = (hex: string) => `%(?:25)*(?:${hex})`;
+
+/** The value of a query parameter whose name ends with token or netid, up to the next & or #, encoded or not */
+const TOKEN_PARAM = new RegExp(`((?:token|netid)(?:=|${encoded('3D')}))(?:(?![&#]|${encoded('26|23')}).)+`, 'gi');
+
+/** The path segment after a page that takes a token, up to the next / ? & or #, encoded or not */
+const TOKEN_SEGMENT = new RegExp(
+  `((?:/|${encoded('2F')})(?:request-a-copy|forgot|register|external-login|review-account)(?:/|${encoded('2F')}))` +
+  `(?:(?![/?&#]|${encoded('2F|3F|26|23')}).)+`,
+  'gi',
+);
+
+/**
+ * Puts *** in place of tokens in a URL, also when the URL is encoded twice (the redirect of the end user agreement).
+ */
+function maskTokens(url: string): string {
+  return url.replace(TOKEN_PARAM, '$1***').replace(TOKEN_SEGMENT, '$1***');
+}
+
+/**
+ * Matomo page URL provider. Like the default one it adds the base href, but without tokens.
+ * The next page view sends the same URL as referrer.
+ */
+export function matomoPageUrlProvider(event: NavigationEnd): Observable<string> {
+  return of(inject(Location).prepareExternalUrl(maskTokens(event.urlAfterRedirects)));
 }
