@@ -201,6 +201,26 @@ export class ItemLicenseMapperComponent implements OnInit {
   }
 
   /**
+   * Show the license which was attached to the item. It is loaded by its id, because the page rendered on the server
+   * offers the licenses before the browser has loaded them.
+   * @param licenseId `-1` when the license was only detached
+   */
+  private showLicense(licenseId) {
+    if (licenseId === -1) {
+      this.currentLicense.next(null);
+      return;
+    }
+    this.clarinLicenseService.findById(String(licenseId))
+      .pipe(getFirstCompletedRemoteData())
+      .subscribe((licenseRD: RemoteData<ClarinLicense>) => {
+        // A remove click while the license was loading wins
+        if (!this.licenseRemoved) {
+          this.currentLicense.next(licenseRD.payload);
+        }
+      });
+  }
+
+  /**
    * Redirect to Item Page
    */
   return() {
@@ -239,8 +259,7 @@ export class ItemLicenseMapperComponent implements OnInit {
         // Update current license after successfully request
         this.licenseRemoved = false;
         this.selectedLicenseId = null;
-        this.currentLicense.next(this.allLicenses.value.find(
-          (license) => String(license.id) === String(licenseId)));
+        this.showLicense(licenseId);
         this.notificationsService.success(null, this.translateService.instant('item.edit.license.update.success'));
       });
   }

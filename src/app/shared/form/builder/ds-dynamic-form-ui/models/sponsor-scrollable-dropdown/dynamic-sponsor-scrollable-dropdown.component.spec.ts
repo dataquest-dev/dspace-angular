@@ -179,6 +179,7 @@ describe('Dynamic Dynamic Sponsor Scrollable Dropdown component', () => {
 
   describe('in a funding field with a project code typed by hand', () => {
     let code: DsDynamicInputModel;
+    let euIdentifier: DsDynamicInputModel;
 
     const initWithFundingType = (option: VocabularyEntry) => {
       const type = new DynamicScrollableDropdownModel({ ...SD_TEST_MODEL_CONFIG, value: option });
@@ -186,6 +187,8 @@ describe('Dynamic Dynamic Sponsor Scrollable Dropdown component', () => {
         .map((id: string) => new DsDynamicInputModel({ ...SD_TEST_MODEL_CONFIG, id, name: id } as any));
       code = inputs[0];
       code.value = '12345';
+      euIdentifier = inputs[3];
+      euIdentifier.hidden = option !== FUNDING_TYPE_OPTIONS[1];
       type.parent = new DynamicComplexModel({
         ...SD_TEST_MODEL_CONFIG, id: 'funding', separator: ';', group: [type, ...inputs],
       } as any);
@@ -254,6 +257,24 @@ describe('Dynamic Dynamic Sponsor Scrollable Dropdown component', () => {
       scrollableDropdownComp.onSelect(FUNDING_TYPE_OPTIONS[1]);
 
       expect(code.value).toEqual('');
+    });
+
+    it('should show the EU identifier as soon as EU is selected', () => {
+      initWithFundingType(FUNDING_TYPE_OPTIONS[2]);
+      expect(euIdentifier.hidden).toBeTrue();
+
+      scrollableDropdownComp.onSelect(FUNDING_TYPE_OPTIONS[1]);
+
+      expect(euIdentifier.hidden).toBeFalse();
+    });
+
+    it('should hide the EU identifier when another funding type is selected', () => {
+      initWithFundingType(FUNDING_TYPE_OPTIONS[1]);
+      expect(euIdentifier.hidden).toBeFalse();
+
+      scrollableDropdownComp.onSelect(FUNDING_TYPE_OPTIONS[2]);
+
+      expect(euIdentifier.hidden).toBeTrue();
     });
 
     it('should clear a stored N/A when N/A is selected', () => {
