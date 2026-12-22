@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import {
+  ChangeDetectorRef,
   Component,
   ElementRef,
   Input,
@@ -63,7 +64,8 @@ export class PreviewSectionComponent implements OnInit, OnChanges, OnDestroy {
 
   constructor(protected registryService: RegistryService,
               private configService: ConfigurationDataService,
-              private elementRef: ElementRef<HTMLElement>) {}
+              private elementRef: ElementRef<HTMLElement>,
+              private changeDetector: ChangeDetectorRef) {}
 
   ngOnInit(): void {
     this.configSubscription = this.configService.findByPropertyName('lr.help.mail')
@@ -71,6 +73,8 @@ export class PreviewSectionComponent implements OnInit, OnChanges, OnDestroy {
       .subscribe(remoteData => {
         this.emailToContact = remoteData.payload?.values?.[0];
         this.helpDeskLoaded = true;
+        // the item page has the OnPush strategy, so the response alone does not refresh the loader
+        this.changeDetector.markForCheck();
       });
   }
 
