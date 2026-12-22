@@ -116,6 +116,12 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
   protected fieldsOnTheirWayToBeRemoved: Map<string, number[]> = new Map();
 
   /**
+   * The number of rows the server has after the last remove, by field
+   * @type {Map}
+   */
+  protected rowsAfterRemove: Map<string, number> = new Map();
+
+  /**
    * The form config
    * @type {SubmissionFormsModel}
    */
@@ -420,6 +426,7 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
       this.submissionService.getUnsavedFields(this.sectionData.id).pipe(take(1)).subscribe((fields) => unsavedFields = fields);
       if (this.hasMetadataEnrichment(sectionData, unsavedFields) || this.hasRemovedMetadata(previousData, sectionData)) {
         this.isUpdating = true;
+        this.rowsAfterRemove.clear();
         this.formModel = null;
         this.cdr.detectChanges();
         this.initForm(sectionData, errors, sectionState.serverValidationErrors, unsavedFields);
@@ -491,11 +498,19 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
    *    the [[DynamicFormControlEvent]] emitted
    */
   onChange(event: DynamicFormControlEvent): void {
+    const fieldId = this.formBuilderService.getId(event.model);
+    const fieldIndex = this.formOperationsService.getArrayIndexFromEvent(event);
+    if (fieldIndex >= this.rowsAfterRemove.get(fieldId)) {
+      // The server does not have this row, so its value must be added, not replaced
+      this.previousValue.delete();
+      this.rowsAfterRemove.set(fieldId, fieldIndex + 1);
+    }
+
     this.formOperationsService.dispatchOperationsFromEvent(
       this.pathCombiner,
       event,
       this.previousValue,
-      this.hasStoredValue(this.formBuilderService.getId(event.model), this.formOperationsService.getArrayIndexFromEvent(event)));
+      this.hasStoredValue(fieldId, fieldIndex));
     const metadata = this.formOperationsService.getFieldPathSegmentedFromChangeEvent(event);
     const value = this.formOperationsService.getFieldValueFromChangeEvent(event);
 
@@ -544,9 +559,6 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
     } else if (isNotEmpty(value) && ((typeof value === 'object' && isNotEmpty(value.value)) || (typeof value === 'string'))) {
       this.previousValue.path = path;
       this.previousValue.value = value;
-    } else {
-      // An empty field has no previous value, so the text typed into it must be added, not replaced
-      this.previousValue.delete();
     }
   }
 
@@ -558,8 +570,6 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
    *    the [[DynamicFormControlEvent]] emitted
    */
   onRemove(event: DynamicFormControlEvent): void {
-    // Without the removed value, no remove would be sent when only empty rows are left
-    this.onFocus(event);
     const fieldId = this.formBuilderService.getId(event.model);
     const fieldIndex = this.formOperationsService.getArrayIndexFromEvent(event);
 
@@ -577,8 +587,9 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
       event,
       this.previousValue,
       this.hasStoredValue(fieldId, fieldIndex));
-    // The row is gone, so a value typed into a new row at its place must be added, not replaced
-    this.previousValue.delete();
+
+    // The whole list was sent. Empty sponsors are in it, empty authors are not.
+    this.rowsAfterRemove.set(fieldId, this.formBuilderService.getValueFromModel([event.context?.context])[fieldId]?.length);
   }
 
   /**
@@ -617,6 +628,7 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
    * @param $event
    */
   onCustomEvent(event: DynamicFormControlEvent) {
+    this.rowsAfterRemove.clear();
     this.formOperationsService.dispatchOperationsFromEvent(
       this.pathCombiner,
       event,
