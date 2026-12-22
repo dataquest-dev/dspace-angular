@@ -628,6 +628,7 @@ describe('AuthService test', () => {
         { ui: '/repository', route: '/repository/search?query=a', expected: '/repository/search?query=a' },
         { ui: '/repository', route: '/repository?query=a', expected: '/repository?query=a' },
         { ui: '/repository/', route: '/profile', expected: '/repository/profile' },
+        { ui: '/repository/', route: '/repository/profile', expected: '/repository/profile' },
         { ui: '/', route: '/', expected: '' },
         { ui: '/', route: undefined, expected: '' },
         { ui: '/', route: '/mydspace?configuration=workflow', expected: '/mydspace?configuration=workflow' },
@@ -637,6 +638,14 @@ describe('AuthService test', () => {
 
           expect(authService.getExternalServerRedirectUrl(origin, route, location)).toBe(`${target}?redirectUrl=${origin}${expected}`);
         });
+      });
+
+      it('should add ui.nameSpace to the return URL of a CLARIN OIDC login', () => {
+        const start = `${origin}/server/api/authn/oidc/start/clarin-oidc`;
+        environment.ui.nameSpace = '/repository';
+
+        expect(authService.getExternalServerRedirectUrl(origin, '/profile', `${start}?redirectUrl=${origin}/some/page`))
+          .toBe(`${start}?redirectUrl=${origin}/repository/profile`);
       });
     });
 
