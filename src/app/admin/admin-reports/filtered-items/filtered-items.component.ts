@@ -21,9 +21,11 @@ import {
 } from '@ngx-translate/core';
 import {
   BehaviorSubject,
+  catchError,
   forkJoin,
   map,
   Observable,
+  of,
   switchMap,
 } from 'rxjs';
 import { CollectionDataService } from 'src/app/core/data/collection-data.service';
@@ -149,13 +151,12 @@ export class FilteredItemsComponent implements OnInit {
       switchMap((communitiesRest: Community[]) => forkJoin(communitiesRest.map(community =>
         this.collectionService.findByParent(community.uuid, { elementsPerPage: MAX_PAGE_SIZE, currentPage: 1 }).pipe(
           getFirstCompletedRemoteData(),
-          map((collectionsRD: RemoteData<PaginatedList<Collection>>) => {
-            const collections = collectionsRD.hasSucceeded ? collectionsRD.payload.page : [];
-            return [
-              OptionVO.collection(community.uuid, community.name, true),
-              ...collections.map(collection => OptionVO.collection(collection.uuid, '–' + collection.name)),
-            ];
-          }),
+          map((collectionsRD: RemoteData<PaginatedList<Collection>>) => collectionsRD.hasSucceeded ? collectionsRD.payload.page : []),
+          catchError(() => of([])),
+          map((collections: Collection[]) => [
+            OptionVO.collection(community.uuid, community.name, true),
+            ...collections.map(collection => OptionVO.collection(collection.uuid, '–' + collection.name)),
+          ]),
         ),
       ))),
     ).subscribe(

@@ -1,6 +1,7 @@
 import {
   of,
   Subject,
+  throwError,
 } from 'rxjs';
 
 import { Collection } from '../../../core/shared/collection.model';
@@ -50,5 +51,24 @@ describe('FilteredItemsComponent', () => {
     answers.arts.next(createSuccessfulRemoteDataObject(createPaginatedList([paintings])));
 
     expect(component.collections.map((option) => option.id)).toEqual(['', 'arts', 'paintings', 'science', 'physics']);
+  });
+
+  it('should still list the other communities when the collections of one cannot be loaded', () => {
+    const arts = Object.assign(new Community(), { uuid: 'arts', metadata: { 'dc.title': [{ value: 'Arts' }] } });
+    const science = Object.assign(new Community(), { uuid: 'science', metadata: { 'dc.title': [{ value: 'Science' }] } });
+    const physics = Object.assign(new Collection(), { uuid: 'physics', metadata: { 'dc.title': [{ value: 'Physics' }] } });
+    const communityService: any = { findAll: () => createSuccessfulRemoteDataObject$(createPaginatedList([arts, science])) };
+    const collectionService: any = {
+      findByParent: (uuid: string) => uuid === 'arts' ? throwError(() => new Error('no endpoint'))
+        : createSuccessfulRemoteDataObject$(createPaginatedList([physics])),
+    };
+    const translateService: any = { stream: (key: string) => of(key) };
+    const component = new FilteredItemsComponent(communityService, collectionService, null, null, translateService,
+      null, null, null, null);
+
+    component.loadCollections();
+
+    expect(component.collections.map((option) => option.id)).toEqual(['', 'arts', 'science', 'physics']);
+    expect(component.loadingCollections$.value).toBeFalse();
   });
 });
