@@ -135,10 +135,21 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
         return;
       }
       this.setFundingType(fundingType);
+      this.showEUIdentifier(fundingType, this.model?.parent);
       this.cleanSponsorInputs(fundingType, this.model?.parent);
     });
 
     this.currentValue = result;
+  }
+
+  /**
+   * Show the EU identifier input only for the EU funding type
+   */
+  private showEUIdentifier(fundingType: string, complexInputField: any) {
+    const euIdentifier = complexInputField?.group?.[EU_IDENTIFIER_INDEX] as DsDynamicInputModel;
+    if (complexInputField instanceof DynamicComplexModel && euIdentifier) {
+      euIdentifier.hidden = fundingType !== DEFAULT_EU_DISPLAY_VALUE;
+    }
   }
 
   /**
