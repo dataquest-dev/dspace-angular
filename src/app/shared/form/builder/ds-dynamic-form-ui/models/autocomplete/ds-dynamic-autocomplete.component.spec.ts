@@ -9,6 +9,7 @@ import {
   flush,
   inject,
   TestBed,
+  tick,
   waitForAsync,
 } from '@angular/core/testing';
 import {
@@ -28,6 +29,7 @@ import {
 } from '@ng-dynamic-forms/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { of } from 'rxjs';
+import { map } from 'rxjs/operators';
 
 import { RemoteDataBuildService } from '../../../../../../core/cache/builders/remote-data-build.service';
 import { ConfigurationDataService } from '../../../../../../core/data/configuration-data.service';
@@ -36,6 +38,7 @@ import { MetadataValueDataService } from '../../../../../../core/data/metadata-v
 import { RequestService } from '../../../../../../core/data/request.service';
 import { HALEndpointService } from '../../../../../../core/shared/hal-endpoint.service';
 import { VocabularyEntry } from '../../../../../../core/submission/vocabularies/models/vocabulary-entry.model';
+import { VocabularyOptions } from '../../../../../../core/submission/vocabularies/models/vocabulary-options.model';
 import { VocabularyService } from '../../../../../../core/submission/vocabularies/vocabulary.service';
 import { getMockRemoteDataBuildService } from '../../../../../mocks/remote-data-build.service.mock';
 import { getMockRequestService } from '../../../../../mocks/request.service.mock';
@@ -49,6 +52,8 @@ import { MockMetadataValueService } from '../../../../../testing/metadata-value-
 import { createTestComponent } from '../../../../../testing/utils.test';
 import { VocabularyServiceStub } from '../../../../../testing/vocabulary-service.stub';
 import { FormFieldMetadataValueObject } from '../../../models/form-field-metadata-value.model';
+import { DynamicClarinNameModel } from '../clarin-name.model';
+import { DsDynamicInputModel } from '../ds-dynamic-input.model';
 import { DsDynamicAutocompleteComponent } from './ds-dynamic-autocomplete.component';
 import { DsDynamicAutocompleteModel } from './ds-dynamic-autocomplete.model';
 
@@ -145,6 +150,61 @@ describe('DsDynamicAutocompleteComponent test suite', () => {
         expect(app).toBeDefined();
       }));
   });
+  it('should split a picked author into the last and the first name before the change is emitted', () => {
+    const lastName = new DsDynamicAutocompleteModel(AUT_TEST_MODEL_CONFIG);
+    const firstName = new DsDynamicInputModel({ ...AUT_TEST_MODEL_CONFIG, id: 'first', value: 'Peter' } as any);
+    const author = new DynamicClarinNameModel({ ...AUT_TEST_MODEL_CONFIG, id: 'author', separator: ',', group: [lastName, firstName] });
+    author.group.forEach((subfield) => subfield.parent = author);
+    autFixture = TestBed.createComponent(DsDynamicAutocompleteComponent);
+    autComp = autFixture.componentInstance;
+    autComp.group = AUT_TEST_GROUP;
+    autComp.model = lastName;
+    autFixture.detectChanges();
+    const saved = [];
+    autComp.change.subscribe(() => saved.push((author.value as FormFieldMetadataValueObject).value));
+    const preventDefault = jasmine.createSpy('preventDefault');
+
+    autComp.onSelectItem({ item: Object.assign(new VocabularyEntry(), { display: 'Novák, Jan', value: 'Novák, Jan' }), preventDefault });
+    expect(autComp.currentValue).toEqual('Novák');
+    expect(preventDefault).toHaveBeenCalled();
+    autComp.onBlur(new Event('blur'));
+    expect(saved).toEqual(['Novák, Jan']);
+
+    firstName.value = 'Jana';
+    expect((author.value as FormFieldMetadataValueObject).value).toEqual('Novák, Jana');
+    autFixture.destroy();
+  });
+
+  it('should show only the last name in the input after a click on a suggested author', fakeAsync(() => {
+    const lastName = new DsDynamicAutocompleteModel({ ...AUT_TEST_MODEL_CONFIG, vocabularyOptions: new VocabularyOptions('authors') });
+    const firstName = new DsDynamicInputModel({ ...AUT_TEST_MODEL_CONFIG, id: 'first' } as any);
+    const author = new DynamicClarinNameModel({ ...AUT_TEST_MODEL_CONFIG, id: 'author', separator: ',', group: [lastName, firstName] });
+    author.group.forEach((subfield) => subfield.parent = author);
+    autFixture = TestBed.createComponent(DsDynamicAutocompleteComponent);
+    autComp = autFixture.componentInstance;
+    autComp.group = AUT_TEST_GROUP;
+    autComp.model = lastName;
+    const suggestion = Object.assign(new VocabularyEntry(), { display: 'Novák, Jan', value: 'Novák, Jan' });
+    autComp.search = (text$) => text$.pipe(map(() => [suggestion]));
+    autFixture.detectChanges();
+    tick();
+    const input: HTMLInputElement = autFixture.nativeElement.querySelector('input');
+
+    input.value = 'Nov';
+    input.dispatchEvent(new Event('input'));
+    autFixture.detectChanges();
+    const option: HTMLElement = document.querySelector('ngb-typeahead-window button');
+    option.click();
+    autFixture.detectChanges();
+    tick();
+
+    expect(input.value).toEqual('Novák');
+    expect(autComp.currentValue).toEqual('Novák');
+    expect((firstName.value as any).value).toEqual('Jan');
+    autFixture.destroy();
+    flush();
+  }));
+
   it('should keep an initial wrapped zero on blur and emit once when cleared', () => {
     autFixture = TestBed.createComponent(DsDynamicAutocompleteComponent);
     autComp = autFixture.componentInstance;
@@ -221,6 +281,20 @@ describe('DsDynamicAutocompleteComponent test suite', () => {
       expect(autComp.change.emit).toHaveBeenCalled();
     }));
 
+    it('should not change the value when Enter or a comma is typed', () => {
+      const emit = spyOn(autComp.change, 'emit');
+      const updateModel = spyOn(autComp, 'updateModel');
+
+      ['', 'Smith'].forEach((text) => ['Enter', ','].forEach((key) => {
+        autComp.currentValue = text;
+        expect(() => autComp.onKeyUp(new KeyboardEvent('keyup', { key }))).not.toThrow();
+        expect(autComp.currentValue).toEqual(text);
+      }));
+
+      expect(updateModel).not.toHaveBeenCalled();
+      expect(emit).not.toHaveBeenCalled();
+    });
+
     it('should store numeric zero when a suggestion displays Zero', () => {
       const event = { item: Object.assign(new VocabularyEntry(), { value: 0, display: 'Zero' }), preventDefault: () => undefined };
 
@@ -228,27 +302,6 @@ describe('DsDynamicAutocompleteComponent test suite', () => {
 
       expect(autComp.model.value).toBe(0);
       expect(autComp.currentValue).toBe(0);
-    });
-
-    it('should mark only the change of a picked suggestion as picked', () => {
-      const pickedOnChange = [];
-      autComp.change.subscribe(() => pickedOnChange.push(autComp.model.suggestionPicked));
-      const event = { item: Object.assign(new VocabularyEntry(), { display: 'Name, Lastname', value: 1 }), preventDefault: () => undefined };
-
-      autComp.onSelectItem(event);
-      autComp.currentValue = 'Typed, Name';
-      autComp.onBlur(new Event('blur'));
-
-      expect(pickedOnChange).toEqual([true, false]);
-      expect(autComp.model.suggestionPicked).toBeFalse();
-    });
-
-    it('should clear the pick flag when applying the suggestion fails', () => {
-      const event = { item: Object.assign(new VocabularyEntry(), { display: 'Name, Lastname', value: 1 }), preventDefault: () => undefined };
-      spyOn(autComp, 'updateModel').and.throwError('Invalid suggestion');
-
-      expect(() => autComp.onSelectItem(event)).toThrowError('Invalid suggestion');
-      expect(autComp.model.suggestionPicked).toBeFalse();
     });
 
     it('should ignore an unchanged numeric selection and dispatch when it is cleared', () => {

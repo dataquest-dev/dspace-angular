@@ -114,8 +114,10 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
    */
   setCurrentValue(value: any, init = false): void {
     let result: Observable<string>;
+    const parent: unknown = this.model?.parent;
+    const isSetByGroup = parent instanceof DynamicComplexModel && parent.isSettingValue;
 
-    if (init) {
+    if (init || isSetByGroup) {
       result = this.getInitValueFromModel().pipe(
         map((formValue: FormFieldMetadataValueObject) => formValue.display),
       );
@@ -129,16 +131,31 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
       }
     }
 
-    result.pipe(take(1)).subscribe(resultValue => {
-      const fundingType = this.normalizeFundingType(resultValue);
-      if (init || fundingType === this.fundingType) {
-        return;
-      }
-      this.setFundingType(fundingType);
-      this.cleanSponsorInputs(fundingType, this.model?.parent);
-    });
+    if (isSetByGroup) {
+      // The value of the whole sponsor fills the other inputs too. The label is loaded later, only to be shown.
+      this.setFundingType(this.normalizeFundingType(this.model.value));
+    } else if (!init) {
+      result.pipe(take(1)).subscribe(resultValue => {
+        const fundingType = this.normalizeFundingType(resultValue);
+        if (fundingType !== this.fundingType) {
+          this.setFundingType(fundingType);
+          this.showEUIdentifier(fundingType, parent);
+          this.cleanSponsorInputs(fundingType, parent);
+        }
+      });
+    }
 
     this.currentValue = result;
+  }
+
+  /**
+   * Show the EU identifier input only for the EU funding type
+   */
+  private showEUIdentifier(fundingType: string, complexInputField: any) {
+    const euIdentifier = complexInputField?.group?.[EU_IDENTIFIER_INDEX] as DsDynamicInputModel;
+    if (complexInputField instanceof DynamicComplexModel && euIdentifier) {
+      euIdentifier.hidden = fundingType !== DEFAULT_EU_DISPLAY_VALUE;
+    }
   }
 
   /**

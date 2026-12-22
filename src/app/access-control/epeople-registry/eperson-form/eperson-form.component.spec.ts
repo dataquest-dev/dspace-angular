@@ -170,8 +170,8 @@ describe('EPersonFormComponent', () => {
       cancelEditEPerson() {
         this.activeEPerson = null;
       },
-      clearEPersonRequests(): void {
-        // empty
+      clearEPersonRequests(): Observable<string> {
+        return of('epersons-endpoint');
       },
       updateEPerson(ePerson: EPerson): Observable<RemoteData<EPerson>> {
         this.allEpeople.forEach((ePersonInList: EPerson, i: number) => {
@@ -457,7 +457,14 @@ describe('EPersonFormComponent', () => {
       component.requireCertificate.value = requireCertificate;
     });
     describe('without active EPerson', () => {
+      let cleared: boolean;
+
       beforeEach(() => {
+        cleared = false;
+        spyOn(ePersonDataServiceStub, 'clearEPersonRequests').and.returnValue(defer(() => {
+          cleared = true;
+          return of('epersons-endpoint');
+        }));
         spyOn(ePersonDataServiceStub, 'getActiveEPerson').and.returnValue(of(undefined));
         component.onSubmit();
         fixture.detectChanges();
@@ -465,6 +472,10 @@ describe('EPersonFormComponent', () => {
 
       it('should emit a new eperson using the correct values', () => {
         expect(component.submitForm.emit).toHaveBeenCalledWith(expected);
+      });
+
+      it('should clear the cached EPerson requests, so the e-mail is not reported as free anymore', () => {
+        expect(cleared).toBeTrue();
       });
     });
 

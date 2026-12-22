@@ -1,3 +1,13 @@
+import { TestBed } from '@angular/core/testing';
+import {
+  provideTranslateService,
+  TranslateLoader,
+  TranslateService,
+} from '@ngx-translate/core';
+import {
+  of,
+  Subject,
+} from 'rxjs';
 import { first } from 'rxjs/operators';
 
 import { ValueListBrowseDefinition } from '../core/shared/value-list-browse-definition.model';
@@ -26,7 +36,7 @@ describe('browseByGuard', () => {
 
     beforeEach(() => {
       translateService = {
-        instant: () => field,
+        get: () => of(field),
       };
 
       browseDefinitionService = {
@@ -197,6 +207,61 @@ describe('browseByGuard', () => {
           expect(router.navigate).toHaveBeenCalled();
           expect(canActivate).toEqual(false);
         });
+    });
+
+    describe('when the translations are still loading', () => {
+      let translations: Subject<any>;
+
+      const loadingRoute = () => ({
+        data: {
+          title: field,
+          browseDefinition,
+        },
+        parent: null,
+        params: {
+          id,
+        },
+        queryParams: {},
+      });
+
+      beforeEach(() => {
+        translations = new Subject();
+        TestBed.configureTestingModule({
+          providers: [
+            provideTranslateService({
+              loader: { provide: TranslateLoader, useValue: { getTranslation: () => translations } },
+            }),
+          ],
+        });
+        translateService = TestBed.inject(TranslateService);
+        translateService.use('en');
+      });
+
+      it('should wait for them before it sets the field', () => {
+        const route = loadingRoute();
+        let canActivate: boolean;
+
+        guard(route as any, undefined, browseDefinitionService, router, translateService)
+          .subscribe((result: boolean) => canActivate = result);
+        expect(canActivate).toBeUndefined();
+        translations.next({ 'browse.metadata.author': 'Author' });
+        translations.complete();
+
+        expect(canActivate).toBeTrue();
+        expect((route.data as any).field).toEqual('Author');
+      });
+
+      it('should still open the page with the key when they fail to load', () => {
+        const route = loadingRoute();
+        let canActivate: boolean;
+
+        guard(route as any, undefined, browseDefinitionService, router, translateService)
+          .subscribe((result: boolean) => canActivate = result);
+        translations.error(new Error('i18n download failed'));
+
+        expect(canActivate).toBeTrue();
+        expect((route.data as any).field).toEqual('browse.metadata.author');
+      });
     });
   });
 });
