@@ -7,6 +7,7 @@ import {
 import { Collection } from '../../../core/shared/collection.model';
 import { Community } from '../../../core/shared/community.model';
 import {
+  createFailedRemoteDataObject$,
   createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
 } from '../../../shared/remote-data.utils';
@@ -53,22 +54,25 @@ describe('FilteredItemsComponent', () => {
     expect(component.collections.map((option) => option.id)).toEqual(['', 'arts', 'paintings', 'science', 'physics']);
   });
 
-  it('should still list the other communities when the collections of one cannot be loaded', () => {
+  it('should still list the other communities when the collections of some cannot be loaded', () => {
     const arts = Object.assign(new Community(), { uuid: 'arts', metadata: { 'dc.title': [{ value: 'Arts' }] } });
+    const music = Object.assign(new Community(), { uuid: 'music', metadata: { 'dc.title': [{ value: 'Music' }] } });
     const science = Object.assign(new Community(), { uuid: 'science', metadata: { 'dc.title': [{ value: 'Science' }] } });
     const physics = Object.assign(new Collection(), { uuid: 'physics', metadata: { 'dc.title': [{ value: 'Physics' }] } });
-    const communityService: any = { findAll: () => createSuccessfulRemoteDataObject$(createPaginatedList([arts, science])) };
-    const collectionService: any = {
-      findByParent: (uuid: string) => uuid === 'arts' ? throwError(() => new Error('no endpoint'))
-        : createSuccessfulRemoteDataObject$(createPaginatedList([physics])),
+    const communityService: any = { findAll: () => createSuccessfulRemoteDataObject$(createPaginatedList([arts, music, science])) };
+    const answers = {
+      arts: throwError(() => new Error('no endpoint')),
+      music: createFailedRemoteDataObject$('Internal Server Error', 500),
+      science: createSuccessfulRemoteDataObject$(createPaginatedList([physics])),
     };
+    const collectionService: any = { findByParent: (uuid: string) => answers[uuid] };
     const translateService: any = { stream: (key: string) => of(key) };
     const component = new FilteredItemsComponent(communityService, collectionService, null, null, translateService,
       null, null, null, null);
 
     component.loadCollections();
 
-    expect(component.collections.map((option) => option.id)).toEqual(['', 'arts', 'science', 'physics']);
+    expect(component.collections.map((option) => option.id)).toEqual(['', 'arts', 'music', 'science', 'physics']);
     expect(component.loadingCollections$.value).toBeFalse();
   });
 });
