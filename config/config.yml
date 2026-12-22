@@ -6,7 +6,7 @@ rest:
   nameSpace: /server
 
 # Keep more server-rendered pages in memory (the defaults are 1000 for bots and 0 for anonymous users).
-# Each UI process has its own cache. One item page takes about 1.5 MB of memory.
+# Each UI process has its own cache. One item page takes 1.5 to 2 MB of memory.
 cache:
   serverSide:
     botCache:
