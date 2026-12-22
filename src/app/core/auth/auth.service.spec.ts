@@ -22,6 +22,7 @@ import {
   of,
 } from 'rxjs';
 
+import { environment } from '../../../environments/environment';
 import { REQUEST } from '../../../express.tokens';
 import { AppState } from '../../app.reducer';
 import { getMockTranslateService } from '../../shared/mocks/translate.service.mock';
@@ -605,6 +606,36 @@ describe('AuthService test', () => {
 
         it('should return false', () => {
           expect(result).toBe(false);
+        });
+      });
+    });
+
+    describe('getExternalServerRedirectUrl', () => {
+      const origin = 'https://repo.example.org';
+      const target = `${origin}/Shibboleth.sso/Login?target=${origin}/server/api/authn/shibboleth`;
+      const location = `${target}?redirectUrl=${origin}/some/page`;
+      const nameSpace = environment.ui.nameSpace;
+
+      afterEach(() => {
+        environment.ui.nameSpace = nameSpace;
+      });
+
+      [
+        { ui: '/repository', route: '/', expected: '/repository' },
+        { ui: '/repository', route: undefined, expected: '/repository' },
+        { ui: '/repository', route: '/mydspace?configuration=workflow', expected: '/repository/mydspace?configuration=workflow' },
+        { ui: '/repository', route: '/repositorynews', expected: '/repository/repositorynews' },
+        { ui: '/repository', route: '/repository/search?query=a', expected: '/repository/search?query=a' },
+        { ui: '/repository', route: '/repository?query=a', expected: '/repository?query=a' },
+        { ui: '/repository/', route: '/profile', expected: '/repository/profile' },
+        { ui: '/', route: '/', expected: '' },
+        { ui: '/', route: undefined, expected: '' },
+        { ui: '/', route: '/mydspace?configuration=workflow', expected: '/mydspace?configuration=workflow' },
+      ].forEach(({ ui, route, expected }) => {
+        it(`should return to '${expected}' for the route '${route}' when ui.nameSpace is '${ui}'`, () => {
+          environment.ui.nameSpace = ui;
+
+          expect(authService.getExternalServerRedirectUrl(origin, route, location)).toBe(`${target}?redirectUrl=${origin}${expected}`);
         });
       });
     });

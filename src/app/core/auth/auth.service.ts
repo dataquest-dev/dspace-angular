@@ -614,12 +614,15 @@ export class AuthService {
   /**
    * Returns the external server redirect URL.
    * @param origin - The origin route.
-   * @param redirectRoute - The redirect route.
+   * @param redirectRoute - The redirect route, with or without `ui.nameSpace` (`router.url` does not have it).
    * @param location - The location.
    * @returns The external server redirect URL.
    */
   getExternalServerRedirectUrl(origin: string, redirectRoute: string, location: string): string {
-    const correctRedirectUrl = new URLCombiner(origin, redirectRoute).toString();
+    const nameSpace = environment.ui.nameSpace.replace(/\/$/, '');
+    const path = redirectRoute?.split(/[?#]/)[0] ?? '';
+    const hasNameSpace = path === nameSpace || path.startsWith(`${nameSpace}/`);
+    const correctRedirectUrl = new URLCombiner(origin, hasNameSpace ? '' : nameSpace, redirectRoute).toString();
 
     let externalServerUrl = location;
     const myRegexp = /\?redirectUrl=(.*)/g;
