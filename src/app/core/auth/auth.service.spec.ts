@@ -611,8 +611,9 @@ describe('AuthService test', () => {
     });
 
     describe('getExternalServerRedirectUrl', () => {
-      const origin = 'https://repo.example.org';
-      const target = `${origin}/Shibboleth.sso/Login?target=${origin}/server/api/authn/shibboleth`;
+      const origin = 'https://ui.example.org:8443';
+      const rest = 'https://rest.example.org';
+      const target = `${rest}/Shibboleth.sso/Login?target=${rest}/server/api/authn/shibboleth`;
       const location = `${target}?redirectUrl=${origin}/some/page`;
       const nameSpace = environment.ui.nameSpace;
 
@@ -641,7 +642,7 @@ describe('AuthService test', () => {
       });
 
       it('should add ui.nameSpace to the return URL of a CLARIN OIDC login', () => {
-        const start = `${origin}/server/api/authn/oidc/start/clarin-oidc`;
+        const start = `${rest}/server/api/authn/oidc/start/clarin-oidc`;
         environment.ui.nameSpace = '/repository';
 
         expect(authService.getExternalServerRedirectUrl(origin, '/profile', `${start}?redirectUrl=${origin}/some/page`))
