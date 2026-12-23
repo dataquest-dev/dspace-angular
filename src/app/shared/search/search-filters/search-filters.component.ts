@@ -4,6 +4,7 @@ import {
   Inject,
   Input,
   OnInit,
+  signal,
 } from '@angular/core';
 import {
   Router,
@@ -92,9 +93,10 @@ export class SearchFiltersComponent implements OnInit {
 
   /**
    * Keeps track of the filters computed for each configuration during the current rendering cycle
-   * This array stores objects with configuration identifier and number of computed filters
+   * This array stores objects with configuration identifier and number of computed filters.
+   * A signal, so a count that changes while the view is checked still updates the view.
    */
-  private currentFiltersComputed = [];
+  private currentFiltersComputed = signal<{ configuration: string, filtersComputed: number }[]>([]);
 
   /**
    * Stores the final count of computed filters for each configuration
@@ -180,18 +182,11 @@ export class SearchFiltersComponent implements OnInit {
         filter(result => result.shouldIncrement),
         // Increment the counter for the current configuration
         map(result => {
-          const filterConfig = this.findConfigInCurrentFilters(this.currentConfiguration);
-
-          if (filterConfig) {
-            // Update existing counter
-            filterConfig.filtersComputed += 1;
-          } else {
-            // Create new counter entry
-            this.currentFiltersComputed.push({
-              configuration: this.currentConfiguration,
-              filtersComputed: 1,
-            });
-          }
+          const filtersComputed = this.getCurrentFiltersComputed(this.currentConfiguration) + 1;
+          this.currentFiltersComputed.update((configs) => [
+            ...configs.filter((configFilter) => configFilter.configuration !== this.currentConfiguration),
+            { configuration: this.currentConfiguration, filtersComputed },
+          ]);
 
           // Pass along the total and updated count
           return {
@@ -217,7 +212,7 @@ export class SearchFiltersComponent implements OnInit {
    * @returns The filter configuration object if found, otherwise undefined
    */
   private findConfigInCurrentFilters(configuration: string) {
-    return this.currentFiltersComputed.find(
+    return this.currentFiltersComputed().find(
       (configFilter) => configFilter.configuration === configuration,
     );
   }
