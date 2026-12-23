@@ -15,6 +15,7 @@ import {
   ReactiveFormsModule,
 } from '@angular/forms';
 import {
+  DynamicFormArrayGroupModel,
   DynamicFormControlEvent,
   DynamicFormControlEventType,
 } from '@ng-dynamic-forms/core';
@@ -833,6 +834,78 @@ describe('SubmissionSectionFormComponent test suite', () => {
 
       expect(formOperationsService.dispatchOperationsFromEvent).toHaveBeenCalled();
 
+    });
+
+    describe('when a row is changed after a remove', () => {
+      let sentPath: string | string[];
+
+      // the mocked list that is sent to the server; `places` are the positions of its rows in the form
+      const sendRows = (...places: number[]) => formBuilderService.getValueFromModel.and.returnValue(
+        places.length ? { [AUTHOR_METADATA_FIELD_NAME]: places.map((place) => ({ place })) } : {});
+
+      const changeSecondRow = (context = null) => {
+        compAsAny.previousValue.path = ['author', '1'];
+        comp.onChange({ ...dynamicFormControlEvent, context });
+      };
+
+      beforeEach(() => {
+        formBuilderService.getId.and.returnValue(AUTHOR_METADATA_FIELD_NAME);
+        formOperationsService.getArrayIndexFromEvent.and.returnValue(1);
+        formOperationsService.getFieldPathSegmentedFromChangeEvent.and.returnValue(AUTHOR_METADATA_FIELD_NAME);
+        formOperationsService.getFieldValueFromChangeEvent.and.returnValue(new FormFieldMetadataValueObject('Smith, John'));
+        formOperationsService.dispatchOperationsFromEvent.and.callFake((path, event, previousValue) => sentPath = previousValue.path);
+      });
+
+      it('should forget the previous value of a row the server does not have', () => {
+        sendRows(0);
+        comp.onRemove(dynamicFormControlEvent);
+        changeSecondRow();
+        expect(sentPath).toBeNull();
+      });
+
+      it('should forget the previous value when only empty rows are left', () => {
+        sendRows();
+        comp.onRemove(dynamicFormControlEvent);
+        changeSecondRow();
+        expect(sentPath).toBeNull();
+      });
+
+      it('should forget the previous value of a new row also after the rows are reordered', () => {
+        sendRows(0);
+        comp.onRemove(dynamicFormControlEvent);
+        comp.onCustomEvent({ ...dynamicFormControlEvent, type: 'move', $event: { model: null, arrayModel: null } });
+        changeSecondRow();
+        expect(sentPath).toBeNull();
+      });
+
+      it('should keep the previous value of a row that was sent with the remove', () => {
+        sendRows(0, 1);
+        comp.onRemove(dynamicFormControlEvent);
+        changeSecondRow();
+        expect(sentPath).toEqual(['author', '1']);
+      });
+
+      it('should keep the previous value of a sent row below an empty one', () => {
+        sendRows(1);
+        comp.onRemove(dynamicFormControlEvent);
+        changeSecondRow();
+        expect(sentPath).toEqual(['author', '1']);
+      });
+
+      it('should keep the previous value when the new row is changed again', () => {
+        sendRows(0);
+        comp.onRemove(dynamicFormControlEvent);
+        changeSecondRow();
+        changeSecondRow();
+        expect(sentPath).toEqual(['author', '1']);
+      });
+
+      it('should keep the previous value of a field that always sends the whole list', () => {
+        sendRows(0);
+        comp.onRemove(dynamicFormControlEvent);
+        changeSecondRow(Object.create(DynamicFormArrayGroupModel.prototype));
+        expect(sentPath).toEqual(['author', '1']);
+      });
     });
 
     it('should check if has stored value in the section state', () => {
