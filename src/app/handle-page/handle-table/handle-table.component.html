@@ -139,7 +139,7 @@
                         @if (handle?.resourceId !== null) {
                           <span>
                             @if (shouldLink(handle)) {
-                              <a [href]="getHandleTargetPageRoute(handle)" target="_blank" rel="noopener noreferrer">
+                              <a [routerLink]="getHandleTargetPageRoute(handle)" target="_blank" rel="noopener noreferrer">
                                 {{handle?.resourceId}}
                               </a>
                             } @else {
