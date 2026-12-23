@@ -5,7 +5,10 @@ import {
   OnInit,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import {
+  Router,
+  RouterLink,
+} from '@angular/router';
 import { NgbDropdownModule } from '@ng-bootstrap/ng-bootstrap';
 import {
   TranslateModule,
@@ -83,6 +86,7 @@ export const RESOURCE_TYPE_SEARCH_OPTION = 'resourceTypeId';
     FormsModule,
     NgbDropdownModule,
     PaginationComponent,
+    RouterLink,
     ThemedLoadingComponent,
     TranslateModule, VarDirective],
   selector: 'ds-handle-table',
