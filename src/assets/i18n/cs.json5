@@ -4189,13 +4189,13 @@
   "info.accessibility-settings.invalid-form-notification": "Uložení selhalo. Formulář obsahuje neplatné hodnoty.",
 
   // "info.accessibility-settings.liveRegionTimeOut.label": "ARIA Live region time out (in seconds)",
-  "info.accessibility-settings.liveRegionTimeOut.label": "Časový limit ARIA Live region (v sekundách)",
+  "info.accessibility-settings.liveRegionTimeOut.label": "Časový limit ARIA Live regionu (v sekundách)",
 
   // "info.accessibility-settings.liveRegionTimeOut.hint": "The duration after which a message in the ARIA live region disappears. ARIA live regions are not visible on the page, but provide announcements of notifications (or other actions) to screen readers.",
-  "info.accessibility-settings.liveRegionTimeOut.hint": "Doba, po kterou zpráva v ARIA Live region zůstává viditelná. ARIA Live regiony nejsou viditelné na stránce, ale poskytují oznámení pro čtečky obrazovky.",
+  "info.accessibility-settings.liveRegionTimeOut.hint": "Doba, po kterou zpráva v ARIA Live regionu zůstává viditelná. ARIA Live regiony nejsou viditelné na stránce, ale poskytují oznámení pro čtečky obrazovky.",
 
   // "info.accessibility-settings.liveRegionTimeOut.invalid": "Live region time out must be greater than 0",
-  "info.accessibility-settings.liveRegionTimeOut.invalid": "Časový limit ARIA Live region musí být větší než 0",
+  "info.accessibility-settings.liveRegionTimeOut.invalid": "Časový limit ARIA Live regionu musí být větší než 0",
 
   // "info.accessibility-settings.notificationTimeOut.label": "Notification time out (in seconds)",
   "info.accessibility-settings.notificationTimeOut.label": "Časový limit upozornění (v sekundách)",
