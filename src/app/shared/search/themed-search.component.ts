@@ -51,6 +51,7 @@ export class ThemedSearchComponent extends ThemedComponent<SearchComponent> {
     'query',
     'scope',
     'hideScopeInUrl',
+    'renderOnServerSide',
     'resultFound',
     'deselectObject',
     'selectObject',
@@ -105,6 +106,8 @@ export class ThemedSearchComponent extends ThemedComponent<SearchComponent> {
   @Input() scope: string;
 
   @Input() hideScopeInUrl: boolean;
+
+  @Input() renderOnServerSide: boolean;
 
   @Output() resultFound: EventEmitter<SearchObjects<DSpaceObject>> = new EventEmitter();
 
