@@ -29,10 +29,12 @@ import { Root } from './data/root.model';
 import { DspaceRestService } from './dspace-rest/dspace-rest.service';
 import { EPerson } from './eperson/models/eperson.model';
 import { Group } from './eperson/models/group.model';
+import { EpicHandle } from './epicHandle/models/epic-handle.model';
 import { Handle } from './handle/handle.model';
 import { MetadataBitstream } from './metadata/metadata-bitstream.model';
 import { MetadataField } from './metadata/metadata-field.model';
 import { MetadataSchema } from './metadata/metadata-schema.model';
+import { MetadataValue } from './metadata/metadata-value.model';
 import { QualityAssuranceEventObject } from './notifications/qa/models/quality-assurance-event.model';
 import { QualityAssuranceSourceObject } from './notifications/qa/models/quality-assurance-source.model';
 import { QualityAssuranceTopicObject } from './notifications/qa/models/quality-assurance-topic.model';
@@ -44,10 +46,20 @@ import { ResearcherProfile } from './profile/model/researcher-profile.model';
 import { ResourcePolicy } from './resource-policy/models/resource-policy.model';
 import { Authorization } from './shared/authorization.model';
 import { Bitstream } from './shared/bitstream.model';
+import { BitstreamChecksum } from './shared/bitstream-checksum.model';
 import { BitstreamFormat } from './shared/bitstream-format.model';
 import { BrowseDefinition } from './shared/browse-definition.model';
 import { BrowseEntry } from './shared/browse-entry.model';
 import { Bundle } from './shared/bundle.model';
+import { AuthrnBitstream } from './shared/clarin/bitstream-authorization.model';
+import { ClarinLicense } from './shared/clarin/clarin-license.model';
+import { ClarinLicenseLabel } from './shared/clarin/clarin-license-label.model';
+import { ClarinLicenseResourceMapping } from './shared/clarin/clarin-license-resource-mapping.model';
+import { ClarinUserMetadata } from './shared/clarin/clarin-user-metadata.model';
+import { ClarinUserRegistration } from './shared/clarin/clarin-user-registration.model';
+import { ClarinVerificationToken } from './shared/clarin/clarin-verification-token.model';
+import { ClruaModel } from './shared/clarin/clrua.model';
+import { MatomoReportSubscription } from './shared/clarin/matomo-report-subscription.model';
 import { Collection } from './shared/collection.model';
 import { Community } from './shared/community.model';
 import { ConfigurationProperty } from './shared/configuration-property.model';
@@ -191,4 +203,16 @@ export const models =
     SystemWideAlert,
     Handle,
     MetadataBitstream,
+    EpicHandle,
+    MetadataValue,
+    BitstreamChecksum,
+    AuthrnBitstream,
+    ClarinLicense,
+    ClarinLicenseLabel,
+    ClarinLicenseResourceMapping,
+    ClarinUserMetadata,
+    ClarinUserRegistration,
+    ClarinVerificationToken,
+    ClruaModel,
+    MatomoReportSubscription,
   ];
