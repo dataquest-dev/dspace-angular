@@ -1,11 +1,17 @@
-import { CommonModule } from '@angular/common';
+import {
+  APP_BASE_HREF,
+  CommonModule,
+} from '@angular/common';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import {
   ComponentFixture,
   TestBed,
 } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import {
+  provideRouter,
+  Router,
+} from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   BehaviorSubject,
@@ -33,7 +39,6 @@ import {
 } from '../../shared/remote-data.utils';
 import { NotificationsServiceStub } from '../../shared/testing/notifications-service.stub';
 import { PaginationServiceStub } from '../../shared/testing/pagination-service.stub';
-import { RouterStub } from '../../shared/testing/router.stub';
 import {
   getHandleTableModulePath,
   HANDLE_TABLE_EDIT_HANDLE_PATH,
@@ -118,7 +123,8 @@ describe('HandleTableComponent', () => {
       providers: [
         { provide: RequestService, useValue: requestService },
         { provide: HandleDataService, useValue: handleDataService },
-        { provide: Router, useValue: new RouterStub() },
+        provideRouter([]),
+        { provide: APP_BASE_HREF, useValue: '/repository/' },
         { provide: PaginationService, useValue: paginationService },
         { provide: NotificationsService, useValue: notificationService },
       ],
@@ -128,6 +134,7 @@ describe('HandleTableComponent', () => {
         add: { schemas: [NO_ERRORS_SCHEMA] },
       })
       .compileComponents();
+    spyOn(TestBed.inject(Router), 'navigate');
   });
 
   beforeEach(() => {
@@ -164,6 +171,13 @@ describe('HandleTableComponent', () => {
 
     const link: HTMLElement = fixture.nativeElement.querySelector(`#handle-row-${selectedHandleId} a[href="${mockHandle.url}"]`);
     expect(link.classList).toContain('text-break');
+  });
+
+  it('should link the resource under the base path of the UI', () => {
+    fixture.detectChanges();
+
+    const link: HTMLElement = fixture.nativeElement.querySelector(`#handle-row-${selectedHandleId} a[href$="${mockHandle.resourceId}"]`);
+    expect(link.getAttribute('href')).toBe(`/repository/items/${mockHandle.resourceId}`);
   });
 
   it('should update handles in pageChange', () => {
