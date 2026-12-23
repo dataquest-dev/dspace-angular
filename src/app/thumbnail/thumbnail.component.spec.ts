@@ -422,8 +422,21 @@ describe('ThumbnailComponent', () => {
       expect(de.query(By.css('ds-loading'))).toBeTruthy();
     });
 
-    it('should not call setSrc', () => {
-      expect(comp.setSrc).not.toHaveBeenCalled();
+    it('should show the HTML placeholder when there is no thumbnail', () => {
+      comp.ngOnChanges({});
+      fixture.detectChanges();
+      expect(de.query(By.css('ds-loading'))).toBeNull();
+      expect(de.query(By.css('div.thumbnail-placeholder'))).toBeTruthy();
+    });
+
+    it('should keep the loading animation and not load a thumbnail', () => {
+      comp.thumbnail = createSuccessfulRemoteDataObject(Object.assign(new Bitstream(), {
+        _links: { content: { href: CONTENT } },
+      }));
+      comp.ngOnChanges({});
+      fixture.detectChanges();
+      expect(de.query(By.css('ds-loading'))).toBeTruthy();
+      expect(comp.src()).toBeUndefined();
     });
 
   });
