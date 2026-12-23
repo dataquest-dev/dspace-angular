@@ -1,8 +1,13 @@
 // eslint-disable-next-line max-classes-per-file
-import { AsyncPipe } from '@angular/common';
+import {
+  AsyncPipe,
+  isPlatformBrowser,
+} from '@angular/common';
 import {
   Component,
+  Inject,
   OnInit,
+  PLATFORM_ID,
 } from '@angular/core';
 import {
   ActivatedRoute,
@@ -17,7 +22,6 @@ import { TranslateModule } from '@ngx-translate/core';
 import {
   BehaviorSubject,
   firstValueFrom,
-  forkJoin,
   Observable,
 } from 'rxjs';
 import {
@@ -38,7 +42,10 @@ import { ConfigurationProperty } from '../core/shared/configuration-property.mod
 import { DSpaceObjectType } from '../core/shared/dspace-object-type.model';
 import { HALEndpointService } from '../core/shared/hal-endpoint.service';
 import { Item } from '../core/shared/item.model';
-import { getFirstCompletedRemoteData } from '../core/shared/operators';
+import {
+  getFirstCompletedRemoteData,
+  getFirstSucceededRemoteDataPayload,
+} from '../core/shared/operators';
 import { SearchService } from '../core/shared/search/search.service';
 import { Site } from '../core/shared/site.model';
 import { UsageReport } from '../core/statistics/models/usage-report.model';
@@ -118,6 +125,7 @@ export class HomePageComponent implements OnInit {
     protected siteService: SiteDataService,
     protected itemService: ItemDataService,
     protected router: Router,
+    @Inject(PLATFORM_ID) protected platformId: object,
   ) {
     this.recentSubmissionspageSize = environment.homePage.recentSubmissions.pageSize;
     config.interval = 5000;
@@ -135,14 +143,21 @@ export class HomePageComponent implements OnInit {
 
     this.searchLink = this.searchService.getSearchLink();
 
-    // Load the most used authors, subjects and language (ISO)
-    this.loadAuthors();
-    this.loadSubject();
-    this.loadLanguages();
+    // The statistics/personalization widgets (most-used authors/subjects/languages,
+    // most-viewed and newest items) rely on Solr statistics and a large number of
+    // parallel REST calls. They are not needed for SSR/SEO and firing them during the
+    // server render races the HAL root-endpoint resolution (crashing the home page).
+    // Run them in the browser only; the server renders the static shell.
+    if (isPlatformBrowser(this.platformId)) {
+      // Load the most used authors, subjects and language (ISO)
+      this.loadAuthors();
+      this.loadSubject();
+      this.loadLanguages();
 
-    // Load the most viewed Items and the new Items
-    void this.loadTopItems();
-    this.loadNewItems();
+      // Load the most viewed Items and the new Items
+      void this.loadTopItems();
+      this.loadNewItems();
+    }
   }
 
   /**
@@ -180,14 +195,28 @@ export class HomePageComponent implements OnInit {
    * @private
    */
   private async loadTopItems() {
+    const top3ItemsId = [];
     const maxTopItemsCount = 3;
-    const usageReports = await this.getItemUsageReports();
-    const topPoints = (usageReports?.[0]?.points ?? []).slice(0, maxTopItemsCount);
 
-    forkJoin(topPoints.map((point) => this.itemService.findById(point.id).pipe(getFirstCompletedRemoteData())))
-      .subscribe((items: RemoteData<Item>[]) => {
-        this.topItems$.next(items.filter((rd) => rd.hasSucceeded).map((rd) => rd.payload));
+    await this.getItemUsageReports()
+      .then((usageReports: UsageReport[]) => {
+        const usageReport = usageReports?.[0];
+        for (let i = 0; i < maxTopItemsCount; i++) {
+          top3ItemsId.push(usageReport?.points?.[i]?.id);
+        }
       });
+
+    this.topItems$ = new BehaviorSubject<Item[]>([]);
+    for (let i = 0; i < maxTopItemsCount; i++) {
+      if (isUndefined(top3ItemsId?.[i])) {
+        return;
+      }
+      this.itemService.findById(top3ItemsId?.[i], false)
+        .pipe(getFirstSucceededRemoteDataPayload())
+        .subscribe((item: Item) => {
+          this.topItems$.value.push(item);
+        });
+    }
   }
 
   /**
@@ -265,12 +294,13 @@ export class HomePageComponent implements OnInit {
       .subscribe(rd => {
         this.loading.delete(facetName);
         rd.payload?.page?.forEach((facetValue: FacetValue) => {
-          const restSearchUrl = facetValue?._links?.search?.href;
-          if (isUndefined(restSearchUrl)) {
+          let updatedSearchUrl = facetValue?._links?.search?.href?.replace(this.halService.getRootHref() +
+            '/discover', this.baseUrl);
+          if (isUndefined(updatedSearchUrl)) {
             return;
           }
-          // Only the query is used: on the server the link can start with the internal address of the REST API
-          const updatedSearchUrl = this.baseUrl + '/search' + restSearchUrl.substring(restSearchUrl.indexOf('?'));
+          // remove `/objects` from the updatedSearchUrl
+          updatedSearchUrl = updatedSearchUrl.replace('/objects', '');
           const fastSearchLink: FastSearchLink = Object.assign(new FastSearchLink(), {
             name: this.truncateText(facetValue.value),
             occurrences: facetValue.count,
