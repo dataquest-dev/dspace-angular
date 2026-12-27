@@ -7,6 +7,7 @@ import {
   FlushPatchOperationsAction,
   NewPatchAddOperationAction,
   NewPatchRemoveOperationAction,
+  NewPatchReplaceOperationAction,
   RollbacktPatchOperationsAction,
   StartTransactionPatchOperationsAction,
 } from './json-patch-operations.actions';
@@ -342,7 +343,7 @@ describe('jsonPatchOperationsReducer test suite', () => {
   });
 
   describe('dedupeOperationEntries', () => {
-    it('should keep only the latest duplicated key even when operations are not sequential', () => {
+    it('should drop all earlier operations on a field when the whole field is added again', () => {
       initState = {
         sections: {
           children: {
@@ -409,22 +410,6 @@ describe('jsonPatchOperationsReducer test suite', () => {
       const newState = jsonPatchOperationsReducer(initState, action);
 
       const expectedBody: any =  [
-        {
-          'operation': {
-            'op': 'replace',
-            'path': '/sections/publicationStep/dc.date.issued/0',
-            'value': {
-              'value': '2023-06-19',
-              'language': null,
-              'authority': null,
-              'display': '2023-06-19',
-              'confidence': -1,
-              'place': 0,
-              'otherInformation': null,
-            },
-          },
-          'timeCompleted': timestampBeforeStart,
-        },
         {
           'operation': {
             'op': 'add',
@@ -534,22 +519,6 @@ describe('jsonPatchOperationsReducer test suite', () => {
       const newState = jsonPatchOperationsReducer(initState, action);
 
       const expectedBody: any =  [
-        {
-          'operation': {
-            'op': 'replace',
-            'path': '/sections/publicationStep/dc.date.issued/0',
-            'value': {
-              'value': '2023-06-19',
-              'language': null,
-              'authority': null,
-              'display': '2023-06-19',
-              'confidence': -1,
-              'place': 0,
-              'otherInformation': null,
-            },
-          },
-          'timeCompleted': timestampBeforeStart,
-        },
         {
           'operation': {
             'op': 'add',
@@ -683,6 +652,53 @@ describe('jsonPatchOperationsReducer test suite', () => {
 
       expect(newState.sections.children.publicationStep.body).toEqual(expectedBody);
 
+    });
+
+    describe('of single values', () => {
+      const STEP = '/sections/publicationStep';
+      const ACTIONS = {
+        add: (path: string) => new NewPatchAddOperationAction('sections', 'publicationStep', path, 'new'),
+        remove: (path: string) => new NewPatchRemoveOperationAction('sections', 'publicationStep', path),
+        replace: (path: string) => new NewPatchReplaceOperationAction('sections', 'publicationStep', path, 'new'),
+      };
+      const reduce = (...operations: [keyof typeof ACTIONS, string][]) => {
+        let state: JsonPatchOperationsState;
+        operations.forEach(([op, path]) => state = jsonPatchOperationsReducer(state, ACTIONS[op](`${STEP}/${path}`)));
+        return state.sections.children.publicationStep.body
+          .map(({ operation }) => `${operation.op} ${operation.path.slice(STEP.length + 1)}`);
+      };
+
+      it('should keep both removes, because the second one removes the next value', () => {
+        expect(reduce(['remove', 'dc.title/1'], ['remove', 'dc.title/1'])).toEqual(['remove dc.title/1', 'remove dc.title/1']);
+      });
+
+      it('should keep both adds of values to the same place', () => {
+        expect(reduce(['add', 'dc.title/1'], ['add', 'dc.title/1'])).toEqual(['add dc.title/1', 'add dc.title/1']);
+      });
+
+      it('should keep only the latest replace of a value', () => {
+        expect(reduce(['replace', 'dc.title/1'], ['replace', 'dc.title/0'], ['replace', 'dc.title/1']))
+          .toEqual(['replace dc.title/0', 'replace dc.title/1']);
+      });
+
+      it('should keep both replaces when a value of the same field was removed between them', () => {
+        expect(reduce(['replace', 'dc.title/1'], ['remove', 'dc.title/0'], ['replace', 'dc.title/1']))
+          .toEqual(['replace dc.title/1', 'remove dc.title/0', 'replace dc.title/1']);
+      });
+
+      it('should keep only the latest replace when a value of another field was removed between them', () => {
+        expect(reduce(['replace', 'dc.title/1'], ['remove', 'dc.subject/0'], ['replace', 'dc.title/1']))
+          .toEqual(['remove dc.subject/0', 'replace dc.title/1']);
+      });
+
+      it('should drop the operations on single values when the whole field is removed', () => {
+        expect(reduce(['add', 'dc.title'], ['add', 'dc.title/1'], ['replace', 'dc.subject/0'], ['remove', 'dc.title']))
+          .toEqual(['add dc.title', 'replace dc.subject/0', 'remove dc.title']);
+      });
+
+      it('should still keep only one remove of the same file', () => {
+        expect(reduce(['remove', 'files/1'], ['remove', 'files/1'])).toEqual(['remove files/1']);
+      });
     });
   });
 });

@@ -6,7 +6,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import {
-  DynamicFormArrayGroupModel,
+  DynamicFormArrayModel,
   DynamicFormControlEvent,
   DynamicFormControlModel,
 } from '@ng-dynamic-forms/core';
@@ -117,10 +117,10 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
   protected fieldsOnTheirWayToBeRemoved: Map<string, number[]> = new Map();
 
   /**
-   * The number of rows the server has after a row was removed or moved, by field
+   * The indexes of the form rows that have a value on the server, by field. A row emptied by the user has none.
    * @type {Map}
    */
-  protected sentRows: Map<string, number> = new Map();
+  protected storedRows: Map<string, Set<number>> = new Map();
 
   /**
    * The form config
@@ -427,7 +427,7 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
       this.submissionService.getUnsavedFields(this.sectionData.id).pipe(take(1)).subscribe((fields) => unsavedFields = fields);
       if (this.hasMetadataEnrichment(sectionData, unsavedFields) || this.hasRemovedMetadata(previousData, sectionData)) {
         this.isUpdating = true;
-        this.sentRows.clear();
+        this.storedRows = this.getStoredRowsOfUnsavedFields(unsavedFields);
         this.formModel = null;
         this.cdr.detectChanges();
         this.initForm(sectionData, errors, sectionState.serverValidationErrors, unsavedFields);
@@ -501,18 +501,13 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
   onChange(event: DynamicFormControlEvent): void {
     const fieldId = this.formBuilderService.getId(event.model);
     const fieldIndex = this.formOperationsService.getArrayIndexFromEvent(event);
-    // A field with a row as the context always sends the whole list
-    if (!(event.context instanceof DynamicFormArrayGroupModel) && fieldIndex >= this.sentRows.get(fieldId)) {
-      // The server does not have this row, so its value must be added, not replaced
-      this.previousValue.delete();
-      this.sentRows.set(fieldId, fieldIndex + 1);
-    }
 
     this.formOperationsService.dispatchOperationsFromEvent(
       this.pathCombiner,
       event,
       this.previousValue,
-      this.hasStoredValue(fieldId, fieldIndex));
+      this.hasStoredValue(fieldId, fieldIndex),
+      this.getStoredRows(fieldId));
     const metadata = this.formOperationsService.getFieldPathSegmentedFromChangeEvent(event);
     const value = this.formOperationsService.getFieldValueFromChangeEvent(event);
 
@@ -526,7 +521,7 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
     const isSponsorOrAuthor = [SPONSOR_METADATA_NAME, AUTHOR_METADATA_FIELD_NAME].includes(metadata);
     if (isSponsorOrAuthor) {
       // The input keeps the focus after a suggestion is picked, so no focus event remembers the value for the next
-      // change. Without it, that change would be added instead of replaced, and the other authors would be lost.
+      // change. Without it, clearing the only author would not remove it.
       this.onFocus(event);
     }
     if (isTypeBindField || isSponsorOrAuthor) {
@@ -590,18 +585,51 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
       this.previousValue,
       this.hasStoredValue(fieldId, fieldIndex));
 
-    this.countSentRows(event.model, event.context?.context);
+    this.rememberSentRows(event.model, event.context?.context);
   }
 
   /**
-   * Remember how many rows the server has after a remove or a move sent the whole list.
-   * Empty sponsors are sent and empty authors are not, so the position of the last sent row counts.
+   * Method called when a row is added to a repeatable field.
+   * The row of a related entity is removed without an event, so the index of the new row can still count as stored.
+   *
+   * @param event
+   *    the [[DynamicFormControlEvent]] emitted
    */
-  private countSentRows(model: DynamicFormControlModel, list: DynamicFormControlModel): void {
-    const fieldId = this.formBuilderService.getId(model);
-    const sent: any = this.formBuilderService.getValueFromModel([list]);
-    const lastRow = isEmpty(sent) ? -1 : sent[fieldId]?.at(-1)?.place;
-    this.sentRows.set(fieldId, lastRow + 1);
+  onAdd(event: DynamicFormControlEvent): void {
+    this.getStoredRows(this.formBuilderService.getId(event.model)).delete(event.context.index);
+  }
+
+  /**
+   * Get the indexes of the form rows of a field that have a value on the server.
+   * Until the first change, the form shows the values of the server from the first row on.
+   */
+  private getStoredRows(fieldId: string): Set<number> {
+    if (!this.storedRows.has(fieldId)) {
+      this.storedRows.set(fieldId, new Set((this.sectionData.data?.[fieldId] ?? []).map((_, index: number) => index)));
+    }
+    return this.storedRows.get(fieldId);
+  }
+
+  /**
+   * Remember which rows the server has after a remove or a move sent the whole list.
+   * Empty rows of a sponsor or a contact person are sent, empty rows of an author are not.
+   */
+  private rememberSentRows(model: DynamicFormControlModel, list: DynamicFormArrayModel): void {
+    const sentRows = (list?.groups ?? []).filter(({ group }) => isNotEmpty(this.formBuilderService.getValueFromModel(group)));
+    this.storedRows.set(this.formBuilderService.getId(model), new Set(sentRows.map(({ index }) => index)));
+  }
+
+  /**
+   * Get the rows the server will have after the pending changes, for a form that is rebuilt with these changes.
+   * The rebuilt form has a row for each value of the old one, so an empty row can be missing.
+   */
+  private getStoredRowsOfUnsavedFields(unsavedFields: string[]): Map<string, Set<number>> {
+    return new Map(unsavedFields
+      .filter((field) => this.storedRows.has(field))
+      .map((field) => {
+        const isStored = (this.formData[field] ?? []).map(({ place }) => this.storedRows.get(field).has(place));
+        return [field, new Set<number>(isStored.flatMap((stored: boolean, index: number) => stored ? [index] : []))];
+      }));
   }
 
   /**
@@ -646,7 +674,7 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
       this.previousValue,
       null);
     if (event.type === 'move') {
-      this.countSentRows(event.$event.model, event.$event.arrayModel);
+      this.rememberSentRows(event.$event.model, event.$event.arrayModel);
     }
   }
 }
