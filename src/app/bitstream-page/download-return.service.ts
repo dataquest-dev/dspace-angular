@@ -77,8 +77,9 @@ export class DownloadReturnService {
   leaveDownloadPage(item$: Observable<Item>, navigation = this.getNavigation()): Observable<unknown> {
     this.hasPreviousPage = hasValue(navigation?.previousNavigation);
 
+    // Back of the browser would stop another file which is just being opened
     const canGoBack = this.hasPreviousPage && navigation.trigger !== 'popstate' && !this.hasLeft(navigation) &&
-      !String(navigation.previousNavigation.finalUrl).startsWith(getEndUserAgreementPath());
+      Date.now() >= this.nextFileTime && !String(navigation.previousNavigation.finalUrl).startsWith(getEndUserAgreementPath());
     const left$: Observable<unknown> = canGoBack ? this.goBack() : this.openItem(item$, navigation);
     return left$.pipe(
       switchMap(() => this.waitForPage(MAX_PAGE_LOAD_TIME)),
