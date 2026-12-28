@@ -101,6 +101,7 @@ export class ProcessFormComponent implements OnInit {
     const isAnotherScript = hasValue(this.selectedScript) && this.selectedScript.id !== script?.id;
     if (isAnotherScript || isEmpty(this.parameters)) {
       this.parameters = undefined;
+      this.missingParameters = [];
     }
     this.selectedScript = script;
   }
@@ -117,6 +118,7 @@ export class ProcessFormComponent implements OnInit {
       return;
     }
 
+    this.files = [];
     const stringParameters: ProcessParameter[] = this.parameters.map((parameter: ProcessParameter) => {
       return {
         name: parameter.name,
