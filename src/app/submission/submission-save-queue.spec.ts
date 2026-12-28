@@ -1,4 +1,7 @@
-import { TestBed } from '@angular/core/testing';
+import {
+  ComponentFixture,
+  TestBed,
+} from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { EffectsModule } from '@ngrx/effects';
@@ -12,6 +15,7 @@ import {
   of,
   Subject,
 } from 'rxjs';
+import { take } from 'rxjs/operators';
 
 import { storeModuleConfig } from '../app.reducer';
 import { DSONameService } from '../core/breadcrumbs/dso-name.service';
@@ -27,7 +31,9 @@ import { RouteService } from '../core/services/route.service';
 import { HALEndpointService } from '../core/shared/hal-endpoint.service';
 import { SearchService } from '../core/shared/search/search.service';
 import { SubmissionJsonPatchOperationsService } from '../core/submission/submission-json-patch-operations.service';
+import { SubmissionObjectDataService } from '../core/submission/submission-object-data.service';
 import { SubmissionRestService } from '../core/submission/submission-rest.service';
+import { WorkspaceitemDataService } from '../core/submission/workspaceitem-data.service';
 import { FormBuilderService } from '../shared/form/builder/form-builder.service';
 import { FormService } from '../shared/form/form.service';
 import { getMockFormService } from '../shared/mocks/form-service.mock';
@@ -43,8 +49,15 @@ import {
 import { HALEndpointServiceStub } from '../shared/testing/hal-endpoint-service.stub';
 import { NotificationsServiceStub } from '../shared/testing/notifications-service.stub';
 import { SubmissionFormCollectionComponent } from './form/collection/submission-form-collection.component';
-import { CancelSubmissionFormAction } from './objects/submission-objects.actions';
+import {
+  CancelSubmissionFormAction,
+  SaveAndDepositSubmissionAction,
+  SaveSubmissionFormAction,
+  SaveSubmissionSectionFormAction,
+} from './objects/submission-objects.actions';
+import { SubmissionObjectEffects } from './objects/submission-objects.effects';
 import { SectionsService } from './sections/sections.service';
+import { SectionsType } from './sections/sections-type';
 import { SubmissionSectionUploadFileEditComponent } from './sections/upload/file/edit/section-upload-file-edit.component';
 import { SubmissionSectionUploadFileComponent } from './sections/upload/file/section-upload-file.component';
 import { submissionReducers } from './submission.reducers';
@@ -55,7 +68,9 @@ describe('Changes of a file and of the collection while the submission is being 
   const submissionId = mockSubmissionId;
   const files = ['first', 'second', 'third'].map((uuid) => ({ uuid, metadata: {} }));
   const newCollection = { id: 'new-collection', name: 'New collection' };
-  const titlePath = new JsonPatchOperationPathCombiner('sections', 'traditionalpageone').getPath('dc.title/0');
+  const form = new JsonPatchOperationPathCombiner('sections', 'traditionalpageone');
+  const upload = new JsonPatchOperationPathCombiner('sections', 'upload');
+  const titlePath = form.getPath('dc.title/0');
 
   let requests: { id: string, operations: string[], answer$: Subject<RemoteData<any>> }[];
   let submission$: Subject<RemoteData<any>>;
@@ -63,6 +78,8 @@ describe('Changes of a file and of the collection while the submission is being 
   let operationsService: SubmissionJsonPatchOperationsService;
   let notificationsService: NotificationsServiceStub;
   let activeModal: any;
+  let store: Store<any>;
+  let fixture: ComponentFixture<any>;
 
   beforeEach(() => {
     let lastId = 0;
@@ -81,10 +98,10 @@ describe('Changes of a file and of the collection while the submission is being 
         }, {
           ...storeModuleConfig,
           initialState: {
-            submission: { objects: { [submissionId]: { ...submission, sections: { ...submission.sections, upload: { ...submission.sections.upload, data: { files } } } } } },
+            submission: { objects: { [submissionId]: { ...submission, sections: { ...submission.sections, upload: { ...submission.sections.upload, sectionType: SectionsType.Upload, data: { files } } } } } },
           } as any,
         }),
-        EffectsModule.forRoot([JsonPatchOperationsEffects]),
+        EffectsModule.forRoot([JsonPatchOperationsEffects, SubmissionObjectEffects]),
         TranslateModule.forRoot(),
       ],
       providers: [
@@ -102,14 +119,17 @@ describe('Changes of a file and of the collection while the submission is being 
         { provide: NotificationsService, useClass: NotificationsServiceStub },
         { provide: FormService, useValue: getMockFormService() },
         { provide: NgbActiveModal, useValue: activeModal },
-        ...[SubmissionRestService, RouteService, SearchService, FormBuilderService, CollectionDataService, SectionsService, DSONameService]
-          .map((service) => ({ provide: service, useValue: {} })),
+        { provide: SectionsService, useValue: { getSectionState: () => of({ sectionType: SectionsType.Upload }) } },
+        ...[
+          SubmissionRestService, RouteService, SearchService, FormBuilderService, CollectionDataService, DSONameService, SubmissionObjectDataService, WorkspaceitemDataService,
+        ].map((service: any) => ({ provide: service, useValue: {} })),
       ],
     });
 
     operationsBuilder = TestBed.inject(JsonPatchOperationsBuilder);
     operationsService = TestBed.inject(SubmissionJsonPatchOperationsService);
     notificationsService = TestBed.inject(NotificationsService as any);
+    store = TestBed.inject(Store);
     spyOn(TestBed.inject(SubmissionService), 'retrieveSubmission').and.returnValue(submission$);
   });
 
@@ -131,25 +151,26 @@ describe('Changes of a file and of the collection while the submission is being 
   }
 
   function create<T>(component: new (...args: any[]) => T, inputs: any): T {
-    return Object.assign(TestBed.createComponent(component).componentInstance as any, { submissionId, ...inputs });
+    fixture = TestBed.createComponent(component);
+    return Object.assign(fixture.componentInstance, { submissionId, ...inputs });
   }
 
   function deleteFile(index: number): any {
     const file: any = create(SubmissionSectionUploadFileComponent, {
-      sectionId: 'upload', fileId: files[index].uuid, fileIndex: `${index}`, isPrimary: null, pathCombiner: new JsonPatchOperationPathCombiner('sections', 'upload'),
+      sectionId: 'upload', fileId: files[index].uuid, fileIndex: `${index}`, isPrimary: null, pathCombiner: upload,
     });
     file.processingDelete$.next(true);
     file.deleteFile();
     return file;
   }
 
-  function saveDescription(index: number): any {
+  function saveDescription(index: number, primary = false): any {
     const formService: any = TestBed.inject(FormService);
     formService.isValid.and.returnValue(of(true));
-    formService.getFormData.and.returnValue(of({ primary: [null], metadata: { dc_description: [{ value: 'New description' }] } }));
+    formService.getFormData.and.returnValue(of({ primary: [primary], metadata: { dc_description: [{ value: 'New description' }] } }));
     const dialog: any = create(SubmissionSectionUploadFileEditComponent, {
       sectionId: 'upload', fileId: files[index].uuid, fileIndex: `${index}`, fileData: files[index], isPrimary: null,
-      pathCombiner: new JsonPatchOperationPathCombiner('sections', 'upload'), formRef: { formGroup: null },
+      pathCombiner: upload, formRef: { formGroup: null },
     });
     dialog.onSubmit();
     return dialog;
@@ -161,6 +182,21 @@ describe('Changes of a file and of the collection while the submission is being 
     });
     collection.onSelect({ collection: newCollection });
     return collection;
+  }
+
+  function saveForm() {
+    operationsBuilder.replace(titlePath, 'New title', true);
+    store.dispatch(new SaveSubmissionFormAction(submissionId));
+  }
+
+  function saveSection(sectionId: string) {
+    store.dispatch(new SaveSubmissionSectionFormAction(submissionId, sectionId));
+  }
+
+  function filesInList(): any[] {
+    let list: any[];
+    store.pipe(take(1)).subscribe((state) => list = state.submission.objects[submissionId].sections.upload.data.files);
+    return list;
   }
 
   const saveOfTitle = ['replace /sections/traditionalpageone/dc.title/0'];
@@ -239,6 +275,74 @@ describe('Changes of a file and of the collection while the submission is being 
     expect(sentOperations()).toEqual([saveOfTitle]);
     expect(dialog.isSaving).toBeFalse();
     expect(notificationsService.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('should keep the primary file that is chosen just before the save of a description', () => {
+    operationsBuilder.add(upload.getPath('primary'), 'first', false, true);
+    saveSection('upload');
+    saveDescription(1);
+
+    accept(0, { id: submissionId, sections: { upload: { primary: 'first', files } } });
+    expect(sentOperations()).toEqual([['add /sections/upload/primary'], saveOfDescription(1)]);
+  });
+
+  it('should replace the primary file that is chosen just before another one is chosen in the file dialog', () => {
+    operationsBuilder.add(upload.getPath('primary'), 'first', false, true);
+    saveSection('upload');
+    saveDescription(1, true);
+
+    accept(0, { id: submissionId, sections: { upload: { primary: 'first', files } } });
+    expect(sentOperations()[1]).toEqual(['replace /sections/upload/primary', ...saveOfDescription(1)]);
+  });
+
+  it('should finish the delete of a file and send the next save when the list of files is drawn again', () => {
+    deleteFile(0);
+    fixture.destroy();
+    saveForm();
+
+    accept(0);
+    expect(filesInList().map(({ uuid }) => uuid)).toEqual(['second', 'third']);
+    expect(sentOperations()).toEqual([['remove /sections/upload/files/0'], saveOfTitle]);
+  });
+
+  it('should finish the save of a description and send the next save when the file dialog is closed', () => {
+    const describedFile = { uuid: 'first', metadata: { 'dc.description': [{ value: 'New description' }] } };
+    saveDescription(0);
+    fixture.destroy();
+    saveForm();
+
+    accept(0, { id: submissionId, sections: { upload: { files: [describedFile, files[1], files[2]] } } });
+    expect(filesInList()[0]).toEqual(describedFile);
+    expect(sentOperations()).toEqual([saveOfDescription(0), saveOfTitle]);
+  });
+
+  it('should not put a deleted file back after a save that waits behind the delete', () => {
+    saveForm();
+    operationsBuilder.add(form.getPath('dc.type'), 'Text', true);
+    saveSection('traditionalpageone');
+    deleteFile(0);
+    // The save before the delete sends this change too, so this save gets no answer of its own
+    operationsBuilder.add(form.getPath('dc.contributor.author'), 'New author', true);
+    saveSection('traditionalpageone');
+
+    accept(0, { id: submissionId, sections: { upload: { files } } });
+    accept(1, { id: submissionId, sections: { upload: { files } } });
+    accept(2, { id: submissionId, sections: { upload: { files: files.slice(1) } } });
+    expect(filesInList().map(({ uuid }) => uuid)).toEqual(['second', 'third']);
+  });
+
+  it('should send the delete of a file only when a running deposit fails', () => {
+    const deposit$ = new Subject<any>();
+    spyOn(TestBed.inject(SubmissionService), 'depositSubmission').and.returnValue(deposit$);
+    operationsBuilder.replace(titlePath, 'New title', true);
+    store.dispatch(new SaveAndDepositSubmissionAction(submissionId));
+    deleteFile(0);
+
+    accept(0);
+    expect(sentOperations()).toEqual([saveOfTitle]);
+
+    deposit$.error(new Error('Refused'));
+    expect(sentOperations()).toEqual([saveOfTitle, ['remove /sections/upload/files/0']]);
   });
 
   describe('when the server refuses the change', () => {
