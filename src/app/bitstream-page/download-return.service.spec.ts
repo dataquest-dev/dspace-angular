@@ -91,6 +91,27 @@ describe('DownloadReturnService', () => {
     expect(left).toHaveBeenCalledTimes(1);
   }));
 
+  it('should not use Back of the browser while another file is being opened', fakeAsync(() => {
+    leaveDownloadPage('imperative', '/items/item-uuid');
+    router.events.next(new NavigationEnd(3, '/items/item-uuid', '/items/item-uuid'));
+    flushMicrotasks();
+
+    leaveDownloadPage('imperative', '/items/item-uuid');
+
+    expect(location.back).toHaveBeenCalledTimes(1);
+    expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/items/item-uuid', { replaceUrl: true });
+
+    tick(2000);
+    leaveDownloadPage('imperative', '/items/item-uuid');
+
+    expect(location.back).toHaveBeenCalledTimes(1);
+
+    tick(4000);
+    leaveDownloadPage('imperative', '/items/item-uuid');
+
+    expect(location.back).toHaveBeenCalledTimes(2);
+  }));
+
   describe('while the previous page is loading', () => {
     let isStable$: BehaviorSubject<boolean>;
 
