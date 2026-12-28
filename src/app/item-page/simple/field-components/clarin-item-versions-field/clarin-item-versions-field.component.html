@@ -29,7 +29,7 @@
               <li
                 [id]="'clarin-version-row-' + enhancedVersion.version.id">
                 @if ((enhancedVersion.versionItem$ | async)?.payload; as versionItem) {
-                  @if ((enhancedVersion.workspaceId$ | async) || (enhancedVersion.workflowId$ | async)) {
+                  @if ((versionItem.isArchived === false && !versionItem.isWithdrawn) || (enhancedVersion.workspaceId$ | async) || (enhancedVersion.workflowId$ | async)) {
                     {{ getVersionItemDisplayName(versionItem) }}
                   } @else {
                     <a [routerLink]="getVersionRoute(enhancedVersion.version.id)">

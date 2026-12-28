@@ -151,6 +151,7 @@ export class FileDescriptionComponent implements OnInit, OnDestroy, AfterViewIni
       this.content_url = url;
       const accessToken = this.getAccessToken();
       this.video_url = url && accessToken ? `${url}?accessToken=${encodeURIComponent(accessToken)}` : url;
+      this.changeDetector.markForCheck();
     });
   }
 

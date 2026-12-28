@@ -1,5 +1,5 @@
-<!-- CLARIN: the version history table is for administrators only -->
-@if (isAdmin$ | async) {
+<!-- CLARIN: the version history table on the item page is for administrators only -->
+@if (displayActions || (isAdmin$ | async)) {
   @if ((versionsDTO$ | async); as versionsDTO) {
     <div>
       @if ((versionRD$ | async)?.payload; as itemVersion) {
