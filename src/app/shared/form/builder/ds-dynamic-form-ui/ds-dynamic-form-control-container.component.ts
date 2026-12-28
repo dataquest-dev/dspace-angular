@@ -552,6 +552,15 @@ export class DsDynamicFormControlContainerComponent extends DynamicFormControlCo
     if (this.model.parent.context.groups.length === 0) {
       this.formBuilderService.addFormArrayGroup(formArrayControl, arrayContext);
     }
+    // The relationship is removed on its own, so this must not be a remove event, which changes the metadata
+    this.customEvent.emit({
+      $event: null,
+      context: this.context,
+      control: this.control,
+      group: this.group,
+      model: this.model,
+      type: 'removeRelatedItem',
+    });
   }
 
   /**
