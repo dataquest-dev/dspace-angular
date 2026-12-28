@@ -15,7 +15,9 @@ import {
   ReactiveFormsModule,
   UntypedFormControl,
   UntypedFormGroup,
+  Validators,
 } from '@angular/forms';
+import { By } from '@angular/platform-browser';
 import { NgbModule } from '@ng-bootstrap/ng-bootstrap';
 import {
   DynamicFormLayoutService,
@@ -257,6 +259,18 @@ describe('Dynamic Dynamic Sponsor Scrollable Dropdown component', () => {
       scrollableDropdownComp.onSelect(FUNDING_TYPE_OPTIONS[1]);
 
       expect(code.value).toEqual('');
+    });
+
+    it('should not show the cleared inputs as wrong when the funding type changes', () => {
+      initWithFundingType(FUNDING_TYPE_OPTIONS[2]);
+      const organization = new UntypedFormControl('Charles University', Validators.required);
+      scrollableDropdownComp.group.addControl('organization', organization);
+      organization.markAsTouched();
+
+      scrollableDropdownFixture.debugElement.query(By.css('input.form-control')).nativeElement.click();
+      scrollableDropdownComp.onSelect(FUNDING_TYPE_OPTIONS[1]);
+
+      expect(organization.touched).toBeFalse();
     });
 
     it('should show the EU identifier as soon as EU is selected', () => {

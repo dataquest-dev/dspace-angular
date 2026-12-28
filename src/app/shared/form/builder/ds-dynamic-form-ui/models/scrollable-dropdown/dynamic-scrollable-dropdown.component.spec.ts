@@ -184,8 +184,10 @@ describe('Dynamic Dynamic Scrollable Dropdown component', () => {
 
         it('should keep the warning of the other field when its value is wrong', () => {
           size.setValue('12 GB');
+          dropdown.setValue('files');
           openMenu();
           expect(size.invalid && size.touched).toBeTrue();
+          expect(dropdown.touched).toBeFalse();
         });
 
         it('should not show empty fields as wrong', () => {
