@@ -161,6 +161,16 @@ describe('ItemVersionsRowElementVersionComponent', () => {
     expect(fixture.debugElement.query(By.css('.left-column a'))).toBeNull();
   });
 
+  it('should link an older version which is not in the archive any more', () => {
+    component.version = Object.assign(new Version(), version, {
+      item: createSuccessfulRemoteDataObject$(Object.assign(new Item(), item, {
+        isArchived: false, isWithdrawn: false, metadata: { 'dc.date.accessioned': [{ value: '2026-01-01' }] },
+      })),
+    });
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('.left-column a'))).toBeTruthy();
+  });
+
   it(`should displau an asterisk in the correct column for current version`, () => {
     const draft = fixture.debugElement.query(By.css(`.left-column`));
     expect(draft.nativeElement.textContent).toContain('*');
