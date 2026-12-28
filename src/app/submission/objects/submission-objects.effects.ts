@@ -264,7 +264,7 @@ export class SubmissionObjectEffects {
             }),
           );
         }),
-      )).pipe(
+      ), true).pipe(
         map((response: SubmissionObject[]) => {
           if (this.canDeposit(response)) {
             return new DepositSubmissionAction(action.payload.submissionId);

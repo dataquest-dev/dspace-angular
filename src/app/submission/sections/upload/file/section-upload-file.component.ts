@@ -314,11 +314,9 @@ export class SubmissionSectionUploadFileComponent implements OnChanges, OnInit, 
   protected deleteFile() {
     // The list of files may be drawn again before the answer comes, so do not unsubscribe with this component
     this.operationsService.inQueue(this.submissionId, () => {
-      const { fileIndex, isPrimary } = this.uploadService.getFileState(this.submissionId, this.sectionId, this.fileId);
+      const { fileIndex } = this.uploadService.getFileState(this.submissionId, this.sectionId, this.fileId);
+      // The server clears the primary file with it. A remove of the primary file here could clear one that was chosen in the meantime
       this.operationsBuilder.remove(this.pathCombiner.getPath(['files', fileIndex]));
-      if (isPrimary) {
-        this.operationsBuilder.remove(this.pathCombiner.getPath('primary'));
-      }
 
       return this.operationsService.jsonPatchByResourceID(
         this.submissionService.getSubmissionObjectLinkName(),
@@ -328,7 +326,7 @@ export class SubmissionSectionUploadFileComponent implements OnChanges, OnInit, 
         true);
     }).subscribe({
       next: () => {
-        if (this.isPrimary) {
+        if (this.uploadService.getFileState(this.submissionId, this.sectionId, this.fileId).isPrimary) {
           this.uploadService.updateFilePrimaryBitstream(this.submissionId, this.sectionId, null);
         }
         this.uploadService.removeUploadedFile(this.submissionId, this.sectionId, this.fileId);
