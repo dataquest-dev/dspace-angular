@@ -9,6 +9,7 @@ import {
   EventEmitter,
   HostListener,
   Input,
+  OnDestroy,
   OnInit,
   Output,
   ViewEncapsulation,
@@ -65,7 +66,7 @@ export const MAX_UPLOAD_FILE_SIZE_CFG_PROPERTY = 'spring.servlet.multipart.max-f
     TranslateModule,
   ],
 })
-export class UploaderComponent implements OnInit, AfterViewInit {
+export class UploaderComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /**
    * Header key to impersonate a user
@@ -287,6 +288,13 @@ export class UploaderComponent implements OnInit, AfterViewInit {
       this.announceProgress(progress);
       this.onProgress();
     };
+  }
+
+  ngOnDestroy(): void {
+    // Files that still wait for the size limit will not be sent any more
+    if (!this.uploader?.isUploading) {
+      this.onPendingChange?.(false);
+    }
   }
 
   /**
