@@ -1,6 +1,6 @@
 <div class="left-column">
   @if ((version.item | async)?.payload; as versionItem) {
-    @if ((versionItem.isArchived === false && !versionItem.isWithdrawn) || (workspaceId$ | async) || (workflowId$ | async)) {
+    @if ((versionItem.isArchived === false && !versionItem.hasMetadata('dc.date.accessioned')) || (workspaceId$ | async) || (workflowId$ | async)) {
       {{ versionItem.firstMetadataValue('dc.title') || versionItem.name || ('dso.name.untitled' | translate) }}
     } @else {
       <a [routerLink]="getVersionRoute(version.id)">{{ versionItem.firstMetadataValue('dc.title') || versionItem.name || ('dso.name.untitled' | translate) }}</a>
