@@ -21,8 +21,13 @@ import {
   OR_OPERATOR,
 } from '@ng-dynamic-forms/core';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subscription } from 'rxjs';
 import {
+  of,
+  Subscription,
+} from 'rxjs';
+import {
+  catchError,
+  defaultIfEmpty,
   filter,
   mergeMap,
   take,
@@ -421,9 +426,6 @@ implements OnInit, OnDestroy {
    * Save bitstream metadata
    */
   saveBitstreamData() {
-
-    const pathFragment = ['files', this.fileIndex];
-
     // validate form
     this.formService.validateAllFormFields(this.formRef.formGroup);
     const saveBitstreamDataSubscription = this.formService.isValid(this.formId).pipe(
@@ -431,7 +433,8 @@ implements OnInit, OnDestroy {
       filter((isValid) => isValid),
       mergeMap(() => this.formService.getFormData(this.formId)),
       take(1),
-      mergeMap((formData: any) => {
+      mergeMap((formData: any) => this.operationsService.inQueue(this.submissionId, () => {
+        const pathFragment = ['files', this.uploadService.getFileIndex(this.submissionId, this.sectionId, this.fileId)];
         this.uploadService.updatePrimaryBitstreamOperation(this.pathCombiner.getPath('primary'), this.isPrimary, formData.primary[0], this.fileId);
 
         // collect bitstream metadata
@@ -512,11 +515,15 @@ implements OnInit, OnDestroy {
           this.submissionService.getSubmissionObjectLinkName(),
           this.submissionId,
           this.pathCombiner.rootElement,
-          this.pathCombiner.subRootElement);
-      }),
+          this.pathCombiner.subRootElement,
+          true);
+      }).pipe(defaultIfEmpty(null))),
+      catchError(() => of(null)),
     ).subscribe((result: SubmissionObject[]) => {
-      const section = result[0].sections[this.sectionId];
+      this.isSaving = false;
+      const section = result?.[0]?.sections[this.sectionId];
       if (!section) {
+        this.submissionService.notifySaveError();
         return;
       }
       const uploadSection = (section as WorkspaceitemSectionUploadObject);
@@ -528,7 +535,6 @@ implements OnInit, OnDestroy {
         .forEach((key) => this.uploadService.updateFileData(
           this.submissionId, this.sectionId, this.fileId, uploadSection.files[key]),
         );
-      this.isSaving = false;
       this.activeModal.close();
     });
     this.subscriptions.push(saveBitstreamDataSubscription);

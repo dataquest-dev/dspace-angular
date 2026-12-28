@@ -5,6 +5,7 @@ import {
   distinctUntilChanged,
   filter,
   map,
+  take,
 } from 'rxjs/operators';
 import { JsonPatchOperationPathObject } from 'src/app/core/json-patch/builder/json-patch-operation-path-combiner';
 import { JsonPatchOperationsBuilder } from 'src/app/core/json-patch/builder/json-patch-operations-builder';
@@ -97,6 +98,23 @@ export class SectionUploadService {
     return this.store.select(submissionUploadedFilesFromIdSelector(submissionId, sectionId)).pipe(
       map((state) => state),
       distinctUntilChanged());
+  }
+
+  /**
+   * Return the current position of a file in the section. It changes when a file before it is deleted
+   *
+   * @param submissionId
+   *    The submission id
+   * @param sectionId
+   *    The section id
+   * @param fileUUID
+   *    The bitstream UUID
+   */
+  public getFileIndex(submissionId: string, sectionId: string, fileUUID: string): string {
+    let fileIndex: string;
+    this.getUploadedFileList(submissionId, sectionId).pipe(take(1))
+      .subscribe((files) => fileIndex = `${files.findIndex(({ uuid }) => uuid === fileUUID)}`);
+    return fileIndex;
   }
 
   /**

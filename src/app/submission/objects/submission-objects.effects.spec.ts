@@ -137,6 +137,8 @@ describe('SubmissionObjectEffects test suite', () => {
 
     submissionObjectEffects = TestBed.inject(SubmissionObjectEffects);
     store = TestBed.inject(Store as any);
+    const operationsService = new SubmissionJsonPatchOperationsService(null, store as any, null, null);
+    submissionJsonPatchOperationsServiceStub.inQueue = operationsService.inQueue.bind(operationsService);
   });
 
   describe('loadForm$', () => {

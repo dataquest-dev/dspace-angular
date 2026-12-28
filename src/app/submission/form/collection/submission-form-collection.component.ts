@@ -31,7 +31,7 @@ import { RemoteData } from '../../../core/data/remote-data';
 import { JsonPatchOperationPathCombiner } from '../../../core/json-patch/builder/json-patch-operation-path-combiner';
 import { JsonPatchOperationsBuilder } from '../../../core/json-patch/builder/json-patch-operations-builder';
 import { Collection } from '../../../core/shared/collection.model';
-import { getFirstSucceededRemoteDataPayload } from '../../../core/shared/operators';
+import { getFirstCompletedRemoteData } from '../../../core/shared/operators';
 import { SubmissionObject } from '../../../core/submission/models/submission-object.model';
 import { SubmissionJsonPatchOperationsService } from '../../../core/submission/submission-json-patch-operations.service';
 import { BtnDisabledDirective } from '../../../shared/btn-disabled.directive';
@@ -186,27 +186,38 @@ export class SubmissionFormCollectionComponent implements OnDestroy, OnChanges, 
    */
   onSelect(event) {
     this.processingChange$.next(true);
-    this.operationsBuilder.replace(this.pathCombiner.getPath(), event.collection.id, true);
-    this.subs.push(this.operationsService.jsonPatchByResourceID(
-      this.submissionService.getSubmissionObjectLinkName(),
-      this.submissionId,
-      'sections',
-      'collection').pipe(
-      mergeMap((submissionObject: SubmissionObject[]) => {
+    this.subs.push(this.operationsService.inQueue(this.submissionId, () => {
+      this.operationsBuilder.replace(this.pathCombiner.getPath(), event.collection.id, true);
+      return this.operationsService.jsonPatchByResourceID(
+        this.submissionService.getSubmissionObjectLinkName(),
+        this.submissionId,
+        'sections',
+        'collection',
+        true).pipe(
         // retrieve the full submission object with embeds
-        return this.submissionService.retrieveSubmission(submissionObject[0].id).pipe(
-          getFirstSucceededRemoteDataPayload(),
-        );
-      }),
-    ).subscribe((submissionObject: SubmissionObject) => {
-      this.selectedCollectionId = event.collection.id;
-      this.selectedCollectionName$ = of(event.collection.name);
-      this.collectionChange.emit(submissionObject);
-      this.submissionService.changeSubmissionCollection(this.submissionId, event.collection.id);
-      this.processingChange$.next(false);
-      this.cdr.detectChanges();
-    }),
-    );
+        mergeMap((submissionObject: SubmissionObject[]) => this.submissionService.retrieveSubmission(submissionObject[0].id)),
+        getFirstCompletedRemoteData(),
+        map((submissionRD: RemoteData<SubmissionObject>) => {
+          if (submissionRD.hasFailed) {
+            throw new Error(submissionRD.errorMessage);
+          }
+          return submissionRD.payload;
+        }),
+      );
+    }).subscribe({
+      next: (submissionObject: SubmissionObject) => {
+        this.selectedCollectionId = event.collection.id;
+        this.selectedCollectionName$ = of(event.collection.name);
+        this.collectionChange.emit(submissionObject);
+        this.submissionService.changeSubmissionCollection(this.submissionId, event.collection.id);
+        this.processingChange$.next(false);
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.submissionService.notifySaveError();
+        this.processingChange$.next(false);
+      },
+    }));
   }
 
   /**

@@ -10,7 +10,6 @@ import findKey from 'lodash/findKey';
 import isEqual from 'lodash/isEqual';
 import union from 'lodash/union';
 import {
-  AsyncSubject,
   from as observableFrom,
   Observable,
   of,
@@ -19,7 +18,6 @@ import {
   catchError,
   exhaustMap,
   filter,
-  finalize,
   groupBy,
   map,
   mergeMap,
@@ -31,7 +29,6 @@ import {
 
 import { environment } from '../../../environments/environment';
 import { RemoteData } from '../../core/data/remote-data';
-import { jsonPatchOperationsByResourceType } from '../../core/json-patch/selectors';
 import { Item } from '../../core/shared/item.model';
 import {
   getFirstCompletedRemoteData,
@@ -47,8 +44,6 @@ import { SubmissionJsonPatchOperationsService } from '../../core/submission/subm
 import { SubmissionObjectDataService } from '../../core/submission/submission-object-data.service';
 import { WorkspaceitemDataService } from '../../core/submission/workspaceitem-data.service';
 import {
-  hasNoValue,
-  hasValue,
   isEmpty,
   isNotEmpty,
   isNotUndefined,
@@ -168,7 +163,7 @@ export class SubmissionObjectEffects {
   saveSubmission$ = createEffect(() => this.actions$.pipe(
     ofType(SubmissionObjectActionTypes.SAVE_SUBMISSION_FORM),
     mergeMap((action: SaveSubmissionFormAction) => {
-      return this.inQueue(action.payload.submissionId, () => this.operationsService.jsonPatchByResourceType(
+      return this.operationsService.inQueue(action.payload.submissionId, () => this.operationsService.jsonPatchByResourceType(
         this.submissionService.getSubmissionObjectLinkName(),
         action.payload.submissionId,
         'sections')).pipe(
@@ -183,7 +178,7 @@ export class SubmissionObjectEffects {
   saveForLaterSubmission$ = createEffect(() => this.actions$.pipe(
     ofType(SubmissionObjectActionTypes.SAVE_FOR_LATER_SUBMISSION_FORM),
     mergeMap((action: SaveForLaterSubmissionFormAction) => {
-      return this.inQueue(action.payload.submissionId, () => this.operationsService.jsonPatchByResourceType(
+      return this.operationsService.inQueue(action.payload.submissionId, () => this.operationsService.jsonPatchByResourceType(
         this.submissionService.getSubmissionObjectLinkName(),
         action.payload.submissionId,
         'sections')).pipe(
@@ -225,7 +220,7 @@ export class SubmissionObjectEffects {
     ofType(SubmissionObjectActionTypes.SAVE_SUBMISSION_SECTION_FORM),
     tap((action: SaveSubmissionSectionFormAction) => this.lastSectionSave = action),
     mergeMap((action: SaveSubmissionSectionFormAction) => {
-      return this.inQueue(action.payload.submissionId, () => this.operationsService.jsonPatchByResourceID(
+      return this.operationsService.inQueue(action.payload.submissionId, () => this.operationsService.jsonPatchByResourceID(
         this.submissionService.getSubmissionObjectLinkName(),
         action.payload.submissionId,
         'sections',
@@ -264,7 +259,7 @@ export class SubmissionObjectEffects {
     groupBy((action: SaveAndDepositSubmissionAction) => action.payload.submissionId),
     // Another click on Deposit is ignored while the first one is in progress
     mergeMap((deposits$) => deposits$.pipe(exhaustMap((action: SaveAndDepositSubmissionAction) => {
-      return this.inQueue(action.payload.submissionId, () => this.submissionService.hasUnsavedModification().pipe(
+      return this.operationsService.inQueue(action.payload.submissionId, () => this.submissionService.hasUnsavedModification().pipe(
         take(1),
         mergeMap((hasUnsavedModification: boolean) => {
           if (hasUnsavedModification) {
@@ -406,11 +401,6 @@ export class SubmissionObjectEffects {
    */
   private skippedAnswer: SubmissionObject[] = null;
 
-  /**
-   * Emits when the last save in the queue is done, see {@link inQueue}
-   */
-  private lastInQueue$: Observable<any> = of(null);
-
   constructor(
     private actions$: Actions,
     private notificationsService: NotificationsService,
@@ -450,29 +440,6 @@ export class SubmissionObjectEffects {
    */
   private keepAnswer(submissionId: string, response: SubmissionObject[]) {
     this.skippedAnswer = this.lastSectionSave?.payload.submissionId === submissionId ? response ?? this.skippedAnswer : null;
-  }
-
-  /**
-   * Run a save when all the saves before it are done. A patch is not sent while another one is running,
-   * and two saves that wait only for the running patch would both send the same changes.
-   */
-  private inQueue<T>(submissionId: string, save: () => Observable<T>): Observable<T> {
-    const previousSave$ = this.lastInQueue$;
-    const done$ = new AsyncSubject<void>();
-    this.lastInQueue$ = done$;
-    return previousSave$.pipe(
-      switchMap(() => this.store$),
-      // Some patches, e.g. of a file, do not use this queue
-      filter((state) => hasNoValue(jsonPatchOperationsByResourceType('sections')(state)?.transactionStartTime)),
-      take(1),
-      // The user may have left this submission in the meantime. The changes that wait now belong to another one
-      filter((state) => hasValue(state.submission?.objects?.[submissionId])),
-      mergeMap(save),
-      finalize(() => {
-        done$.next();
-        done$.complete();
-      }),
-    );
   }
 
   /**

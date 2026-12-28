@@ -1,3 +1,5 @@
+import { Observable } from 'rxjs';
+
 import { SubmissionPatchRequest } from '../../core/data/request.models';
 
 export class SubmissionJsonPatchOperationsServiceStub {
@@ -7,5 +9,6 @@ export class SubmissionJsonPatchOperationsServiceStub {
   jsonPatchByResourceType = jasmine.createSpy('jsonPatchByResourceType');
   jsonPatchByResourceID = jasmine.createSpy('jsonPatchByResourceID');
   deletePendingJsonPatchOperations = jasmine.createSpy('deletePendingJsonPatchOperations');
+  inQueue = (submissionId: string, save: () => Observable<any>) => save();
 
 }

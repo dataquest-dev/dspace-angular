@@ -9,6 +9,7 @@ export function getMockSectionUploadService(): SubmissionFormsConfigDataService 
     updateFilePrimaryBitstream: jasmine.createSpy('updateFilePrimaryBitstream'),
     getUploadedFilesData: jasmine.createSpy('getUploadedFilesData'),
     getUploadedFileList: jasmine.createSpy('getUploadedFileList'),
+    getFileIndex: '0',
     getFileData: jasmine.createSpy('getFileData'),
     getDefaultPolicies: jasmine.createSpy('getDefaultPolicies'),
     addUploadedFile: jasmine.createSpy('addUploadedFile'),

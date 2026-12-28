@@ -312,23 +312,31 @@ export class SubmissionSectionUploadFileComponent implements OnChanges, OnInit, 
    * Delete bitstream from submission
    */
   protected deleteFile() {
-    this.operationsBuilder.remove(this.pathCombiner.getPath(['files', this.fileIndex]));
-    if (this.isPrimary) {
-      this.operationsBuilder.remove(this.pathCombiner.getPath('primary'));
-    }
+    this.subscriptions.push(this.operationsService.inQueue(this.submissionId, () => {
+      this.operationsBuilder.remove(this.pathCombiner.getPath(['files', this.uploadService.getFileIndex(this.submissionId, this.sectionId, this.fileId)]));
+      if (this.isPrimary) {
+        this.operationsBuilder.remove(this.pathCombiner.getPath('primary'));
+      }
 
-    this.subscriptions.push(this.operationsService.jsonPatchByResourceID(
-      this.submissionService.getSubmissionObjectLinkName(),
-      this.submissionId,
-      this.pathCombiner.rootElement,
-      this.pathCombiner.subRootElement)
-      .subscribe(() => {
+      return this.operationsService.jsonPatchByResourceID(
+        this.submissionService.getSubmissionObjectLinkName(),
+        this.submissionId,
+        this.pathCombiner.rootElement,
+        this.pathCombiner.subRootElement,
+        true);
+    }).subscribe({
+      next: () => {
         if (this.isPrimary) {
           this.uploadService.updateFilePrimaryBitstream(this.submissionId, this.sectionId, null);
         }
         this.uploadService.removeUploadedFile(this.submissionId, this.sectionId, this.fileId);
         this.processingDelete$.next(false);
-      }));
+      },
+      error: () => {
+        this.submissionService.notifySaveError();
+        this.processingDelete$.next(false);
+      },
+    }));
   }
 
 }

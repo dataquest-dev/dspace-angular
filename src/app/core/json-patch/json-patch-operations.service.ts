@@ -59,10 +59,12 @@ export abstract class JsonPatchOperationsService<ResponseDefinitionDomain, Patch
    *    The resource type value
    * @param resourceId
    *    The resource id value
+   * @param dropIfRefused
+   *    True to forget the operations that the server refused, false to send them again with the next patch
    * @return Observable<ResponseDefinitionDomain>
    *    observable of response
    */
-  protected submitJsonPatchOperations(hrefObs: Observable<string>, resourceType: string, resourceId?: string): Observable<ResponseDefinitionDomain> {
+  protected submitJsonPatchOperations(hrefObs: Observable<string>, resourceType: string, resourceId?: string, dropIfRefused = false): Observable<ResponseDefinitionDomain> {
     const requestId = this.requestService.generateRequestId();
     let startTransactionTime = null;
     const [patchRequest$, emptyRequest$] = partition((request: PatchRequestDefinition) => isNotEmpty(request.body))(hrefObs.pipe(
@@ -111,7 +113,9 @@ export abstract class JsonPatchOperationsService<ResponseDefinitionDomain, Patch
             find((rd: RemoteData<any>) => startTransactionTime < rd.timeCompleted),
             map((rd: RemoteData<any>) => {
               if (rd.hasFailed) {
-                this.store.dispatch(new RollbacktPatchOperationsAction(resourceType, resourceId));
+                this.store.dispatch(dropIfRefused
+                  ? new CommitPatchOperationsAction(resourceType, resourceId)
+                  : new RollbacktPatchOperationsAction(resourceType, resourceId));
                 throw new Error(rd.errorMessage);
               } else if (hasValue(rd.payload) && isNotEmpty(rd.payload.dataDefinition)) {
                 this.store.dispatch(new CommitPatchOperationsAction(resourceType, resourceId));
@@ -206,15 +210,17 @@ export abstract class JsonPatchOperationsService<ResponseDefinitionDomain, Patch
    *    The resource type value
    * @param resourceId
    *    The resource id value
+   * @param dropIfRefused
+   *    True to forget the operations that the server refused, false to send them again with the next patch
    * @return Observable<ResponseDefinitionDomain>
    *    observable of response
    */
-  public jsonPatchByResourceID(linkPath: string, scopeId: string, resourceType: string, resourceId: string): Observable<ResponseDefinitionDomain> {
+  public jsonPatchByResourceID(linkPath: string, scopeId: string, resourceType: string, resourceId: string, dropIfRefused = false): Observable<ResponseDefinitionDomain> {
     const hrefObs = this.halService.getEndpoint(linkPath).pipe(
       filter((href: string) => isNotEmpty(href)),
       distinctUntilChanged(),
       map((endpointURL: string) => this.getEndpointByIDHref(endpointURL, scopeId)));
 
-    return this.submitJsonPatchOperations(hrefObs, resourceType, resourceId);
+    return this.submitJsonPatchOperations(hrefObs, resourceType, resourceId, dropIfRefused);
   }
 }

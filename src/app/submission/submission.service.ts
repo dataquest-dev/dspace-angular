@@ -588,6 +588,13 @@ export class SubmissionService {
   }
 
   /**
+   * Show a notification that a change could not be saved
+   */
+  notifySaveError() {
+    this.notificationsService.error(null, this.translate.get('submission.sections.general.save_error_notice'));
+  }
+
+  /**
    * Redirect to MyDspace page
    */
   redirectToMyDSpace() {

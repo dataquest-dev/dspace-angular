@@ -255,7 +255,8 @@ describe('SubmissionSectionUploadFileComponent', () => {
         'workspaceitems',
         submissionId,
         pathCombiner.rootElement,
-        pathCombiner.subRootElement);
+        pathCombiner.subRootElement,
+        true);
     });
 
     it('should open edit modal when edit button is clicked', () => {

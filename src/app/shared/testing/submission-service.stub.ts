@@ -27,6 +27,7 @@ export class SubmissionServiceStub {
   isSectionHidden = jasmine.createSpy('isSectionHidden');
   isSubmissionLoading = jasmine.createSpy('isSubmissionLoading');
   notifyNewSection = jasmine.createSpy('notifyNewSection');
+  notifySaveError = jasmine.createSpy('notifySaveError');
   redirectToMyDSpace = jasmine.createSpy('redirectToMyDSpace');
   resetAllSubmissionObjects = jasmine.createSpy('resetAllSubmissionObjects');
   resetSubmissionObject = jasmine.createSpy('resetSubmissionObject');
