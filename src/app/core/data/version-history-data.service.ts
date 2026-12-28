@@ -27,6 +27,7 @@ import {
 import { RemoteDataBuildService } from '../cache/builders/remote-data-build.service';
 import { ObjectCacheService } from '../cache/object-cache.service';
 import { HttpOptions } from '../dspace-rest/dspace-rest.service';
+import { isDraftItem } from '../shared/clarin/draft-item';
 import { HALEndpointService } from '../shared/hal-endpoint.service';
 import { Item } from '../shared/item.model';
 import {
@@ -153,7 +154,7 @@ export class VersionHistoryDataService extends IdentifiableDataService<VersionHi
       filter((versions) => versions.page.length > 0),
       switchMap(({ page: [newest, previous] }) => hasNoValue(previous) ? of(newest) : newest.item.pipe(
         getFirstCompletedRemoteData(),
-        map(({ payload: item }) => item?.isArchived === false && !item.isWithdrawn ? previous : newest),
+        map(({ payload: item }) => isDraftItem(item) ? previous : newest),
       )),
     );
 

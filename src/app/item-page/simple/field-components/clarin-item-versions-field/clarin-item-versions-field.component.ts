@@ -26,6 +26,7 @@ import {
 
 import { MAX_PAGE_SIZE } from '../../../../core/data/find-list-options.model';
 import { RemoteData } from '../../../../core/data/remote-data';
+import { isDraftItem } from '../../../../core/shared/clarin/draft-item';
 import { Item } from '../../../../core/shared/item.model';
 import {
   getFirstCompletedRemoteData,
@@ -94,6 +95,8 @@ export class ClarinItemVersionsFieldComponent extends ItemVersionsComponent impl
    * Icon name for the clarin field
    */
   @Input() iconName?: string;
+
+  protected readonly isDraftItem = isDraftItem;
 
   /**
    * Toggle state for version history display
