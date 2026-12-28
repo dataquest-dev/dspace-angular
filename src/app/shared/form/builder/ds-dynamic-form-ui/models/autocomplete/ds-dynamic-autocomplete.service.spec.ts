@@ -14,6 +14,11 @@ describe('DsDynamicAutocompleteService', () => {
       expect(DsDynamicAutocompleteService.prettifySponsorSuggestion('<b>1</b>', 'A & <img src="x">', translateService))
         .toEqual('<b>Label: </b>&lt;b&gt;1&lt;/b&gt;<br><b>Label: </b>A &amp; &lt;img src=&quot;x&quot;&gt;');
     });
+
+    it('should show only the part that is filled in', () => {
+      expect(DsDynamicAutocompleteService.prettifySponsorSuggestion('', 'Name', translateService)).toEqual('<b>Label: </b>Name');
+      expect(DsDynamicAutocompleteService.prettifySponsorSuggestion('Code', undefined, translateService)).toEqual('<b>Label: </b>Code');
+    });
   });
 
   describe('pretifyLanguageSuggestion', () => {
