@@ -158,6 +158,26 @@ describe('ProcessFormComponent', () => {
       expect(component.parameters).toBeUndefined();
     });
 
+    it('should not send a file of the script that was selected before', () => {
+      component.parameters = [Object.assign(new ProcessParameter(), { name: '-f', value: new File([''], 'first.csv') })];
+      component.submitForm({ controls: {} } as any);
+
+      emitSelect();
+      component.submitForm({ controls: {} } as any);
+
+      expect(scriptService.invoke.calls.mostRecent().args).toEqual([otherScript.id, [], []]);
+    });
+
+    it('should clear the message about the missing parameters of the script that was selected before', () => {
+      component.selectedScript = Object.assign(new Script(), { id: 'first-script', parameters: [Object.assign(new ScriptParameter(), { name: '-i', mandatory: true })] });
+      component.submitForm({ controls: {} } as any);
+      expect(component.missingParameters).toEqual(['-i']);
+
+      emitSelect();
+
+      expect(component.missingParameters).toEqual([]);
+    });
+
     it('should clear the parameters of the script that was selected before through updateScript', () => {
       component.updateScript(otherScript);
 
