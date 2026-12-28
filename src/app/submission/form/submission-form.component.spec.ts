@@ -1,3 +1,4 @@
+import { HttpXsrfTokenExtractor } from '@angular/common/http';
 import {
   ChangeDetectorRef,
   Component,
@@ -9,6 +10,7 @@ import {
   TestBed,
   waitForAsync,
 } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   cold,
@@ -18,9 +20,18 @@ import { of } from 'rxjs';
 import { TestScheduler } from 'rxjs/testing';
 
 import { AuthService } from '../../core/auth/auth.service';
+import { ConfigurationDataService } from '../../core/data/configuration-data.service';
+import { CookieService } from '../../core/services/cookie.service';
 import { HALEndpointService } from '../../core/shared/hal-endpoint.service';
 import { Item } from '../../core/shared/item.model';
+import { SubmissionJsonPatchOperationsService } from '../../core/submission/submission-json-patch-operations.service';
+import { SubmissionRestService } from '../../core/submission/submission-rest.service';
+import { SubmissionScopeType } from '../../core/submission/submission-scope-type';
+import { LiveRegionService } from '../../shared/live-region/live-region.service';
+import { getLiveRegionServiceStub } from '../../shared/live-region/live-region.service.stub';
 import { ThemedLoadingComponent } from '../../shared/loading/themed-loading.component';
+import { CookieServiceMock } from '../../shared/mocks/cookie.service.mock';
+import { HttpXsrfTokenExtractorMock } from '../../shared/mocks/http-xsrf-token-extractor.mock';
 import {
   mockSectionsData,
   mockSectionsList,
@@ -31,10 +42,18 @@ import {
   mockSubmissionSelfUrl,
   mockSubmissionState,
 } from '../../shared/mocks/submission.mock';
+import { getMockThemeService } from '../../shared/mocks/theme-service.mock';
+import { NotificationsService } from '../../shared/notifications/notifications.service';
 import { AuthServiceStub } from '../../shared/testing/auth-service.stub';
+import { ConfigurationDataServiceStub } from '../../shared/testing/configuration-data.service.stub';
 import { HALEndpointServiceStub } from '../../shared/testing/hal-endpoint-service.stub';
+import { NotificationsServiceStub } from '../../shared/testing/notifications-service.stub';
+import { SubmissionJsonPatchOperationsServiceStub } from '../../shared/testing/submission-json-patch-operations-service.stub';
+import { SubmissionRestServiceStub } from '../../shared/testing/submission-rest-service.stub';
 import { SubmissionServiceStub } from '../../shared/testing/submission-service.stub';
 import { createTestComponent } from '../../shared/testing/utils.test';
+import { ThemeService } from '../../shared/theme-support/theme.service';
+import { UploaderComponent } from '../../shared/upload/uploader/uploader.component';
 import { ThemedSubmissionSectionContainerComponent } from '../sections/container/themed-section-container.component';
 import { SectionsService } from '../sections/sections.service';
 import { VisibilityType } from '../sections/visibility-type';
@@ -267,6 +286,139 @@ describe('SubmissionFormComponent', () => {
       done();
     });
 
+  });
+});
+
+describe('SubmissionFormComponent with an upload', () => {
+  let fixture: ComponentFixture<SubmissionFormComponent>;
+  let requests: any[];
+
+  beforeEach(async () => {
+    requests = [];
+    spyOn(window as any, 'XMLHttpRequest').and.callFake(function () {
+      const request: any = {
+        upload: {},
+        open: () => null,
+        send: () => null,
+        setRequestHeader: () => null,
+        getAllResponseHeaders: () => '',
+        abort: () => request.onabort(),
+      };
+      requests.push(request);
+      return request;
+    });
+    const submissionService = Object.assign(new SubmissionServiceStub(), {
+      getSubmissionObject: () => of({ isLoading: false }),
+      getSubmissionSections: () => of([]),
+      getSubmissionObjectLinkName: () => 'workspaceitems',
+      getSubmissionScope: () => SubmissionScopeType.WorkspaceItem,
+      getSubmissionStatus: () => of(true),
+      getSubmissionSaveProcessingStatus: () => of(false),
+      getSubmissionDepositProcessingStatus: () => of(false),
+      hasUnsavedModification: () => of(false),
+    });
+    const operationsService = new SubmissionJsonPatchOperationsServiceStub();
+    operationsService.jsonPatchByResourceType.and.returnValue(of([]));
+
+    TestBed.configureTestingModule({
+      imports: [
+        SubmissionFormComponent,
+        TranslateModule.forRoot(),
+      ],
+      providers: [
+        { provide: AuthService, useClass: AuthServiceStub },
+        { provide: HALEndpointService, useValue: new HALEndpointServiceStub('workspaceitems') },
+        { provide: SubmissionService, useValue: submissionService },
+        { provide: SubmissionRestService, useClass: SubmissionRestServiceStub },
+        { provide: SubmissionJsonPatchOperationsService, useValue: operationsService },
+        { provide: SectionsService, useValue: { isSectionTypeAvailable: () => of(true) } },
+        { provide: NotificationsService, useClass: NotificationsServiceStub },
+        { provide: ThemeService, useValue: getMockThemeService() },
+        { provide: HttpXsrfTokenExtractor, useValue: new HttpXsrfTokenExtractorMock('mock-token') },
+        { provide: CookieService, useValue: new CookieServiceMock() },
+        { provide: LiveRegionService, useValue: getLiveRegionServiceStub() },
+        { provide: ConfigurationDataService, useClass: ConfigurationDataServiceStub },
+      ],
+    }).overrideComponent(SubmissionFormComponent, {
+      remove: { imports: [ThemedLoadingComponent, SubmissionFormSectionAddComponent] },
+    });
+
+    fixture = TestBed.createComponent(SubmissionFormComponent);
+    Object.assign(fixture.componentInstance, {
+      collectionId: mockSubmissionCollectionId,
+      submissionId: mockSubmissionId,
+      submissionDefinition: mockSubmissionDefinition,
+      selfUrl: mockSubmissionSelfUrl,
+      item: new Item(),
+    });
+    fixture.componentInstance.ngOnChanges({
+      collectionId: new SimpleChange(null, mockSubmissionCollectionId, true),
+      submissionId: new SimpleChange(null, mockSubmissionId, true),
+    });
+    // The uploader and the footer are themed, so they are loaded lazily
+    while (!fixture.debugElement.query(By.css('#deposit')) || !fixture.debugElement.query(By.directive(UploaderComponent))) {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    fixture.detectChanges();
+  });
+
+  function addFiles(...names: string[]): void {
+    const uploader = fixture.debugElement.query(By.directive(UploaderComponent)).componentInstance.uploader;
+    uploader.addToQueue(names.map((name) => new File(['data'], name)));
+    fixture.detectChanges();
+  }
+
+  function answer(request: any, status: number, response: string): void {
+    Object.assign(request, { status, response }).onload();
+    fixture.detectChanges();
+  }
+
+  function depositDisabled(): string {
+    return fixture.debugElement.query(By.css('#deposit')).nativeElement.getAttribute('aria-disabled');
+  }
+
+  it('should disable deposit until the last file is uploaded', () => {
+    expect(depositDisabled()).withContext('before the upload').toBe('false');
+
+    addFiles('first.txt', 'second.txt');
+    expect(depositDisabled()).withContext('first file').toBe('true');
+
+    answer(requests[0], 201, '{}');
+    expect(depositDisabled()).withContext('second file').toBe('true');
+
+    answer(requests[1], 201, '{}');
+    expect(depositDisabled()).withContext('after the upload').toBe('false');
+  });
+
+  it('should enable deposit again when the upload fails', () => {
+    addFiles('first.txt');
+    expect(depositDisabled()).withContext('during the upload').toBe('true');
+
+    answer(requests[0], 500, '{"status":500}');
+    expect(depositDisabled()).withContext('after the failure').toBe('false');
+  });
+
+  it('should enable deposit again when all files are cancelled', () => {
+    addFiles('first.txt', 'second.txt', 'third.txt');
+    expect(depositDisabled()).withContext('during the upload').toBe('true');
+
+    fixture.debugElement.query(By.css('ds-uploader .btn-danger')).nativeElement.click();
+    fixture.detectChanges();
+
+    expect(depositDisabled()).withContext('after the cancel').toBe('false');
+    expect(requests.length).withContext('started uploads').toBe(1);
+  });
+
+  it('should upload the next file after a failure with an answer that is not JSON', () => {
+    addFiles('first.txt', 'second.txt');
+    expect(depositDisabled()).withContext('during the upload').toBe('true');
+
+    answer(requests[0], 502, '<html>Bad Gateway</html>');
+    expect(requests.length).withContext('started uploads').toBe(2);
+
+    answer(requests[1], 201, '{}');
+    expect(depositDisabled()).withContext('after the upload').toBe('false');
   });
 });
 

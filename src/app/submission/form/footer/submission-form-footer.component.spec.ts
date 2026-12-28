@@ -243,6 +243,33 @@ describe('SubmissionFormFooterComponent', () => {
       expect(depositBtn.nativeElement.classList.contains('disabled')).toBeFalse();
     });
 
+    it('should not save on a click on the disabled save button', () => {
+      comp.hasUnsavedModification = of(false);
+      fixture.detectChanges();
+      submissionServiceStub.dispatchSave.calls.reset();
+
+      fixture.debugElement.query(By.css('#save')).nativeElement.click();
+
+      expect(submissionServiceStub.dispatchSave).not.toHaveBeenCalled();
+    });
+
+    it('should let the mouse reach the disabled save button, so one click both leaves a field and saves it', () => {
+      const globalStyle = document.createElement('style');
+      globalStyle.textContent = '.disabled { pointer-events: none; }';
+      document.head.appendChild(globalStyle);
+      comp.showDepositAndDiscard = of(true);
+      comp.hasUnsavedModification = of(false);
+      comp.processingSaveStatus = of(true);
+      fixture.detectChanges();
+      const pointerEvents = (id: string) => getComputedStyle(fixture.debugElement.query(By.css(id)).nativeElement).pointerEvents;
+
+      const [save, deposit] = [pointerEvents('#save'), pointerEvents('#deposit')];
+      globalStyle.remove();
+
+      expect(save).toBe('auto');
+      expect(deposit).toBe('none');
+    });
+
     it('should disable save button when all modifications had been saved', () => {
       comp.hasUnsavedModification = of(false);
       fixture.detectChanges();
