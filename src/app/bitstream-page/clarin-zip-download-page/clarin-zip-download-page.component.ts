@@ -44,7 +44,10 @@ import { Bitstream } from '../../core/shared/bitstream.model';
 import { FileService } from '../../core/shared/file.service';
 import { HALEndpointService } from '../../core/shared/hal-endpoint.service';
 import { Item } from '../../core/shared/item.model';
-import { getFirstCompletedRemoteData } from '../../core/shared/operators';
+import {
+  getFirstCompletedRemoteData,
+  getRemoteDataPayload,
+} from '../../core/shared/operators';
 import {
   hasValue,
   isUndefined,
@@ -124,6 +127,10 @@ export class ClarinZipDownloadPageComponent extends ClarinBitstreamDownloadPageC
         }
       });
     });
+  }
+
+  protected getItem(): Observable<Item> {
+    return this.itemRD$.pipe(getFirstCompletedRemoteData(), getRemoteDataPayload());
   }
 
   /**

@@ -79,6 +79,7 @@ import { ClarinSafeHtmlPipe } from '../../shared/utils/clarin-safehtml.pipe';
 import { followLink } from '../../shared/utils/follow-link-config.model';
 import { VarDirective } from '../../shared/utils/var.directive';
 import { MatomoService } from '../../statistics/matomo.service';
+import { DownloadReturnService } from '../download-return.service';
 
 /**
  * The component shows the user's filled in user metadata and the user can fill in other required user metadata.
@@ -183,6 +184,7 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
   isLoading: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
 
   private matomoService = inject(MatomoService);
+  private downloadReturnService = inject(DownloadReturnService);
 
   constructor(
     protected clarinLicenseResourceMappingService: ClarinLicenseResourceMappingService,
@@ -330,9 +332,10 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
   private async redirectToDownload(downloadToken?: string): Promise<void> {
     try {
       // the page of an item downloads all files when it gets the token
-      const fileLink = this.isDownloadingZIP()
-        ? this.hardRedirectService.getCurrentRoute().split('?')[0]
-        : await this.getFileLink();
+      const zipLink = this.isDownloadingZIP() ? this.hardRedirectService.getCurrentRoute().split('?')[0] : undefined;
+      // The link of a file expires in seconds, so the page is left before the link is requested
+      await firstValueFrom(this.downloadReturnService.leaveDownloadPage(this.item$));
+      const fileLink = zipLink ?? await this.getFileLink();
 
       const params: string[] = [];
       if (downloadToken) {
@@ -344,7 +347,7 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
       // Determine whether the URL already contains query parameters
       const separator = fileLink.includes('?') ? '&' : '?';
       const redirectUrl = isEmpty(params) ? fileLink : fileLink + separator + params.join('&');
-      this.hardRedirectService.redirect(await firstValueFrom(this.matomoService.appendVisitorIdToDownload(redirectUrl)));
+      this.downloadReturnService.openFile(await firstValueFrom(this.matomoService.appendVisitorIdToDownload(redirectUrl)));
     } catch (error) {
       this.notificationsService.error(this.translateService.instant('clarin-license-agreement-page.download-error'));
     }

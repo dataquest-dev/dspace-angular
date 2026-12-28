@@ -1,8 +1,12 @@
-import { AsyncPipe } from '@angular/common';
+import {
+  AsyncPipe,
+  isPlatformServer,
+} from '@angular/common';
 import {
   Component,
   inject,
   OnInit,
+  PLATFORM_ID,
 } from '@angular/core';
 import {
   ActivatedRoute,
@@ -13,11 +17,13 @@ import isEqual from 'lodash/isEqual';
 import {
   BehaviorSubject,
   combineLatest as observableCombineLatest,
+  EMPTY,
   Observable,
   of,
 } from 'rxjs';
 import {
   filter,
+  find,
   map,
   switchMap,
   take,
@@ -39,6 +45,7 @@ import { GetRequest } from '../../core/data/request.models';
 import { RequestService } from '../../core/data/request.service';
 import { HardRedirectService } from '../../core/services/hard-redirect.service';
 import { Bitstream } from '../../core/shared/bitstream.model';
+import { Bundle } from '../../core/shared/bundle.model';
 import { AuthrnBitstream } from '../../core/shared/clarin/bitstream-authorization.model';
 import {
   AUTHORIZATION_DENIED_EXCEPTION,
@@ -48,7 +55,11 @@ import {
 } from '../../core/shared/clarin/constants';
 import { FileService } from '../../core/shared/file.service';
 import { HALEndpointService } from '../../core/shared/hal-endpoint.service';
-import { getRemoteDataPayload } from '../../core/shared/operators';
+import { Item } from '../../core/shared/item.model';
+import {
+  getFirstCompletedRemoteData,
+  getRemoteDataPayload,
+} from '../../core/shared/operators';
 import {
   hasValue,
   isEmpty,
@@ -59,6 +70,7 @@ import { MatomoService } from '../../statistics/matomo.service';
 import { ClarinBitstreamAuthorizationDeniedComponent } from '../clarin-bitstream-authorization-denied/clarin-bitstream-authorization-denied.component';
 import { ClarinBitstreamTokenExpiredComponent } from '../clarin-bitstream-token-expired/clarin-bitstream-token-expired.component';
 import { ClarinLicenseAgreementPageComponent } from '../clarin-license-agreement-page/clarin-license-agreement-page.component';
+import { DownloadReturnService } from '../download-return.service';
 
 /**
  * `/<BITSTREAM_UUID>/download` page
@@ -89,6 +101,8 @@ export class ClarinBitstreamDownloadPageComponent implements OnInit {
   accessToken: string;
 
   private matomoService = inject(MatomoService);
+  private downloadReturnService = inject(DownloadReturnService);
+  private platformId = inject(PLATFORM_ID);
 
   constructor(
     protected route: ActivatedRoute,
@@ -138,7 +152,9 @@ export class ClarinBitstreamDownloadPageComponent implements OnInit {
       switchMap(([clarinIsAuthorized, isAuthorized, isLoggedIn, bitstream]: [RemoteData<any>, boolean, boolean, Bitstream]) => {
         const isAuthorizedByClarin = this.processClarinAuthorization(clarinIsAuthorized);
         if (isAuthorizedByClarin && (isAuthorized || isNotEmpty(this.accessToken)) && isLoggedIn) {
-          return this.fileService.retrieveFileDownloadLink(bitstream._links.content.href).pipe(
+          // The link expires in seconds, so the page is left before the link is requested
+          return this.leavePage(bitstream).pipe(
+            switchMap(() => this.fileService.retrieveFileDownloadLink(bitstream._links.content.href)),
             filter((fileLink) => hasValue(fileLink)),
             take(1),
             map((fileLink) => {
@@ -171,7 +187,9 @@ export class ClarinBitstreamDownloadPageComponent implements OnInit {
         this.downloadStatus.next(RequestEntryState.Success);
         // Server-side too, so crawlers get a 302. Logged-in users keep the client-side
         // redirect: a server 302 right after login left the browser on the login page.
-        this.matomoService.appendVisitorIdToDownload(bitstreamURL).subscribe((url: string) => this.hardRedirectService.redirect(url));
+        this.leavePage(bitstream).pipe(
+          switchMap(() => this.matomoService.appendVisitorIdToDownload(bitstreamURL)),
+        ).subscribe((url: string) => this.downloadReturnService.openFile(url));
       } else if (!(isAuthorized || isAuthorizedByClarin) && isLoggedIn &&
         this.downloadStatus.value === (RequestEntryState.Error as string)) {
         // this.downloadStatus is `ERROR` - no CLARIN exception is thrown up
@@ -209,10 +227,37 @@ export class ClarinBitstreamDownloadPageComponent implements OnInit {
   }
 
   /**
+   * Returns the user to the page before the download. Emits when the download may start.
+   */
+  private leavePage(bitstream: Bitstream): Observable<unknown> {
+    if (isPlatformServer(this.platformId)) {
+      return of(true);
+    }
+    if (this.downloadReturnService.isOpenedFromHistory()) {
+      return this.downloadReturnService.openItem(this.getItem(bitstream)).pipe(switchMap(() => EMPTY));
+    }
+    return this.downloadReturnService.leaveDownloadPage(this.getItem(bitstream));
+  }
+
+  /**
+   * The item of the downloaded file.
+   */
+  protected getItem(bitstream: Bitstream): Observable<Item> {
+    return bitstream.bundle?.pipe(
+      getFirstCompletedRemoteData(),
+      switchMap((bundleRD: RemoteData<Bundle>) => bundleRD.payload?.item ?? of(undefined)),
+      find((itemRD: RemoteData<Item>) => !itemRD?.isLoading),
+      map((itemRD: RemoteData<Item>) => itemRD?.payload),
+    ) ?? of(undefined);
+  }
+
+  /**
    * Starts the download.
    */
   redirectToContent(url: string) {
-    window.location.replace(url);
+    if (!isPlatformServer(this.platformId)) {
+      this.downloadReturnService.openFile(url);
+    }
   }
 
   /**
