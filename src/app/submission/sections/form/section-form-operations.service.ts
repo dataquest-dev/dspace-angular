@@ -64,17 +64,20 @@ export class SectionFormOperationsService {
    *    the [[FormFieldPreviousValueObject]] for the specified operation
    * @param hasStoredValue
    *    representing if field value related to the specified operation has stored value
+   * @param storedRows
+   *    the indexes of the form rows that have a value on the server, updated after a change of a row
    */
   public dispatchOperationsFromEvent(pathCombiner: JsonPatchOperationPathCombiner,
     event: DynamicFormControlEvent,
     previousValue: FormFieldPreviousValueObject,
-    hasStoredValue: boolean): void {
+    hasStoredValue: boolean,
+    storedRows: Set<number> = new Set()): void {
     switch (event.type) {
       case 'remove':
         this.dispatchOperationsFromRemoveEvent(pathCombiner, event, previousValue);
         break;
       case 'change':
-        this.dispatchOperationsFromChangeEvent(pathCombiner, event, previousValue, hasStoredValue);
+        this.dispatchOperationsFromChangeEvent(pathCombiner, event, previousValue, hasStoredValue, storedRows);
         break;
       case 'move':
         this.dispatchOperationsFromMoveEvent(pathCombiner, event, previousValue);
@@ -367,11 +370,14 @@ export class SectionFormOperationsService {
    *    the [[FormFieldPreviousValueObject]] for the specified operation
    * @param hasStoredValue
    *    representing if field value related to the specified operation has stored value
+   * @param storedRows
+   *    the indexes of the form rows that have a value on the server, updated after a change of a row
    */
   protected dispatchOperationsFromChangeEvent(pathCombiner: JsonPatchOperationPathCombiner,
     event: DynamicFormControlEvent,
     previousValue: FormFieldPreviousValueObject,
-    hasStoredValue: boolean): void {
+    hasStoredValue: boolean,
+    storedRows: Set<number> = new Set()): void {
 
     if (event.context && event.context instanceof DynamicFormArrayGroupModel) {
       // Model is a DynamicRowArrayModel
@@ -395,6 +401,10 @@ export class SectionFormOperationsService {
       this.operationsBuilder.add(
         pathCombiner.getPath(segmentedPath),
         value, true);
+    } else if (this.isPartOfArrayOfGroup(event.model)) {
+      // It's a row of a field with several inputs
+      this.dispatchOperationsFromRowChange(pathCombiner, event, storedRows);
+      previousValue.delete();
     } else if (previousValue.isPathEqual(this.formBuilder.getPath(event.model)) || (hasStoredValue && isNotEmpty(previousValue.value)) ) {
       // Here model has a previous value changed or stored in the server
       if (hasValue(event.$event) && hasValue(event.$event.previousIndex)) {
@@ -442,6 +452,44 @@ export class SectionFormOperationsService {
           value);
       }
     }
+  }
+
+  /**
+   * Handle a change of one row of a repeatable field with several inputs, e.g. a person.
+   * An emptied row has no value on the server, so the place of a value there can be lower than its row in the form.
+   *
+   * @param pathCombiner
+   *    the [[JsonPatchOperationPathCombiner]] object for the specified operation
+   * @param event
+   *    the [[DynamicFormControlEvent]] for the specified operation
+   * @param storedRows
+   *    the indexes of the form rows that have a value on the server, updated by this method
+   */
+  private dispatchOperationsFromRowChange(pathCombiner: JsonPatchOperationPathCombiner,
+    event: DynamicFormControlEvent,
+    storedRows: Set<number>): void {
+    const index = this.getArrayIndexFromEvent(event);
+    const value = this.getFieldValueFromChangeEvent(event);
+    const fieldPath = this.getFieldPathSegmentedFromChangeEvent(event);
+    const place = Array.from(storedRows).filter((storedIndex) => storedIndex < index).length;
+    const placePath = pathCombiner.getPath(`${fieldPath}/${place}`);
+
+    if (!value?.hasValue()) {
+      if (storedRows.delete(index)) {
+        this.operationsBuilder.remove(placePath);
+      }
+      return;
+    }
+
+    if (storedRows.has(index)) {
+      this.operationsBuilder.replace(placePath, value);
+    } else if (storedRows.size === 0) {
+      // The first value of a field must initialize the whole list
+      this.operationsBuilder.add(pathCombiner.getPath(fieldPath), value, true);
+    } else {
+      this.operationsBuilder.add(placePath, value);
+    }
+    storedRows.add(index);
   }
 
   /**
