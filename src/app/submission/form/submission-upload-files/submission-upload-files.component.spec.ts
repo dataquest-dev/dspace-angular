@@ -157,6 +157,29 @@ describe('SubmissionUploadFilesComponent Component', () => {
       expect(compAsAny.uploadEnabled).toBeObservable(expected);
     });
 
+    describe('before an upload', () => {
+      const saveChanges = submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType;
+
+      beforeEach(() => {
+        saveChanges.calls.reset();
+        saveChanges.and.returnValue(of([]));
+      });
+
+      it('should save the changes of the submission', () => {
+        comp.onBeforeUpload();
+
+        expect(saveChanges).toHaveBeenCalledOnceWith(submissionServiceStub.getSubmissionObjectLinkName(), submissionId, 'sections');
+      });
+
+      it('should not save the changes of the next submission when the form is already closed', () => {
+        fixture.destroy();
+
+        comp.onBeforeUpload();
+
+        expect(saveChanges).not.toHaveBeenCalled();
+      });
+    });
+
     describe('on upload complete', () => {
       beforeEach(() => {
         sectionsServiceStub.isSectionType.and.callFake((_, sectionId, __) => of(sectionId === 'upload'));

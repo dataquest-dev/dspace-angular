@@ -95,9 +95,19 @@ export class SubmissionUploadFilesComponent implements OnChanges, OnDestroy {
   private uploadEnabled: Observable<boolean> = of(false);
 
   /**
+   * True when the form is closed. Its remaining files are still uploaded
+   * @type {boolean}
+   */
+  private isClosed = false;
+
+  /**
    * Save submission before to upload a file
    */
   public onBeforeUpload = () => {
+    if (this.isClosed) {
+      // The unsaved changes belong to the submission that is open now
+      return;
+    }
     const sub: Subscription = this.operationsService.jsonPatchByResourceType(
       this.submissionService.getSubmissionObjectLinkName(),
       this.submissionId,
@@ -227,6 +237,7 @@ export class SubmissionUploadFilesComponent implements OnChanges, OnDestroy {
    * Unsubscribe from all subscriptions
    */
   ngOnDestroy() {
+    this.isClosed = true;
     this.subs
       .filter((subscription) => hasValue(subscription))
       .forEach((subscription) => subscription.unsubscribe());
