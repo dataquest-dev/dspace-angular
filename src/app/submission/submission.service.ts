@@ -109,9 +109,9 @@ export class SubmissionService {
   protected timer$: Observable<any>;
 
   /**
-   * Whether files of the opened submission are still being uploaded
+   * The forms that still upload files, also those that are closed already
    */
-  readonly uploadPending$ = new BehaviorSubject<boolean>(false);
+  readonly uploads$ = new BehaviorSubject<{ submissionId: string }[]>([]);
 
   private workspaceLinkPath = 'workspaceitems';
   private workflowLinkPath = 'workflowitems';

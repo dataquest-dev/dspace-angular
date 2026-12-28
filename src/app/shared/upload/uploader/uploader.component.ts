@@ -93,6 +93,12 @@ export class UploaderComponent implements OnInit, AfterViewInit {
   @Input() onBeforeUpload: () => void;
 
   /**
+   * The function to call when the queue changes, with true while it has files. Not an output, because the upload goes on
+   * after this component is destroyed.
+   */
+  @Input() onPendingChange: (pending: boolean) => void;
+
+  /**
    * Configuration for the ng2-file-upload component.
    */
   @Input() uploadFilesOptions: UploaderOptions;
@@ -127,11 +133,6 @@ export class UploaderComponent implements OnInit, AfterViewInit {
    * The function to call when a file is selected
    */
   @Output() onFileSelected: EventEmitter<any> = new EventEmitter<any>();
-
-  /**
-   * Emits whether a file still waits in the queue or is being uploaded
-   */
-  @Output() onPendingChange: EventEmitter<boolean> = new EventEmitter<boolean>();
 
   public uploader: FileUploader;
   public uploaderId: string;
@@ -312,7 +313,7 @@ export class UploaderComponent implements OnInit, AfterViewInit {
   }
 
   private emitPending(): void {
-    this.onPendingChange.emit(this.uploader.queue.length > 0);
+    this.onPendingChange?.(this.uploader.queue.length > 0);
   }
 
   /**

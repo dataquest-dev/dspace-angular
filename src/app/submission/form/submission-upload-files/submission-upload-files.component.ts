@@ -108,6 +108,14 @@ export class SubmissionUploadFilesComponent implements OnChanges, OnDestroy {
   };
 
   /**
+   * Tell the footer whether this form still uploads files
+   */
+  public onPendingChange = (pending: boolean) => {
+    const others = this.submissionService.uploads$.value.filter((form) => form !== this);
+    this.submissionService.uploads$.next(pending ? [...others, this] : others);
+  };
+
+  /**
    * Initialize instance variables
    *
    * @param {NotificationsService} notificationsService
@@ -119,7 +127,7 @@ export class SubmissionUploadFilesComponent implements OnChanges, OnDestroy {
   constructor(private notificationsService: NotificationsService,
               private operationsService: SubmissionJsonPatchOperationsService,
               private sectionService: SectionsService,
-              protected submissionService: SubmissionService,
+              private submissionService: SubmissionService,
               private translate: TranslateService) {
   }
 
@@ -227,7 +235,6 @@ export class SubmissionUploadFilesComponent implements OnChanges, OnDestroy {
    * Unsubscribe from all subscriptions
    */
   ngOnDestroy() {
-    this.submissionService.uploadPending$.next(false);
     this.subs
       .filter((subscription) => hasValue(subscription))
       .forEach((subscription) => subscription.unsubscribe());

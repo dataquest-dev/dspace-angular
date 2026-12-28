@@ -5,7 +5,7 @@ import {
 
 export class SubmissionServiceStub {
 
-  uploadPending$ = new BehaviorSubject<boolean>(false);
+  uploads$ = new BehaviorSubject<{ submissionId: string }[]>([]);
   changeSubmissionCollection = jasmine.createSpy('changeSubmissionCollection');
   createSubmission = jasmine.createSpy('createSubmission');
   createSubmissionFromExternalSource = jasmine.createSpy('createSubmissionFromExternalSource');

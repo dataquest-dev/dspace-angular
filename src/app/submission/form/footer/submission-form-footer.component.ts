@@ -100,7 +100,9 @@ export class SubmissionFormFooterComponent implements OnChanges {
 
       this.processingSaveStatus = this.submissionService.getSubmissionSaveProcessingStatus(this.submissionId);
       this.processingDepositStatus = this.submissionService.getSubmissionDepositProcessingStatus(this.submissionId);
-      this.uploadPending = this.submissionService.uploadPending$;
+      this.uploadPending = this.submissionService.uploads$.pipe(
+        map((forms) => forms.some((form) => form.submissionId === this.submissionId)),
+      );
       this.showDepositAndDiscard = of(this.submissionService.getSubmissionScope() === SubmissionScopeType.WorkspaceItem);
       this.hasUnsavedModification = this.submissionService.hasUnsavedModification();
     }
@@ -110,7 +112,7 @@ export class SubmissionFormFooterComponent implements OnChanges {
    * Dispatch a submission save action
    */
   save(event) {
-    // The disabled button gets clicks too, see the styles
+    // The disabled button gets clicks too
     if (event?.defaultPrevented) {
       return;
     }
@@ -128,6 +130,9 @@ export class SubmissionFormFooterComponent implements OnChanges {
    * Dispatch a submission deposit action
    */
   public deposit(event) {
+    if (event?.defaultPrevented) {
+      return;
+    }
     this.submissionService.dispatchDeposit(this.submissionId);
   }
 
