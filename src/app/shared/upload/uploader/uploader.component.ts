@@ -128,6 +128,11 @@ export class UploaderComponent implements OnInit, AfterViewInit {
    */
   @Output() onFileSelected: EventEmitter<any> = new EventEmitter<any>();
 
+  /**
+   * Emits whether a file still waits in the queue or is being uploaded
+   */
+  @Output() onPendingChange: EventEmitter<boolean> = new EventEmitter<boolean>();
+
   public uploader: FileUploader;
   public uploaderId: string;
   public isOverBaseDropZone = of(false);
@@ -206,6 +211,7 @@ export class UploaderComponent implements OnInit, AfterViewInit {
   ngAfterViewInit(): void {
     this.uploader.onAfterAddingAll = ((items) => {
       this.onFileSelected.emit(items);
+      this.emitPending();
     });
     if (isUndefined(this.onBeforeUpload)) {
       this.onBeforeUpload = () => {return;};
@@ -231,6 +237,7 @@ export class UploaderComponent implements OnInit, AfterViewInit {
       };
     }
     this.uploader.onCompleteItem = (item: any, response: any, status: any, headers: any) => {
+      this.emitPending();
       // Check for a changed XSRF token in response & save new token if found (to both cookie & header for next request)
       // NOTE: this is only necessary because ng2-file-upload doesn't use an Http service and therefore never
       // triggers our xsrf.interceptor.ts. See this bug: https://github.com/valor-software/ng2-file-upload/issues/950
@@ -241,7 +248,13 @@ export class UploaderComponent implements OnInit, AfterViewInit {
       }
 
       if (isNotEmpty(response)) {
-        const responsePath = JSON.parse(response);
+        let responsePath;
+        try {
+          responsePath = JSON.parse(response);
+        } catch {
+          // An error page of the proxy. An exception here would stop the rest of the queue.
+          return;
+        }
         this.onCompleteItem.emit(responsePath);
         const fileName = item?.file?.name;
         this.onCompleteItemWithFile.emit(isNotEmpty(fileName) ? { response: responsePath, fileName } : { response: responsePath });
@@ -288,6 +301,18 @@ export class UploaderComponent implements OnInit, AfterViewInit {
       }
       this.lastProgressMessageUuid = this.liveRegionService.addMessage(message);
     }
+  }
+
+  /**
+   * Remove all files from the queue. The running upload goes last, otherwise its end would start the next one.
+   */
+  public cancelAll(): void {
+    [...this.uploader.queue].reverse().forEach((item: FileItem) => item.remove());
+    this.emitPending();
+  }
+
+  private emitPending(): void {
+    this.onPendingChange.emit(this.uploader.queue.length > 0);
   }
 
   /**
@@ -359,6 +384,7 @@ export class UploaderComponent implements OnInit, AfterViewInit {
           item.remove();
           this.emitSizeLimitError(item.file);
         });
+      this.emitPending();
       if (this.uploader.autoUpload) {
         this.uploader.uploadAll();
       }

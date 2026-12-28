@@ -55,6 +55,12 @@ export class SubmissionFormFooterComponent implements OnChanges {
   public processingSaveStatus: Observable<boolean>;
 
   /**
+   * A boolean representing if files are still being uploaded
+   * @type {Observable<boolean>}
+   */
+  public uploadPending: Observable<boolean>;
+
+  /**
    * A boolean representing if showing deposit and discard buttons
    * @type {Observable<boolean>}
    */
@@ -94,6 +100,7 @@ export class SubmissionFormFooterComponent implements OnChanges {
 
       this.processingSaveStatus = this.submissionService.getSubmissionSaveProcessingStatus(this.submissionId);
       this.processingDepositStatus = this.submissionService.getSubmissionDepositProcessingStatus(this.submissionId);
+      this.uploadPending = this.submissionService.uploadPending$;
       this.showDepositAndDiscard = of(this.submissionService.getSubmissionScope() === SubmissionScopeType.WorkspaceItem);
       this.hasUnsavedModification = this.submissionService.hasUnsavedModification();
     }
@@ -103,6 +110,10 @@ export class SubmissionFormFooterComponent implements OnChanges {
    * Dispatch a submission save action
    */
   save(event) {
+    // The disabled button gets clicks too, see the styles
+    if (event?.defaultPrevented) {
+      return;
+    }
     this.submissionService.dispatchSave(this.submissionId, true);
   }
 

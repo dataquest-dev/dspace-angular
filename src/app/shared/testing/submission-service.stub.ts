@@ -1,7 +1,11 @@
-import { of } from 'rxjs';
+import {
+  BehaviorSubject,
+  of,
+} from 'rxjs';
 
 export class SubmissionServiceStub {
 
+  uploadPending$ = new BehaviorSubject<boolean>(false);
   changeSubmissionCollection = jasmine.createSpy('changeSubmissionCollection');
   createSubmission = jasmine.createSpy('createSubmission');
   createSubmissionFromExternalSource = jasmine.createSpy('createSubmissionFromExternalSource');

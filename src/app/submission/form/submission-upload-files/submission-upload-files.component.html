@@ -6,5 +6,6 @@
     [onBeforeUpload]="onBeforeUpload"
     [uploadFilesOptions]="uploadFilesOptions"
     (onCompleteItemWithFile)="onCompleteItem($event)"
+    (onPendingChange)="submissionService.uploadPending$.next($event)"
   (onUploadError)="onUploadError($event)"></ds-uploader>
 }

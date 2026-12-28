@@ -1,0 +1,5 @@
+// Save is disabled until the edited field loses the focus. Without this, the click that takes the focus away is lost.
+#save.disabled {
+  pointer-events: auto;
+  cursor: default;
+}

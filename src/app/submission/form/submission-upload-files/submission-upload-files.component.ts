@@ -119,7 +119,7 @@ export class SubmissionUploadFilesComponent implements OnChanges, OnDestroy {
   constructor(private notificationsService: NotificationsService,
               private operationsService: SubmissionJsonPatchOperationsService,
               private sectionService: SectionsService,
-              private submissionService: SubmissionService,
+              protected submissionService: SubmissionService,
               private translate: TranslateService) {
   }
 
@@ -227,6 +227,7 @@ export class SubmissionUploadFilesComponent implements OnChanges, OnDestroy {
    * Unsubscribe from all subscriptions
    */
   ngOnDestroy() {
+    this.submissionService.uploadPending$.next(false);
     this.subs
       .filter((subscription) => hasValue(subscription))
       .forEach((subscription) => subscription.unsubscribe());

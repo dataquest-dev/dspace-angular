@@ -61,7 +61,7 @@
             id="deposit"
             [attr.data-test]="'deposit' | dsBrowserOnly"
             class="btn btn-success"
-            [dsBtnDisabled]="(processingSaveStatus | async) || (processingDepositStatus | async)"
+            [dsBtnDisabled]="(processingSaveStatus | async) || (processingDepositStatus | async) || (uploadPending | async)"
             (click)="deposit($event)">
             <span><i class="fas fa-plus"></i> {{'submission.general.deposit' | translate}}</span>
           </button>

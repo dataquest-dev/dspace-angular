@@ -9,6 +9,7 @@ import {
 } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import {
+  BehaviorSubject,
   Observable,
   of,
   Subscription,
@@ -106,6 +107,11 @@ export class SubmissionService {
    * Observable used as timer
    */
   protected timer$: Observable<any>;
+
+  /**
+   * Whether files of the opened submission are still being uploaded
+   */
+  readonly uploadPending$ = new BehaviorSubject<boolean>(false);
 
   private workspaceLinkPath = 'workspaceitems';
   private workflowLinkPath = 'workflowitems';
