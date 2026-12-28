@@ -193,6 +193,14 @@ describe('Dynamic Dynamic Scrollable Dropdown component', () => {
           expect(size.touched).toBeFalse();
           expect(dropdown.touched).toBeFalse();
         });
+
+        it('should not show empty fields of a nested group as wrong', () => {
+          const name = new UntypedFormControl('', Validators.required);
+          scrollableDropdownComp.group.addControl('person', new UntypedFormGroup({ name }));
+          name.markAsTouched();
+          openMenu();
+          expect(name.touched).toBeFalse();
+        });
       });
 
       it('should fetch the next set of results when the user scroll to the end of the list', fakeAsync(() => {
