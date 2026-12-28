@@ -308,6 +308,6 @@ export class DsDynamicSponsorAutocompleteComponent extends DsDynamicAutocomplete
    * wrong separation.
    */
   private replaceSeparatorValue(value, replacement) {
-    return value.split(SEPARATOR).join(replacement);
+    return (value ?? '').split(SEPARATOR).join(replacement);
   }
 }
