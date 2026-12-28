@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
 import {
   ComponentFixture,
+  fakeAsync,
+  flushMicrotasks,
   TestBed,
 } from '@angular/core/testing';
 import {
@@ -96,7 +98,7 @@ describe('ClarinZipDownloadPageComponent', () => {
       }),
     };
 
-    router = jasmine.createSpyObj('router', ['navigateByUrl']);
+    router = jasmine.createSpyObj('router', { navigateByUrl: Promise.resolve(true), currentNavigation: null });
 
     requestService = getMockRequestService();
     halService = Object.assign(new HALEndpointServiceStub(url));
@@ -166,7 +168,7 @@ describe('ClarinZipDownloadPageComponent', () => {
 
     const openPage = (queryParams = {}) => {
       activatedRoute.data = of({
-        dso: createSuccessfulRemoteDataObject(Object.assign(new Item(), { uuid: 'item-uuid', handle: '123456789/1' })),
+        dso: createSuccessfulRemoteDataObject(Object.assign(new Item(), { uuid: 'item-uuid', handle: '123456789/1', metadata: {} })),
       });
       activatedRoute.snapshot = { queryParams };
       component.ngOnInit();
@@ -186,12 +188,20 @@ describe('ClarinZipDownloadPageComponent', () => {
       spyOn(component, 'redirectToContent');
     });
 
-    it('should download the ZIP when all files are allowed', () => {
+    it('should download the ZIP when all files are allowed', fakeAsync(() => {
       openPage();
+      flushMicrotasks();
 
       expect(requests.map((request: RestRequest) => request.href)).toEqual([zipLink, `${url}/authrn/first`]);
       expect(component.redirectToContent).toHaveBeenCalledOnceWith(`${zipLink}&content-url-with-headers`);
-    });
+    }));
+
+    it('should open the item when the link was opened directly', fakeAsync(() => {
+      openPage();
+      flushMicrotasks();
+
+      expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/items/item-uuid', { replaceUrl: true });
+    }));
 
     it('should show the license of the second file when only that one is not agreed', (done) => {
       refusedFile = 'second';

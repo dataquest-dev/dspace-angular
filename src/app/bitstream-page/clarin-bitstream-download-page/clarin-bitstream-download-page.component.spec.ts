@@ -1,20 +1,27 @@
 /* eslint-disable max-classes-per-file */
+import { Location } from '@angular/common';
 import {
   Component,
   Input,
 } from '@angular/core';
 import {
   ComponentFixture,
+  fakeAsync,
+  flushMicrotasks,
   TestBed,
 } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
   ActivatedRoute,
+  NavigationEnd,
   Route,
   Router,
 } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import {
+  of,
+  Subject,
+} from 'rxjs';
 
 import { accessTokenResolver } from '../../core/auth/access-token.resolver';
 import { AuthService } from '../../core/auth/auth.service';
@@ -23,7 +30,9 @@ import { AuthorizationDataService } from '../../core/data/feature-authorization/
 import { RequestService } from '../../core/data/request.service';
 import { RequestEntryState } from '../../core/data/request-entry-state.model';
 import { HardRedirectService } from '../../core/services/hard-redirect.service';
+import { NativeWindowService } from '../../core/services/window.service';
 import { Bitstream } from '../../core/shared/bitstream.model';
+import { Bundle } from '../../core/shared/bundle.model';
 import {
   AUTHORIZATION_DENIED_EXCEPTION,
   DOWNLOAD_TOKEN_EXPIRED_EXCEPTION,
@@ -32,10 +41,12 @@ import {
 } from '../../core/shared/clarin/constants';
 import { FileService } from '../../core/shared/file.service';
 import { HALEndpointService } from '../../core/shared/hal-endpoint.service';
+import { Item } from '../../core/shared/item.model';
 import { getMockRequestService } from '../../shared/mocks/request.service.mock';
 import {
   createFailedRemoteDataObject,
   createSuccessfulRemoteDataObject,
+  createSuccessfulRemoteDataObject$,
 } from '../../shared/remote-data.utils';
 import { MatomoService } from '../../statistics/matomo.service';
 import { ROUTES } from '../bitstream-page-routes';
@@ -83,6 +94,8 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
   let requestService;
   let router;
   let activatedRoute;
+  let location;
+  let nativeWindow;
   let bitstream: Bitstream;
 
   const accessToken = '0a64b3f2-1f18-4d1a-9b6f-4f0a2d3e77c1';
@@ -122,8 +135,11 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
         AUTHORIZATION_DENIED_EXCEPTION + ' for action READ on BITSTREAM', HTTP_STATUS_UNAUTHORIZED)),
     });
     requestService = getMockRequestService();
-    router = jasmine.createSpyObj('router', ['navigateByUrl']);
+    router = jasmine.createSpyObj('router', { navigateByUrl: Promise.resolve(true), currentNavigation: null });
     router.url = '/bitstreams/bitstreamUuid/download';
+    router.events = new Subject();
+    location = jasmine.createSpyObj('location', ['back']);
+    nativeWindow = { location: { href: '' } };
     activatedRoute = {
       data: of({ bitstream: createSuccessfulRemoteDataObject(bitstream) }),
       snapshot: { queryParams: {} },
@@ -139,7 +155,9 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
         { provide: FileService, useValue: fileService },
         { provide: HardRedirectService, useValue: hardRedirectService },
         { provide: HALEndpointService, useValue: halService },
+        { provide: Location, useValue: location },
         { provide: MatomoService, useValue: matomoService },
+        { provide: NativeWindowService, useValue: { nativeWindow } },
         { provide: RemoteDataBuildService, useValue: rdbService },
         { provide: RequestService, useValue: requestService },
       ],
@@ -318,6 +336,88 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
     expect(component.redirectToContent).not.toHaveBeenCalled();
     expect(router.navigateByUrl).not.toHaveBeenCalled();
     expect(component.downloadStatus.value).toEqual(AUTHORIZATION_DENIED_EXCEPTION);
+  });
+
+  describe('returning from the page', () => {
+    const fileLink = contentHref + '?authentication-token=short-lived';
+
+    beforeEach(() => {
+      rdbService.buildFromRequestUUID.and.returnValue(of(createSuccessfulRemoteDataObject({})));
+      authorizationService.isAuthorized.and.returnValue(of(true));
+      fileService.retrieveFileDownloadLink.and.returnValue(of(fileLink));
+      bitstream.bundle = createSuccessfulRemoteDataObject$(Object.assign(new Bundle(), {
+        item: createSuccessfulRemoteDataObject$(Object.assign(new Item(), { uuid: 'item-uuid', metadata: {} })),
+      }));
+    });
+
+    it('should go back to the previous page first and only then ask for the link of a logged-in user', () => {
+      authService.isAuthenticated.and.returnValue(of(true));
+      router.lastSuccessfulNavigation = { trigger: 'imperative', previousNavigation: {} };
+
+      component.ngOnInit();
+
+      expect(location.back).toHaveBeenCalledTimes(1);
+      expect(fileService.retrieveFileDownloadLink).not.toHaveBeenCalled();
+
+      router.events.next(new NavigationEnd(3, '/items/item-uuid', '/items/item-uuid'));
+
+      expect(component.redirectToContent).toHaveBeenCalledOnceWith(fileLink);
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('should go back to the previous page and download for an anonymous user', () => {
+      router.lastSuccessfulNavigation = { trigger: 'imperative', previousNavigation: {} };
+
+      component.ngOnInit();
+
+      expect(location.back).toHaveBeenCalledTimes(1);
+      expect(nativeWindow.location.href).toEqual('');
+
+      router.events.next(new NavigationEnd(3, '/items/item-uuid', '/items/item-uuid'));
+
+      expect(nativeWindow.location.href).toEqual(contentHref);
+    });
+
+    it('should open the item when a logged-in user opened the link directly', fakeAsync(() => {
+      authService.isAuthenticated.and.returnValue(of(true));
+
+      component.ngOnInit();
+      flushMicrotasks();
+
+      expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/items/item-uuid', { replaceUrl: true });
+      expect(location.back).not.toHaveBeenCalled();
+      expect(component.redirectToContent).toHaveBeenCalledOnceWith(fileLink);
+    }));
+
+    it('should download a file that belongs to no item', () => {
+      authService.isAuthenticated.and.returnValue(of(true));
+      bitstream.bundle = createSuccessfulRemoteDataObject$(null);
+
+      component.ngOnInit();
+
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+      expect(component.redirectToContent).toHaveBeenCalledOnceWith(fileLink);
+    });
+
+    it('should not download again when the user comes to the page with Back', () => {
+      authService.isAuthenticated.and.returnValue(of(true));
+      router.lastSuccessfulNavigation = { trigger: 'popstate', previousNavigation: {} };
+
+      component.ngOnInit();
+      router.events.next(new NavigationEnd(3, '/items/item-uuid', '/items/item-uuid'));
+
+      expect(component.redirectToContent).not.toHaveBeenCalled();
+    });
+
+    it('should not download again when Back loads the whole page', fakeAsync(() => {
+      authService.isAuthenticated.and.returnValue(of(true));
+      spyOn(performance, 'getEntriesByType').and.returnValue([{ type: 'back_forward' } as PerformanceNavigationTiming]);
+
+      component.ngOnInit();
+      flushMicrotasks();
+
+      expect(component.redirectToContent).not.toHaveBeenCalled();
+    }));
   });
 
   describe('addDownloadParams', () => {
