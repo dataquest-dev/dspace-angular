@@ -27,6 +27,7 @@ import {
   DynamicEditorModel,
   DynamicFileUploadModel,
   DynamicFormArrayModel,
+  DynamicFormControlEvent,
   DynamicFormControlModel,
   DynamicFormGroupModel,
   DynamicFormLayoutService,
@@ -450,6 +451,31 @@ describe('DsDynamicFormControlContainerComponent test suite', () => {
       actions$.next(new SaveSubmissionSectionFormErrorAction('1234'));
       expect(component.announceErrorMessages).toHaveBeenCalled();
     });
+  });
+
+  it('should tell which row was removed together with its related item', () => {
+    const service = TestBed.inject(DynamicFormService);
+    Object.assign(TestBed.inject(FormBuilderService), {
+      getPath: () => ['rows'],
+      removeFormArrayGroup: service.removeFormArrayGroup,
+    });
+    const list = new DynamicFormArrayModel({
+      id: 'rows',
+      initialCount: 3,
+      groupFactory: () => [new DynamicInputModel({ id: 'row' })],
+    });
+    component.group = service.createFormGroup([list]).get(['rows', 1]) as UntypedFormGroup;
+    component.context = list.groups[1];
+    component.model = list.groups[1].group[0];
+    let event: DynamicFormControlEvent;
+    component.customEvent.subscribe((emitted) => event = emitted);
+
+    component.onRemove();
+
+    expect(list.size).toBe(2);
+    expect(event.type).toBe('removeRelatedItem');
+    expect(event.context.index).toBe(1);
+    expect(event.model).toBe(component.model);
   });
 
   it('should not show a label if is a checkbox or a date field', () => {

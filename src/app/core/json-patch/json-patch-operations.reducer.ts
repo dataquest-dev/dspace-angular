@@ -1,8 +1,12 @@
+import findLastIndex from 'lodash/findLastIndex';
+
 import {
   hasValue,
+  isEmpty,
   isNotEmpty,
   isNotUndefined,
   isNull,
+  isUndefined,
 } from '../../shared/empty.util';
 import {
   JsonPatchOperationModel,
@@ -400,29 +404,52 @@ function addOperationToList(body: JsonPatchOperationObject[], actionType, target
 }
 
 /**
- * Dedupe operation entries by op and path. This prevents processing unnecessary patches in a single PATCH request.
- * For any given op+path combination, only the latest operation is retained (earlier duplicates are discarded).
+ * Match an operation on one value of a metadata field, e.g. /sections/step/dc.title/0. The name of a metadata field has
+ * a dot, so the path of a file in the upload section does not match.
+ */
+const METADATA_VALUE_PATH = /^(.+\/[^/]+\.[^/]+)\/\d+$/;
+
+/**
+ * Remove the operations that the last one makes obsolete. This prevents processing unnecessary patches in a single
+ * PATCH request.
  *
- * Note: this function is only called for submission-form patch operations, which always use numeric-indexed or
- * bare metadata paths (e.g. /sections/step/dc.title or /sections/step/dc.title/0). The JSON Patch append
- * notation (path ending in "/-") is intentionally never produced by this pipeline, so collapsing duplicates
- * by op+path is safe here.
+ * For any given op+path combination, only the latest operation is retained. There are two exceptions for metadata:
+ * * An operation on a whole field also removes the earlier operations on its single values. They could fail without the
+ *   earlier operation that created the field.
+ * * An operation on a single value only removes an earlier replace of the same value. Adding or removing a value moves
+ *   the values after it, so the same path can then mean another value.
+ *
+ * Note: the JSON Patch append notation (path ending in "/-") is never produced for the metadata of a submission form.
  *
  * @param body JSON patch operation object entries
  * @returns deduped JSON patch operation object entries
  */
 function dedupeOperationEntries(body: JsonPatchOperationObject[]): JsonPatchOperationObject[] {
-  const lastIndexByOpPath = new Map<string, number>();
+  if (isEmpty(body)) {
+    return body;
+  }
+  const last = body.length - 1;
+  const { op, path } = body[last].operation;
+  const field = getMetadataField(path);
 
-  body.forEach((entry, index) => {
-    const patch = entry.operation;
-    lastIndexByOpPath.set(`${patch.op}-${patch.path}`, index);
-  });
+  if (isUndefined(field)) {
+    return body.filter(({ operation }, index) => index === last
+      || !(operation.op === op && operation.path === path || getMetadataField(operation.path) === path));
+  }
+  if (op !== JsonPatchOperationType.replace) {
+    return body;
+  }
+  const lastShift = findLastIndex(body, ({ operation }) =>
+    getMetadataField(operation.path) === field && operation.op !== JsonPatchOperationType.replace);
+  return body.filter(({ operation }, index) => index === last || index < lastShift
+    || !(operation.op === op && operation.path === path));
+}
 
-  return body.filter((entry, index) => {
-    const patch = entry.operation;
-    return lastIndexByOpPath.get(`${patch.op}-${patch.path}`) === index;
-  });
+/**
+ * Get the path of the metadata field for an operation on one of its values, undefined for any other operation
+ */
+function getMetadataField(path: string): string {
+  return METADATA_VALUE_PATH.exec(path)?.[1];
 }
 
 function makeOperationEntry(operation) {
