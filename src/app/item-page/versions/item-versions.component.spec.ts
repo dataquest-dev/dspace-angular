@@ -245,6 +245,7 @@ describe('ItemVersionsComponent', () => {
   describe('when the user is not an administrator', () => {
     beforeEach(() => {
       authorizationServiceSpy.isAuthorized.and.callFake((featureID: FeatureID) => of(featureID !== FeatureID.AdministratorOf));
+      component.displayActions = false;
       component.ngOnInit();
       fixture.detectChanges();
     });
@@ -253,6 +254,11 @@ describe('ItemVersionsComponent', () => {
     });
     it('should hide the whole version history', () => {
       expect(fixture.debugElement.queryAll(By.css('tbody tr')).length).toBe(0);
+    });
+    it('should show the version history on the edit page of the item', () => {
+      component.displayActions = true;
+      fixture.detectChanges();
+      expect(fixture.debugElement.queryAll(By.css('tbody tr')).length).toBe(versions.length);
     });
   });
 

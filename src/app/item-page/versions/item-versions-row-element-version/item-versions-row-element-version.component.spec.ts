@@ -153,6 +153,14 @@ describe('ItemVersionsRowElementVersionComponent', () => {
     expect(link.nativeElement.textContent.trim()).toEqual('dso.name.untitled');
   });
 
+  it('should not link a draft when the server does not tell about it', () => {
+    component.version = Object.assign(new Version(), version, {
+      item: createSuccessfulRemoteDataObject$(Object.assign(new Item(), item, { isArchived: false, isWithdrawn: false })),
+    });
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('.left-column a'))).toBeNull();
+  });
+
   it(`should displau an asterisk in the correct column for current version`, () => {
     const draft = fixture.debugElement.query(By.css(`.left-column`));
     expect(draft.nativeElement.textContent).toContain('*');

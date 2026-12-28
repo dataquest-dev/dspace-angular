@@ -367,6 +367,36 @@ describe('FileDescriptionComponent', () => {
     });
   });
 
+  describe('when the answer about the file comes after the first drawing', () => {
+    const drawBeforeAnswer = (format: string): HTMLElement => {
+      const answer$ = new Subject<RemoteData<Bitstream>>();
+      (bitstreamDataService.findById as jasmine.Spy).and.returnValue(answer$);
+      spyOn(TestBed.inject(FileService), 'retrieveFileDownloadLink').and.returnValue(of('thumbnail-content'));
+      const host = TestBed.createComponent(OnPushHostComponent);
+      host.componentInstance.file = Object.assign(component.fileInput, { format });
+      host.detectChanges();
+
+      answer$.next(createSuccessfulRemoteDataObject(Object.assign(new Bitstream(), {
+        _links: { self: { href: 'self' }, content: { href: 'content' } },
+        thumbnail: createSuccessfulRemoteDataObject$(Object.assign(new Bitstream(), {
+          _links: { self: { href: 'thumbnail-self' }, content: { href: 'thumbnail-content' } },
+        })),
+      })));
+      host.detectChanges();
+      return host.nativeElement;
+    };
+
+    it('shows the thumbnail', () => {
+      expect(drawBeforeAnswer('image/png').querySelector('img.preview-image').getAttribute('src')).toEqual('thumbnail-content');
+    });
+
+    it('shows the video', () => {
+      const video = drawBeforeAnswer('video/mp4').querySelector('video');
+
+      expect([video.getAttribute('src'), video.getAttribute('poster')]).toEqual(['content', 'thumbnail-content']);
+    });
+  });
+
   describe('the video preview', () => {
     const videoSource = (): string => fixture.nativeElement.querySelector('video').getAttribute('src');
 

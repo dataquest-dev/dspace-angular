@@ -159,6 +159,19 @@ describe('ClarinItemVersionsFieldComponent', () => {
       expect(rows.length).toBe(versions.length);
     });
 
+    it('should not link a draft when the server does not tell about it', () => {
+      const draft = Object.assign(new Version(), version2, {
+        item: createSuccessfulRemoteDataObject$(Object.assign(new Item(), item2, { isArchived: false, isWithdrawn: false })),
+      });
+      versionHistoryServiceSpy.getVersions.and.returnValue(
+        createSuccessfulRemoteDataObject$(paginatedVersions([version1, draft])),
+      );
+      component.ngOnInit();
+      fixture.detectChanges();
+      const links = fixture.debugElement.queryAll(By.css('.dropdown-versions a'));
+      expect(links.map((link) => link.nativeElement.textContent.trim())).toEqual(['First version']);
+    });
+
     it('should link a version to its item version route', () => {
       expect(component.getVersionRoute(version2.id)).toContain(version2.id);
     });
