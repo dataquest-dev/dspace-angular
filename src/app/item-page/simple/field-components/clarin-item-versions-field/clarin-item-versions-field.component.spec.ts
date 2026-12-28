@@ -159,6 +159,47 @@ describe('ClarinItemVersionsFieldComponent', () => {
       expect(rows.length).toBe(versions.length);
     });
 
+    it('should not link a draft when the server does not tell about it', () => {
+      const draft = Object.assign(new Version(), version2, {
+        item: createSuccessfulRemoteDataObject$(Object.assign(new Item(), item2, { isArchived: false, isWithdrawn: false })),
+      });
+      versionHistoryServiceSpy.getVersions.and.returnValue(
+        createSuccessfulRemoteDataObject$(paginatedVersions([version1, draft])),
+      );
+      component.ngOnInit();
+      fixture.detectChanges();
+      const links = fixture.debugElement.queryAll(By.css('.dropdown-versions a'));
+      expect(links.map((link) => link.nativeElement.textContent.trim())).toEqual(['First version']);
+    });
+
+    it('should link a withdrawn version, which has no accession date for other users', () => {
+      const withdrawn = Object.assign(new Version(), version1, {
+        item: createSuccessfulRemoteDataObject$(Object.assign(new Item(), item1, { isArchived: false, isWithdrawn: true })),
+      });
+      versionHistoryServiceSpy.getVersions.and.returnValue(
+        createSuccessfulRemoteDataObject$(paginatedVersions([withdrawn, version2])),
+      );
+      component.ngOnInit();
+      fixture.detectChanges();
+      const links = fixture.debugElement.queryAll(By.css('.dropdown-versions a'));
+      expect(links.map((link) => link.nativeElement.textContent.trim())).toEqual(['Second version', 'First version']);
+    });
+
+    it('should link an older version which is not in the archive any more', () => {
+      const older = Object.assign(new Version(), version1, {
+        item: createSuccessfulRemoteDataObject$(Object.assign(new Item(), item1, {
+          isArchived: false, isWithdrawn: false, metadata: { ...item1.metadata, 'dc.date.accessioned': [{ value: '2026-01-01' }] },
+        })),
+      });
+      versionHistoryServiceSpy.getVersions.and.returnValue(
+        createSuccessfulRemoteDataObject$(paginatedVersions([older, version2])),
+      );
+      component.ngOnInit();
+      fixture.detectChanges();
+      const links = fixture.debugElement.queryAll(By.css('.dropdown-versions a'));
+      expect(links.map((link) => link.nativeElement.textContent.trim())).toEqual(['Second version', 'First version']);
+    });
+
     it('should link a version to its item version route', () => {
       expect(component.getVersionRoute(version2.id)).toContain(version2.id);
     });

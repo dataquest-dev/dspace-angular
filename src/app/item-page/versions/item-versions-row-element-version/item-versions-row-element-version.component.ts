@@ -38,6 +38,7 @@ import { ItemDataService } from '../../../core/data/item-data.service';
 import { RemoteData } from '../../../core/data/remote-data';
 import { VersionDataService } from '../../../core/data/version-data.service';
 import { VersionHistoryDataService } from '../../../core/data/version-history-data.service';
+import { isDraftItem } from '../../../core/shared/clarin/draft-item';
 import { Item } from '../../../core/shared/item.model';
 import {
   getFirstCompletedRemoteData,
@@ -86,6 +87,8 @@ export class ItemVersionsRowElementVersionComponent implements OnInit {
   canCreateVersion$: Observable<boolean>;
 
   createVersionTitle: string;
+
+  protected readonly isDraftItem = isDraftItem;
 
   constructor(
     private workspaceItemDataService: WorkspaceitemDataService,
