@@ -16,7 +16,10 @@ import {
   DynamicFormService,
   DynamicInputModel,
 } from '@ng-dynamic-forms/core';
-import { TranslateModule } from '@ngx-translate/core';
+import {
+  TranslateModule,
+  TranslateService,
+} from '@ngx-translate/core';
 import { Operation } from 'fast-json-patch';
 import { of } from 'rxjs';
 
@@ -238,6 +241,15 @@ describe('ComColFormComponent', () => {
 
       it('should initialize the uploadFilesOptions with the logo\'s endpoint url', () => {
         expect(comp.uploadFilesOptions.url).toEqual(logoEndpoint);
+      });
+
+      it('should describe the logo with a translated text', () => {
+        const translateService = TestBed.inject(TranslateService);
+        translateService.setTranslation('en', { 'community.logo': 'Community logo' });
+        translateService.use('en');
+        fixture.detectChanges();
+
+        expect(fixture.debugElement.query(By.css('ds-comcol-page-logo')).nativeElement.alternateText).toBe('Community logo');
       });
 
       it('should show the delete logo button', () => {

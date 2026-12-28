@@ -1,9 +1,17 @@
-import { CommonModule } from '@angular/common';
+/* eslint-disable max-classes-per-file */
+import {
+  CommonModule,
+  NgTemplateOutlet,
+} from '@angular/common';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  ContentChild,
   CUSTOM_ELEMENTS_SCHEMA,
+  Input,
+  OnInit,
+  TemplateRef,
 } from '@angular/core';
 import {
   ComponentFixture,
@@ -17,6 +25,7 @@ import {
 } from '@angular/forms';
 import { NgbModule } from '@ng-bootstrap/ng-bootstrap';
 import {
+  DynamicFormArrayGroupModel,
   DynamicFormArrayModel,
   DynamicFormControlEvent,
   DynamicFormControlModel,
@@ -27,7 +36,10 @@ import {
   Store,
   StoreModule,
 } from '@ngrx/store';
-import { TranslateModule } from '@ngx-translate/core';
+import {
+  TranslateModule,
+  TranslateService,
+} from '@ngx-translate/core';
 import { BehaviorSubject } from 'rxjs';
 
 import { storeModuleConfig } from '../../app.reducer';
@@ -447,6 +459,46 @@ describe('FormComponent', () => {
 
       expect(formComp.removeArrayItem.emit).toHaveBeenCalled();
     }));
+  });
+
+  describe('the buttons of an array', () => {
+    @Component({
+      selector: 'ds-dynamic-form',
+      template: '<ng-container *ngTemplateOutlet="template; context: { $implicit: group, index: 1, context: group.context }"></ng-container>',
+      imports: [
+        NgTemplateOutlet,
+      ],
+    })
+    class DynamicFormStubComponent implements OnInit {
+      @Input() formModel: DynamicFormArrayModel[];
+      @ContentChild(TemplateRef) template: TemplateRef<any>;
+      group: DynamicFormArrayGroupModel;
+
+      ngOnInit() {
+        this.group = this.formModel[0].insertGroup(1);
+      }
+    }
+
+    it('should have a translated label', () => {
+      TestBed.overrideComponent(FormComponent, { add: { imports: [DynamicFormStubComponent] } });
+      const translateService = TestBed.inject(TranslateService);
+      translateService.setTranslation('en', { 'form.add': 'Add more', 'form.remove': 'Remove', 'extensions.label': 'File extensions' });
+      translateService.use('en');
+      formFixture = TestBed.createComponent(FormComponent);
+      formComp = formFixture.componentInstance;
+      formComp.formId = 'testFormArray';
+      (TEST_FORM_MODEL_WITH_ARRAY[0] as DynamicFormArrayModel).label = 'extensions.label';
+      formComp.formModel = TEST_FORM_MODEL_WITH_ARRAY;
+      formFixture.detectChanges();
+
+      const texts = (selector: string) => {
+        const button: HTMLElement = formFixture.nativeElement.querySelector(selector).closest('button');
+        return [button.title, button.getAttribute('aria-label')];
+      };
+      expect(texts('.fa-plus')).toEqual(['Add more File extensions', 'Add more File extensions']);
+      expect(texts('.fa-trash')).toEqual(['Remove File extensions 1', 'Remove File extensions 1']);
+      formFixture.destroy();
+    });
   });
 });
 

@@ -517,6 +517,23 @@ describe('DsDynamicFormControlContainerComponent test suite', () => {
     expect(renderer.setAttribute).toHaveBeenCalledWith(inputEl, 'aria-label', 'Accessible Label');
   });
 
+  it('should translate the aria-label of a select', () => {
+    const translateService = TestBed.inject(TranslateService);
+    translateService.setTranslation('en', { 'select.label': 'Support level' });
+    translateService.use('en');
+    const model = new DynamicSelectModel({ id: 'select', label: 'select.label', options: [{ value: 'One' }] });
+    const selectFixture = TestBed.createComponent(DsDynamicFormControlContainerComponent);
+    selectFixture.componentInstance.group = formGroup;
+    selectFixture.componentInstance.model = model;
+    selectFixture.componentInstance.ngOnChanges({
+      group: new SimpleChange(null, formGroup, true),
+      model: new SimpleChange(null, model, true),
+    });
+    selectFixture.detectChanges();
+
+    expect(selectFixture.nativeElement.querySelector('select').getAttribute('aria-label')).toBe('Support level');
+  });
+
   it('should keep the aria-label of an input that is re-created to show errors', () => {
     const inputModel = testModel as DynamicInputModel;
     const additional = inputModel.additional;

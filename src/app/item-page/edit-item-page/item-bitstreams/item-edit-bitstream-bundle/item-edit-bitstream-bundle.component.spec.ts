@@ -507,4 +507,16 @@ describe('ItemEditBitstreamBundleComponent with two bundles on one page', () => 
       .withContext('duplicate element ids on the edit bitstreams page')
       .toEqual([]);
   });
+
+  it('should have the same label and title on the remove button', () => {
+    const objectUpdatesService = TestBed.inject(ObjectUpdatesService) as jasmine.SpyObj<ObjectUpdatesService>;
+    objectUpdatesService.getFieldUpdatesExclusive.and.returnValue(of({ 'bitstream-1': { field: { uuid: 'bitstream-1' }, changeType: undefined } } as any));
+    const itemBitstreamsService = TestBed.inject(ItemBitstreamsService) as any;
+    itemBitstreamsService.mapBitstreamsToTableEntries.and.returnValue([{ id: 'bitstream-1', name: 'file.txt', nameStripped: 'file.txt', format: of(null), bitstream: new Bitstream() }]);
+    const fixture = TestBed.createComponent(TwoBundlesHostComponent);
+    fixture.detectChanges();
+
+    const button: HTMLElement = fixture.nativeElement.querySelector('.fa-trash-alt').parentElement;
+    expect(button.getAttribute('aria-label')).toBe(button.title);
+  });
 });
