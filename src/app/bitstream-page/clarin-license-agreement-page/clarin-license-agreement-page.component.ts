@@ -2,6 +2,7 @@ import { AsyncPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
   Component,
+  DestroyRef,
   inject,
   Input,
   OnInit,
@@ -185,6 +186,7 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
 
   private matomoService = inject(MatomoService);
   private downloadReturnService = inject(DownloadReturnService);
+  private destroyRef = inject(DestroyRef);
 
   constructor(
     protected clarinLicenseResourceMappingService: ClarinLicenseResourceMappingService,
@@ -264,6 +266,8 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
     // `/core/clarinusermetadatavalues/manage/zip?itemUUID=<ITEM_UUID>`
     let url = this.halService.getRootHref() + '/core/' + ClarinUserMetadata.type.value + '/' +
       CLARIN_USER_METADATA_MANAGE;
+    // the page of an item downloads all files when it gets the token
+    const zipLink = this.isDownloadingZIP() ? this.hardRedirectService.getCurrentRoute().split('?')[0] : undefined;
     url += this.isDownloadingZIP() ? '/zip?itemUUID=' + this.item$.value.uuid : '?bitstreamUUID=' +
       this.getBitstreamUUID();
     if (!this.isDownloadingZIP() && isNotEmpty(this.accessToken)) {
@@ -307,7 +311,7 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
         } else {
           // Or just download the bitstream by download token
           const downloadToken = Object.values(responseRD$?.payload).join('');
-          void this.redirectToDownload(downloadToken);
+          void this.redirectToDownload(downloadToken, zipLink);
         }
       });
   }
@@ -327,14 +331,13 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
    * The download token and the request-a-copy access token, when there are any, go as query parameters.
    *
    * @param downloadToken
+   * @param zipLink the page which downloads all files of the item, not set for a single file
    * @private
    */
-  private async redirectToDownload(downloadToken?: string): Promise<void> {
+  private async redirectToDownload(downloadToken?: string, zipLink?: string): Promise<void> {
     try {
-      // the page of an item downloads all files when it gets the token
-      const zipLink = this.isDownloadingZIP() ? this.hardRedirectService.getCurrentRoute().split('?')[0] : undefined;
       // The link of a file expires in seconds, so the page is left before the link is requested
-      await firstValueFrom(this.downloadReturnService.leaveDownloadPage(this.item$));
+      await firstValueFrom(this.downloadReturnService.leaveDownloadPage(this.item$, this.destroyRef.destroyed));
       const fileLink = zipLink ?? await this.getFileLink();
 
       const params: string[] = [];

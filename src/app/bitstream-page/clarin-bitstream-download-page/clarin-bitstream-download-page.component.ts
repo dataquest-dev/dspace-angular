@@ -4,6 +4,7 @@ import {
 } from '@angular/common';
 import {
   Component,
+  DestroyRef,
   inject,
   OnInit,
   PLATFORM_ID,
@@ -17,7 +18,6 @@ import isEqual from 'lodash/isEqual';
 import {
   BehaviorSubject,
   combineLatest as observableCombineLatest,
-  EMPTY,
   Observable,
   of,
 } from 'rxjs';
@@ -103,6 +103,7 @@ export class ClarinBitstreamDownloadPageComponent implements OnInit {
   private matomoService = inject(MatomoService);
   private downloadReturnService = inject(DownloadReturnService);
   private platformId = inject(PLATFORM_ID);
+  private destroyRef = inject(DestroyRef);
 
   constructor(
     protected route: ActivatedRoute,
@@ -233,10 +234,10 @@ export class ClarinBitstreamDownloadPageComponent implements OnInit {
     if (isPlatformServer(this.platformId)) {
       return of(true);
     }
-    if (this.downloadReturnService.isOpenedFromHistory()) {
-      return this.downloadReturnService.openItem(this.getItem(bitstream)).pipe(switchMap(() => EMPTY));
+    if (!this.destroyRef.destroyed && this.downloadReturnService.isOpenedFromHistory()) {
+      return this.downloadReturnService.openItem(this.getItem(bitstream)).pipe(filter((opened) => !opened));
     }
-    return this.downloadReturnService.leaveDownloadPage(this.getItem(bitstream));
+    return this.downloadReturnService.leaveDownloadPage(this.getItem(bitstream), this.destroyRef.destroyed);
   }
 
   /**
