@@ -8,6 +8,7 @@ import { getMockRequestService } from '../../shared/mocks/request.service.mock';
 import { createSuccessfulRemoteDataObject$ } from '../../shared/remote-data.utils';
 import { HALEndpointServiceStub } from '../../shared/testing/hal-endpoint-service.stub';
 import { NotificationsServiceStub } from '../../shared/testing/notifications-service.stub';
+import { PaginatedSearchOptions } from '../../shared/search/models/paginated-search-options.model';
 import { createPaginatedList } from '../../shared/testing/utils.test';
 import { RemoteDataBuildService } from '../cache/builders/remote-data-build.service';
 import { ObjectCacheService } from '../cache/object-cache.service';
@@ -177,6 +178,35 @@ describe('VersionHistoryDataService', () => {
     });
   });
 
+  describe('getLatestVersionFromHistory$', () => {
+    const versionOf = (version: Version, item: Partial<Item>): Version =>
+      Object.assign(new Version(), version, { item: createSuccessfulRemoteDataObject$(Object.assign(new Item(), item)) });
+    const latestOf = (newestFirst: Version[]): Version => {
+      let latest: Version;
+      spyOn(service, 'getVersions').and.callFake((_id: string, options: PaginatedSearchOptions) =>
+        createSuccessfulRemoteDataObject$(createPaginatedList(newestFirst.slice(0, options.pagination.pageSize))));
+      service.getLatestVersionFromHistory$(versionHistory).subscribe((version: Version) => latest = version);
+      return latest;
+    };
+    const published = versionOf(version1, { isArchived: true });
+
+    it('should return the newest version', () => {
+      expect(latestOf([versionOf(version2, { isArchived: true }), published])?.version).toBe(2);
+    });
+
+    it('should return the newest version when it is withdrawn', () => {
+      expect(latestOf([versionOf(version2, { isArchived: false, isWithdrawn: true }), published])?.version).toBe(2);
+    });
+
+    it('should skip a draft of a new version', () => {
+      expect(latestOf([versionOf(version2, { isArchived: false }), published])?.version).toBe(1);
+    });
+
+    it('should return the draft when there is no other version', () => {
+      expect(latestOf([versionOf(version2, { isArchived: false })])?.version).toBe(2);
+    });
+  });
+
   describe('isLatest$', () => {
     beforeEach(waitForAsync(() => {
       spyOn(service, 'getLatestVersion$').and.returnValue(of(version2));
@@ -185,6 +215,12 @@ describe('VersionHistoryDataService', () => {
       service.isLatest$(version1).subscribe((res) => {
         expect(res).toBe(false);
       });
+    });
+    it('should return true for a draft newer than the latest version', () => {
+      (service.getLatestVersion$ as jasmine.Spy).and.returnValue(of(version1));
+      let isLatest: boolean;
+      service.isLatest$(version2).subscribe((res: boolean) => isLatest = res);
+      expect(isLatest).toBeTrue();
     });
     it('should return true for version2', () => {
       service.isLatest$(version2).subscribe((res) => {
