@@ -9844,6 +9844,9 @@
   // "submission.sections.clarin-license.load-again": "Load the licenses again",
   "submission.sections.clarin-license.load-again": "Načíst licence znovu",
 
+  // "submission.sections.clarin-license.verify-error": "The license could not be verified, so it was not saved. Please try again later.",
+  "submission.sections.clarin-license.verify-error": "Licenci se nepodařilo ověřit, proto nebyla uložena. Zkuste to prosím později.",
+
   // "submission.sections.clarin-license.toggle.off-text": "Click to accept",
   "submission.sections.clarin-license.toggle.off-text": "Klikněte pro přijetí",
 
