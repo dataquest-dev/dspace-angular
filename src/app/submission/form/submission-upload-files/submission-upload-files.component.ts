@@ -108,6 +108,14 @@ export class SubmissionUploadFilesComponent implements OnChanges, OnDestroy {
   };
 
   /**
+   * Tell the footer whether this form still uploads files
+   */
+  public onPendingChange = (pending: boolean) => {
+    const others = this.submissionService.uploads$.value.filter((form) => form !== this);
+    this.submissionService.uploads$.next(pending ? [...others, this] : others);
+  };
+
+  /**
    * Initialize instance variables
    *
    * @param {NotificationsService} notificationsService

@@ -1,0 +1,11 @@
+// Save is disabled until the edited field loses the focus. Without this, the click that takes the focus away is lost.
+#save.disabled {
+  pointer-events: auto;
+  cursor: default;
+
+  // The colors of the button that is not hovered
+  &:hover {
+    background-color: var(--lt-clarin-purple) !important;
+    border-color: rgba(0,0,0,0.1) rgba(0,0,0,0.1) rgba(0,0,0,0.25) !important;
+  }
+}

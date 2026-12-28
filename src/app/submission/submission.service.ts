@@ -9,6 +9,7 @@ import {
 } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import {
+  BehaviorSubject,
   Observable,
   of,
   Subscription,
@@ -106,6 +107,11 @@ export class SubmissionService {
    * Observable used as timer
    */
   protected timer$: Observable<any>;
+
+  /**
+   * The forms that still upload files, also those that are closed already
+   */
+  readonly uploads$ = new BehaviorSubject<{ submissionId: string }[]>([]);
 
   private workspaceLinkPath = 'workspaceitems';
   private workflowLinkPath = 'workflowitems';

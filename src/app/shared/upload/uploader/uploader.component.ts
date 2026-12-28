@@ -9,6 +9,7 @@ import {
   EventEmitter,
   HostListener,
   Input,
+  OnDestroy,
   OnInit,
   Output,
   ViewEncapsulation,
@@ -65,7 +66,7 @@ export const MAX_UPLOAD_FILE_SIZE_CFG_PROPERTY = 'spring.servlet.multipart.max-f
     TranslateModule,
   ],
 })
-export class UploaderComponent implements OnInit, AfterViewInit {
+export class UploaderComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /**
    * Header key to impersonate a user
@@ -91,6 +92,12 @@ export class UploaderComponent implements OnInit, AfterViewInit {
    * The function to call before an upload
    */
   @Input() onBeforeUpload: () => void;
+
+  /**
+   * The function to call when the queue changes, with true while it has files. Not an output, because the upload goes on
+   * after this component is destroyed.
+   */
+  @Input() onPendingChange: (pending: boolean) => void;
 
   /**
    * Configuration for the ng2-file-upload component.
@@ -206,6 +213,7 @@ export class UploaderComponent implements OnInit, AfterViewInit {
   ngAfterViewInit(): void {
     this.uploader.onAfterAddingAll = ((items) => {
       this.onFileSelected.emit(items);
+      this.emitPending();
     });
     if (isUndefined(this.onBeforeUpload)) {
       this.onBeforeUpload = () => {return;};
@@ -231,6 +239,7 @@ export class UploaderComponent implements OnInit, AfterViewInit {
       };
     }
     this.uploader.onCompleteItem = (item: any, response: any, status: any, headers: any) => {
+      this.emitPending();
       // Check for a changed XSRF token in response & save new token if found (to both cookie & header for next request)
       // NOTE: this is only necessary because ng2-file-upload doesn't use an Http service and therefore never
       // triggers our xsrf.interceptor.ts. See this bug: https://github.com/valor-software/ng2-file-upload/issues/950
@@ -241,7 +250,13 @@ export class UploaderComponent implements OnInit, AfterViewInit {
       }
 
       if (isNotEmpty(response)) {
-        const responsePath = JSON.parse(response);
+        let responsePath;
+        try {
+          responsePath = JSON.parse(response);
+        } catch {
+          // An error page of the proxy. An exception here would stop the rest of the queue.
+          return;
+        }
         this.onCompleteItem.emit(responsePath);
         const fileName = item?.file?.name;
         this.onCompleteItemWithFile.emit(isNotEmpty(fileName) ? { response: responsePath, fileName } : { response: responsePath });
@@ -275,6 +290,13 @@ export class UploaderComponent implements OnInit, AfterViewInit {
     };
   }
 
+  ngOnDestroy(): void {
+    // Files that still wait for the size limit will not be sent any more
+    if (!this.uploader?.isUploading) {
+      this.onPendingChange?.(false);
+    }
+  }
+
   /**
    * Announce the progress of the upload to screen readers
    * @param progress
@@ -288,6 +310,18 @@ export class UploaderComponent implements OnInit, AfterViewInit {
       }
       this.lastProgressMessageUuid = this.liveRegionService.addMessage(message);
     }
+  }
+
+  /**
+   * Remove all files from the queue. The running upload goes last, otherwise its end would start the next one.
+   */
+  public cancelAll(): void {
+    [...this.uploader.queue].reverse().forEach((item: FileItem) => item.remove());
+    this.emitPending();
+  }
+
+  private emitPending(): void {
+    this.onPendingChange?.(this.uploader.queue.length > 0);
   }
 
   /**
@@ -359,6 +393,7 @@ export class UploaderComponent implements OnInit, AfterViewInit {
           item.remove();
           this.emitSizeLimitError(item.file);
         });
+      this.emitPending();
       if (this.uploader.autoUpload) {
         this.uploader.uploadAll();
       }
