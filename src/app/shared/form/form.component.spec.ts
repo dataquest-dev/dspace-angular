@@ -479,7 +479,7 @@ describe('FormComponent', () => {
       }
     }
 
-    it('should have a translated label', () => {
+    const buttonTexts = (label: string) => {
       TestBed.overrideComponent(FormComponent, { add: { imports: [DynamicFormStubComponent] } });
       const translateService = TestBed.inject(TranslateService);
       translateService.setTranslation('en', { 'form.add': 'Add more', 'form.remove': 'Remove', 'extensions.label': 'File extensions' });
@@ -487,17 +487,27 @@ describe('FormComponent', () => {
       formFixture = TestBed.createComponent(FormComponent);
       formComp = formFixture.componentInstance;
       formComp.formId = 'testFormArray';
-      (TEST_FORM_MODEL_WITH_ARRAY[0] as DynamicFormArrayModel).label = 'extensions.label';
+      (TEST_FORM_MODEL_WITH_ARRAY[0] as DynamicFormArrayModel).label = label;
       formComp.formModel = TEST_FORM_MODEL_WITH_ARRAY;
       formFixture.detectChanges();
 
-      const texts = (selector: string) => {
+      const texts = ['.fa-plus', '.fa-trash'].map((selector) => {
         const button: HTMLElement = formFixture.nativeElement.querySelector(selector).closest('button');
         return [button.title, button.getAttribute('aria-label')];
-      };
-      expect(texts('.fa-plus')).toEqual(['Add more File extensions', 'Add more File extensions']);
-      expect(texts('.fa-trash')).toEqual(['Remove File extensions 1', 'Remove File extensions 1']);
+      });
       formFixture.destroy();
+      return texts;
+    };
+
+    it('should have a translated label', () => {
+      expect(buttonTexts('extensions.label')).toEqual([
+        ['Add more File extensions', 'Add more File extensions'],
+        ['Remove File extensions 1', 'Remove File extensions 1'],
+      ]);
+    });
+
+    it('should not show the internal name of a field without a label', () => {
+      expect(buttonTexts(null)).toEqual([['Add more', 'Add more'], ['Remove 1', 'Remove 1']]);
     });
   });
 });
