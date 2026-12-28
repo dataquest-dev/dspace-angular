@@ -47,8 +47,8 @@ import {
 /** The longest time in ms a file waits for the page which replaces the download page. */
 const MAX_PAGE_LOAD_TIME = 5000;
 
-/** The longest time in ms the link of a file waits. It expires in two seconds. */
-const MAX_LINK_WAIT_TIME = 1000;
+/** The longest time in ms the link of a file waits. It expires in one to two seconds. */
+const MAX_LINK_WAIT_TIME = 500;
 
 /** The shortest time in ms between two files. */
 const FILE_INTERVAL = 2000;
@@ -79,7 +79,7 @@ export class DownloadReturnService {
   leaveDownloadPage(item$: Observable<Item>, navigation = this.getNavigation()): Observable<unknown> {
     this.hasPreviousPage = hasValue(navigation?.previousNavigation);
 
-    const canGoBack = this.hasPreviousPage && navigation.trigger !== 'popstate' && !this.hasLeft(navigation) &&
+    const canGoBack = this.hasPreviousPage && !this.isFromHistory(navigation) && !this.hasLeft(navigation) &&
       !String(navigation.previousNavigation.finalUrl).startsWith(getEndUserAgreementPath());
     const left$ = canGoBack ? this.goBack(navigation.previousNavigation.finalUrl) : this.openItem(item$, navigation);
     return this.waitForPage(MAX_PAGE_LOAD_TIME, left$).pipe(
@@ -156,7 +156,7 @@ export class DownloadReturnService {
    */
   isOpenedFromHistory(navigation: Navigation): boolean {
     if (hasValue(navigation?.previousNavigation)) {
-      return navigation.trigger === 'popstate';
+      return this.isFromHistory(navigation);
     }
     const [pageLoad] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
     return pageLoad?.type === 'back_forward';
@@ -166,10 +166,11 @@ export class DownloadReturnService {
    * Opens the file. When the browser displays it, Back returns to the page before it.
    */
   openFile(url: string) {
+    this.delayNextFile();
     if (this.hasPreviousPage) {
       // the user may have opened another page while the link was requested
       this.waitForPage(MAX_LINK_WAIT_TIME).subscribe(() => {
-        this.nextFileTime = Math.max(this.nextFileTime, Date.now() + FILE_INTERVAL);
+        this.delayNextFile();
         this._window.nativeWindow.location.href = url;
       });
     } else {
@@ -177,11 +178,20 @@ export class DownloadReturnService {
     }
   }
 
+  private delayNextFile() {
+    this.nextFileTime = Math.max(this.nextFileTime, Date.now() + FILE_INTERVAL);
+  }
+
   /**
    * The navigation which opens or opened the current page.
    */
   getNavigation(): Navigation {
     return this.router.currentNavigation() ?? this.router.lastSuccessfulNavigation;
+  }
+
+  private isFromHistory(navigation: Navigation): boolean {
+    // the router sets replaceUrl when a guard redirects Back or Forward, for example after a login
+    return navigation.trigger === 'popstate' || navigation.extras?.replaceUrl === true;
   }
 
   private hasLeft(navigation: Navigation): boolean {

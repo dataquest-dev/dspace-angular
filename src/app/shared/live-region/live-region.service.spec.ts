@@ -24,6 +24,7 @@ describe('liveRegionService', () => {
       new UUIDService(),
       accessibilitySettingsService,
       'browser',
+      new NgZone({}),
     );
   });
 
@@ -47,6 +48,7 @@ describe('liveRegionService', () => {
         new UUIDService(),
         accessibilitySettingsService,
         'server',
+        new NgZone({}),
       );
     });
 
