@@ -11,7 +11,10 @@ import {
   Output,
   ViewChild,
 } from '@angular/core';
-import { UntypedFormGroup } from '@angular/forms';
+import {
+  FormControl,
+  UntypedFormGroup,
+} from '@angular/forms';
 import {
   NgbDropdown,
   NgbDropdownModule,
@@ -186,7 +189,10 @@ export class DsDynamicScrollableDropdownComponent extends DsDynamicVocabularyCom
    */
   openDropdown(sdRef: NgbDropdown) {
     if (!this.model.readOnly) {
-      this.group.markAsUntouched();
+      // The other fields of the group keep the warning for a wrong value
+      Object.entries(this.group.controls)
+        .filter(([id, control]) => id === this.model.id || !(control instanceof FormControl) || isEmpty(control.value))
+        .forEach(([, control]) => control.markAsUntouched());
       this.inputText = null;
 
       const pageSize = Math.min(this.pageInfo.totalElements, 200);
