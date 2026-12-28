@@ -37,6 +37,35 @@ describe('clarin-shared-util', () => {
       expect(makeLinks('Visit www.example.org.')).toBe(
         'Visit <a href="http://www.example.org" target="_blank" rel="noopener noreferrer">www.example.org</a>.');
     });
+
+    describe('brackets', () => {
+      const linksIn = (text: string) =>
+        Array.from(makeLinks(text).matchAll(/<a href="([^"]*)"/g), (match) => match[1]);
+
+      it('does not include a bracket after the URL in the link', () => {
+        expect(makeLinks('See [https://example.org] now')).toBe(
+          'See [<a href="https://example.org" target="_blank" rel="noopener noreferrer">https://example.org</a>] now');
+        expect(makeLinks('See {https://example.org} now')).toBe(
+          'See {<a href="https://example.org" target="_blank" rel="noopener noreferrer">https://example.org</a>} now');
+      });
+
+      ['].', '],', '}.', '},', '.]', ',}', ']]', ']}.'].forEach((end: string) => {
+        it(`does not include "${end}" after the URL in the link`, () => {
+          expect(linksIn(`https://example.org/a${end}`)).toEqual(['https://example.org/a']);
+        });
+      });
+
+      it('keeps a pair of brackets of the URL', () => {
+        ['https://example.org/a[1]/b', 'https://example.org/a{1}/b', 'https://example.org/a[1]'].forEach((url: string) => {
+          expect(linksIn(url)).toEqual([url]);
+          expect(linksIn(`[${url}].`)).toEqual([url]);
+        });
+      });
+
+      it('ends the link at a round bracket and at ">"', () => {
+        expect(linksIn('(https://example.org/a) <https://example.org/b>.')).toEqual(['https://example.org/a', 'https://example.org/b']);
+      });
+    });
   });
 
   describe('buildAuthoritySearchFilter', () => {
