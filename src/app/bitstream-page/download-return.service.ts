@@ -18,6 +18,7 @@ import {
   Observable,
   of,
   queueScheduler,
+  timer,
 } from 'rxjs';
 import {
   catchError,
@@ -44,6 +45,12 @@ import {
 /** The longest time in ms a file waits for the page behind the download page. */
 const MAX_PAGE_LOAD_TIME = 5000;
 
+/** The longest time in ms the link of a file waits. It expires in two seconds. */
+const MAX_LINK_WAIT_TIME = 1000;
+
+/** The shortest time in ms between two files. */
+const FILE_INTERVAL = 2000;
+
 /**
  * Returns the user from a download page to the page where the download was started.
  */
@@ -58,6 +65,7 @@ export class DownloadReturnService {
   private zone = inject(NgZone);
 
   private hasPreviousPage = false;
+  private nextFileTime = 0;
 
   /**
    * Goes back to the page where the download was started, or opens the item when there is no such page.
@@ -72,7 +80,10 @@ export class DownloadReturnService {
     const canGoBack = this.hasPreviousPage && navigation.trigger !== 'popstate' && !this.hasLeft(navigation) &&
       !String(navigation.previousNavigation.finalUrl).startsWith(getEndUserAgreementPath());
     const left$: Observable<unknown> = canGoBack ? this.goBack() : this.openItem(item$, navigation);
-    return left$.pipe(switchMap(() => this.waitForPage()));
+    return left$.pipe(
+      switchMap(() => this.waitForPage(MAX_PAGE_LOAD_TIME)),
+      switchMap(() => this.waitForPreviousFile()),
+    );
   }
 
   private goBack(): Observable<unknown> {
@@ -86,17 +97,27 @@ export class DownloadReturnService {
   /**
    * Firefox stops the requests of the page when a file is opened, so the page has to load first.
    */
-  private waitForPage(): Observable<unknown> {
+  private waitForPage(maxTime: number): Observable<unknown> {
     return this.applicationRef.isStable.pipe(
       first((isStable) => isStable),
       timeout({
-        first: MAX_PAGE_LOAD_TIME,
+        first: maxTime,
         with: () => of(true),
         // a timer in the zone would keep the page from being stable
         scheduler: new LeaveZoneScheduler(this.zone, asyncScheduler),
       }),
       observeOn(new EnterZoneScheduler(this.zone, queueScheduler)),
     );
+  }
+
+  /**
+   * The browser opens one address at a time, so a file opened right after another one would stop it.
+   */
+  private waitForPreviousFile(): Observable<unknown> {
+    const now = Date.now();
+    const openTime = Math.max(now, this.nextFileTime);
+    this.nextFileTime = openTime + FILE_INTERVAL;
+    return openTime > now ? timer(openTime - now) : of(true);
   }
 
   /**
@@ -137,7 +158,10 @@ export class DownloadReturnService {
    */
   openFile(url: string) {
     if (this.hasPreviousPage) {
-      this._window.nativeWindow.location.href = url;
+      // the user may have opened another page while the link was requested
+      this.waitForPage(MAX_LINK_WAIT_TIME).subscribe(() => {
+        this._window.nativeWindow.location.href = url;
+      });
     } else {
       this.hardRedirectService.redirect(url);
     }

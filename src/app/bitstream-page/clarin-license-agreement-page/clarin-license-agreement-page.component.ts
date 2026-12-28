@@ -24,7 +24,6 @@ import {
 } from 'rxjs';
 import {
   filter,
-  finalize,
   switchMap,
   take,
 } from 'rxjs/operators';
@@ -292,7 +291,7 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
     const response = this.rdbService.buildFromRequestUUID(requestId);
     // Process response
     response
-      .pipe(getFirstCompletedRemoteData(), finalize(() => this.isLoading.next(false)))
+      .pipe(getFirstCompletedRemoteData())
       .subscribe(responseRD$ => {
         if (hasFailed(responseRD$.state)) {
           // A failed mail server answers with 500, a missing e-mail address with 400
@@ -301,6 +300,7 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
             'clarin.license.agreement.notification.cannot.send.email' : 'clarin-license-agreement-page.download-error'));
         }
         if (isEmpty(responseRD$?.payload)) {
+          this.isLoading.next(false);
           return;
         }
         const responseStringValue = Object.values(responseRD$.payload).join('');
@@ -361,6 +361,8 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
       }
     } catch (error) {
       this.notificationsService.error(this.translateService.instant('clarin-license-agreement-page.download-error'));
+    } finally {
+      this.isLoading.next(false);
     }
   }
 
