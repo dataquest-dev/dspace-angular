@@ -63,18 +63,18 @@ fail_cli() {
 }
 
 echo "Creating administrator user..."
-if ! docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli create-administrator -e dspace.admin.dev@dataquest.sk -f admin -l user -p "${ADMIN_PASSWORD}" -c en; then
+if ! docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm -T dspace-cli create-administrator -e dspace.admin.dev@dataquest.sk -f admin -l user -p "${ADMIN_PASSWORD}" -c en; then
     fail_cli "Failed to create the administrator."
 fi
 
 echo "Creating second administrator (tests may change or delete it)..."
-if ! docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli create-administrator -e dspace.admin2.dev@dataquest.sk -f admin2 -l user -p "${ADMIN_PASSWORD}" -c en; then
+if ! docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm -T dspace-cli create-administrator -e dspace.admin2.dev@dataquest.sk -f admin2 -l user -p "${ADMIN_PASSWORD}" -c en; then
     fail_cli "Failed to create the second administrator."
 fi
 
 echo "Creating one administrator per tester (a logout ends every session of an account)..."
 for i in 1 2 3 4 5; do
-    if ! docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm dspace-cli create-administrator -e dspace.tester$i.dev@dataquest.sk -f tester$i -l user -p "${ADMIN_PASSWORD}" -c en; then
+    if ! docker compose --env-file $ENVFILE -p $PROJECT -f docker/cli.yml $COMPOSE_FILES run --rm -T dspace-cli create-administrator -e dspace.tester$i.dev@dataquest.sk -f tester$i -l user -p "${ADMIN_PASSWORD}" -c en; then
         fail_cli "Failed to create the administrator of tester $i."
     fi
 done
