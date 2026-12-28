@@ -1,5 +1,7 @@
+import { NgZone } from '@angular/core';
 import {
   fakeAsync,
+  TestBed,
   tick,
 } from '@angular/core/testing';
 import { of } from 'rxjs';
@@ -57,6 +59,22 @@ describe('liveRegionService', () => {
       expect(accessibilitySettingsService.getAsNumber).not.toHaveBeenCalled();
     }));
   });
+
+  it('should not keep the page from being stable while a message is shown', fakeAsync(() => {
+    TestBed.configureTestingModule({
+      providers: [{ provide: AccessibilitySettingsService, useValue: accessibilitySettingsService }],
+    });
+    const zone = TestBed.inject(NgZone);
+    service = TestBed.inject(LiveRegionService);
+
+    zone.run(() => service.addMessage('Message One'));
+
+    expect(zone.hasPendingMacrotasks).toBeFalse();
+    expect(service.getMessages()).toEqual(['Message One']);
+
+    tick(200);
+    expect(service.getMessages()).toEqual([]);
+  }));
 
   describe('clearMessages', () => {
     it('should clear the messages', () => {

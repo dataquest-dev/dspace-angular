@@ -75,6 +75,17 @@ describe('DownloadReturnService', () => {
     expect(left).toHaveBeenCalledTimes(1);
   }));
 
+  it('should open the item when a guard redirected Back to the download page', fakeAsync(() => {
+    const navigation: any = { trigger: 'imperative', previousNavigation: { finalUrl: '/home' }, extras: { replaceUrl: true } };
+    router.lastSuccessfulNavigation = navigation;
+    service.leaveDownloadPage(of(item)).subscribe(left);
+    flushMicrotasks();
+
+    expect(service.isOpenedFromHistory(navigation)).toBeTrue();
+    expect(location.back).not.toHaveBeenCalled();
+    expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/items/item-uuid', { replaceUrl: true });
+  }));
+
   it('should keep the access token on the item page', fakeAsync(() => {
     router.lastSuccessfulNavigation = { previousNavigation: null, finalUrl: { queryParams: { dtoken: 'token', accessToken: 'a+b' } } };
     service.leaveDownloadPage(of(item)).subscribe(left);
@@ -138,6 +149,19 @@ describe('DownloadReturnService', () => {
     tick(2000);
   }));
 
+  it('should leave two seconds also for a file opened by a direct link', fakeAsync(() => {
+    router.lastSuccessfulNavigation = { previousNavigation: null };
+    service.leaveDownloadPage(of(item)).subscribe(left);
+    tick(1500);
+    service.openFile('file-link');
+    tick(1000);
+
+    leaveDownloadPage('imperative', '/items/item-uuid');
+
+    expect(location.back).not.toHaveBeenCalled();
+    tick(2000);
+  }));
+
   it('should not wait longer than five seconds for the item', fakeAsync(() => {
     router.lastSuccessfulNavigation = { previousNavigation: null };
     service.leaveDownloadPage(NEVER).subscribe(left);
@@ -196,6 +220,16 @@ describe('DownloadReturnService', () => {
       flushMicrotasks();
       expect(address.href).toBe('file-link');
       tick(1000);
+    }));
+
+    it('should open the file before its link expires', fakeAsync(() => {
+      leaveDownloadPage('imperative', '/items/item-uuid');
+
+      service.openFile('file-link');
+      tick(500);
+
+      expect(TestBed.inject(NativeWindowService).nativeWindow.location.href).toBe('file-link');
+      tick(5000);
     }));
 
     it('should not open two files at once', fakeAsync(() => {
