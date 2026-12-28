@@ -102,8 +102,9 @@ export function makeLinks(text: string): string {
     return text;
   }
   // Split the text into plain parts and URLs (the odd parts). Everything is escaped, so the links are the only HTML.
-  // A URL cannot end with punctuation, so the dot or comma after it stays in the plain text.
-  return text.split(/((?:(?:https?|ftp):\/\/|www\.)[^\s)"<>]*[^\s)"<>.,;:!?'])/)
+  // A URL cannot end with punctuation, so the dot or comma after it stays in the plain text. The same goes for `]` and `}`
+  // without the opening bracket in the URL.
+  return text.split(/((?:(?:https?|ftp):\/\/|www\.)(?:[.,;:!?']*(?:[^\s)"<>.,;:!?'[\]{}]|\[[^\s)"<>[\]]*]|{[^\s)"<>{}]*}))+)/)
     .map((part, i) => {
       if (i % 2 === 0) {
         return escape(part);
