@@ -26,6 +26,7 @@ import {
   map,
   switchMap,
   take,
+  tap,
 } from 'rxjs/operators';
 import {
   hasCompleted,
@@ -240,13 +241,20 @@ export class ClarinBitstreamDownloadPageComponent implements OnInit {
   }
 
   /**
-   * The item of the downloaded file.
+   * The item of the downloaded file, or nothing when the file belongs to no item. Fails when the item cannot be loaded.
    */
   protected getItem(bitstream: Bitstream): Observable<Item> {
+    const checkFailure = tap((rd: RemoteData<any>) => {
+      if (rd?.hasFailed) {
+        throw new Error(rd.errorMessage);
+      }
+    });
     return bitstream.bundle?.pipe(
       getFirstCompletedRemoteData(),
+      checkFailure,
       switchMap((bundleRD: RemoteData<Bundle>) => bundleRD.payload?.item ?? of(undefined)),
       find((itemRD: RemoteData<Item>) => !itemRD?.isLoading),
+      checkFailure,
       map((itemRD: RemoteData<Item>) => itemRD?.payload),
     ) ?? of(undefined);
   }

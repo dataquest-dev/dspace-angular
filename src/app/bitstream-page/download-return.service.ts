@@ -12,9 +12,11 @@ import {
   NavigationError,
   NavigationSkipped,
   Router,
+  UrlTree,
 } from '@angular/router';
 import {
   asyncScheduler,
+  from,
   Observable,
   of,
   queueScheduler,
@@ -42,7 +44,7 @@ import {
   isNotEmpty,
 } from '../shared/empty.util';
 
-/** The longest time in ms a file waits for the page behind the download page. */
+/** The longest time in ms a file waits for the page which replaces the download page. */
 const MAX_PAGE_LOAD_TIME = 5000;
 
 /** The longest time in ms the link of a file waits. It expires in two seconds. */
@@ -77,17 +79,19 @@ export class DownloadReturnService {
   leaveDownloadPage(item$: Observable<Item>, navigation = this.getNavigation()): Observable<unknown> {
     this.hasPreviousPage = hasValue(navigation?.previousNavigation);
 
-    // Back of the browser would stop another file which is just being opened
     const canGoBack = this.hasPreviousPage && navigation.trigger !== 'popstate' && !this.hasLeft(navigation) &&
-      Date.now() >= this.nextFileTime && !String(navigation.previousNavigation.finalUrl).startsWith(getEndUserAgreementPath());
-    const left$: Observable<unknown> = canGoBack ? this.goBack() : this.openItem(item$, navigation);
-    return left$.pipe(
-      switchMap(() => this.waitForPage(MAX_PAGE_LOAD_TIME)),
+      !String(navigation.previousNavigation.finalUrl).startsWith(getEndUserAgreementPath());
+    const left$ = canGoBack ? this.goBack(navigation.previousNavigation.finalUrl) : this.openItem(item$, navigation);
+    return this.waitForPage(MAX_PAGE_LOAD_TIME, left$).pipe(
       switchMap(() => this.waitForPreviousFile()),
     );
   }
 
-  private goBack(): Observable<unknown> {
+  private goBack(previousUrl: UrlTree): Observable<unknown> {
+    if (Date.now() < this.nextFileTime) {
+      // Back of the browser would stop another file which is just being opened
+      return from(this.router.navigateByUrl(previousUrl, { replaceUrl: true })).pipe(catchError(() => of(true)));
+    }
     this.location.back();
     return this.router.events.pipe(
       first((event) => event instanceof NavigationEnd || event instanceof NavigationCancel ||
@@ -97,9 +101,13 @@ export class DownloadReturnService {
 
   /**
    * Firefox stops the requests of the page when a file is opened, so the page has to load first.
+   *
+   * @param maxTime the longest time in ms, with the time of left$
+   * @param left$   emits when the page is opened
    */
-  private waitForPage(maxTime: number): Observable<unknown> {
-    return this.applicationRef.isStable.pipe(
+  private waitForPage(maxTime: number, left$: Observable<unknown> = of(true)): Observable<unknown> {
+    return left$.pipe(
+      switchMap(() => this.applicationRef.isStable),
       first((isStable) => isStable),
       timeout({
         first: maxTime,
@@ -161,6 +169,7 @@ export class DownloadReturnService {
     if (this.hasPreviousPage) {
       // the user may have opened another page while the link was requested
       this.waitForPage(MAX_LINK_WAIT_TIME).subscribe(() => {
+        this.nextFileTime = Math.max(this.nextFileTime, Date.now() + FILE_INTERVAL);
         this._window.nativeWindow.location.href = url;
       });
     } else {
