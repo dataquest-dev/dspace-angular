@@ -1,0 +1,118 @@
+import { Location } from '@angular/common';
+import { ApplicationRef } from '@angular/core';
+import {
+  fakeAsync,
+  flushMicrotasks,
+  TestBed,
+  tick,
+} from '@angular/core/testing';
+import {
+  NavigationEnd,
+  Router,
+} from '@angular/router';
+import {
+  BehaviorSubject,
+  of,
+  Subject,
+} from 'rxjs';
+
+import { HardRedirectService } from '../core/services/hard-redirect.service';
+import { NativeWindowService } from '../core/services/window.service';
+import { Item } from '../core/shared/item.model';
+import { DownloadReturnService } from './download-return.service';
+
+describe('DownloadReturnService', () => {
+  const item = Object.assign(new Item(), { uuid: 'item-uuid', metadata: {} });
+
+  let service: DownloadReturnService;
+  let router;
+  let location;
+  let left: jasmine.Spy;
+
+  beforeEach(() => {
+    router = jasmine.createSpyObj('router', { navigateByUrl: Promise.resolve(true), currentNavigation: null });
+    router.events = new Subject();
+    location = jasmine.createSpyObj('location', ['back']);
+    left = jasmine.createSpy('left');
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: Router, useValue: router },
+        { provide: Location, useValue: location },
+        { provide: HardRedirectService, useValue: jasmine.createSpyObj('hardRedirectService', ['redirect']) },
+        { provide: NativeWindowService, useValue: { nativeWindow: { location: { href: '' } } } },
+      ],
+    });
+    service = TestBed.inject(DownloadReturnService);
+  });
+
+  const leaveDownloadPage = (trigger: string, previousUrl: string) => {
+    router.lastSuccessfulNavigation = { trigger, previousNavigation: { finalUrl: previousUrl } };
+    service.leaveDownloadPage(of(item)).subscribe(left);
+    flushMicrotasks();
+  };
+
+  it('should go back to the previous page', fakeAsync(() => {
+    leaveDownloadPage('imperative', '/search?query=corpus');
+
+    expect(location.back).toHaveBeenCalledTimes(1);
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  }));
+
+  it('should open the item when the previous page was the End User Agreement', fakeAsync(() => {
+    leaveDownloadPage('imperative', '/info/end-user-agreement?redirect=%2Fbitstreams%2Fbitstream-uuid%2Fdownload');
+
+    expect(location.back).not.toHaveBeenCalled();
+    expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/items/item-uuid', { replaceUrl: true });
+    expect(left).toHaveBeenCalledTimes(1);
+  }));
+
+  it('should open the item when the user came to the download page with Back', fakeAsync(() => {
+    leaveDownloadPage('popstate', '/home');
+
+    expect(location.back).not.toHaveBeenCalled();
+    expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/items/item-uuid', { replaceUrl: true });
+    expect(left).toHaveBeenCalledTimes(1);
+  }));
+
+  it('should let the file open when the item page cannot be loaded', fakeAsync(() => {
+    router.navigateByUrl.and.returnValue(Promise.reject(new Error('Loading chunk failed')));
+
+    service.leaveDownloadPage(of(item)).subscribe({ next: left, error: () => undefined });
+    flushMicrotasks();
+
+    expect(left).toHaveBeenCalledTimes(1);
+  }));
+
+  describe('while the previous page is loading', () => {
+    let isStable$: BehaviorSubject<boolean>;
+
+    beforeEach(() => {
+      isStable$ = new BehaviorSubject(false);
+      spyOnProperty(TestBed.inject(ApplicationRef), 'isStable').and.returnValue(isStable$);
+    });
+
+    it('should wait with the file', fakeAsync(() => {
+      leaveDownloadPage('imperative', '/items/item-uuid');
+      router.events.next(new NavigationEnd(3, '/items/item-uuid', '/items/item-uuid'));
+
+      expect(left).not.toHaveBeenCalled();
+
+      isStable$.next(true);
+      flushMicrotasks();
+
+      expect(left).toHaveBeenCalledTimes(1);
+      tick(5000);
+    }));
+
+    it('should not wait longer than five seconds', fakeAsync(() => {
+      leaveDownloadPage('imperative', '/items/item-uuid');
+      router.events.next(new NavigationEnd(3, '/items/item-uuid', '/items/item-uuid'));
+
+      tick(4900);
+      expect(left).not.toHaveBeenCalled();
+
+      tick(200);
+      expect(left).toHaveBeenCalledTimes(1);
+    }));
+  });
+});

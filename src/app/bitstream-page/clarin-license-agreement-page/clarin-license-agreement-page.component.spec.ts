@@ -265,6 +265,20 @@ describe('ClarinLicenseAgreementPageComponent', () => {
         expect(nativeWindow.location.href).toEqual('file-link?dtoken=download-token');
       }));
 
+      it('should not take the user back when they left the page before the answer of the server', fakeAsync(() => {
+        const answer$ = new Subject<any>();
+        (TestBed.inject(RemoteDataBuildService).buildFromRequestUUID as jasmine.Spy).and.returnValue(answer$);
+
+        component.accept();
+        fixture.destroy();
+        router.routerState = { snapshot: { url: '/home' } };
+        answer$.next(createSuccessfulRemoteDataObject('download-token'));
+        flushMicrotasks();
+
+        expect(location.back).not.toHaveBeenCalled();
+        expect(nativeWindow.location.href).toEqual('file-link?dtoken=download-token');
+      }));
+
       it('should go back to that page and download all signed files', fakeAsync(() => {
         router.routerState = { snapshot: { url: '/items/item-uuid/download/zip' } };
         (hardRedirectService.getCurrentRoute as jasmine.Spy).and.returnValue('/repository/items/item-uuid/download/zip');

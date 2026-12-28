@@ -27,6 +27,7 @@ import { accessTokenResolver } from '../../core/auth/access-token.resolver';
 import { AuthService } from '../../core/auth/auth.service';
 import { RemoteDataBuildService } from '../../core/cache/builders/remote-data-build.service';
 import { AuthorizationDataService } from '../../core/data/feature-authorization/authorization-data.service';
+import { RemoteData } from '../../core/data/remote-data';
 import { RequestService } from '../../core/data/request.service';
 import { RequestEntryState } from '../../core/data/request-entry-state.model';
 import { HardRedirectService } from '../../core/services/hard-redirect.service';
@@ -396,6 +397,40 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
       component.ngOnInit();
 
       expect(router.navigateByUrl).not.toHaveBeenCalled();
+      expect(component.redirectToContent).toHaveBeenCalledOnceWith(fileLink);
+    });
+
+    it('should not take the user back when they left the page before the answer of the server', () => {
+      const clarinCheck$ = new Subject<RemoteData<any>>();
+      rdbService.buildFromRequestUUID.and.returnValue(clarinCheck$);
+      router.lastSuccessfulNavigation = { trigger: 'imperative', previousNavigation: {} };
+
+      component.ngOnInit();
+      fixture.destroy();
+      clarinCheck$.next(createSuccessfulRemoteDataObject({}));
+
+      expect(location.back).not.toHaveBeenCalled();
+      expect(nativeWindow.location.href).toEqual(contentHref);
+    });
+
+    it('should only redirect to the file on the server', () => {
+      (component as any).platformId = 'server';
+      router.lastSuccessfulNavigation = { trigger: 'imperative', previousNavigation: {} };
+
+      component.ngOnInit();
+
+      expect(location.back).not.toHaveBeenCalled();
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+      expect(hardRedirectService.redirect).toHaveBeenCalledOnceWith(contentHref);
+    });
+
+    it('should download again after Forward when the file belongs to no item', () => {
+      authService.isAuthenticated.and.returnValue(of(true));
+      bitstream.bundle = createSuccessfulRemoteDataObject$(null);
+      router.lastSuccessfulNavigation = { trigger: 'popstate', previousNavigation: {} };
+
+      component.ngOnInit();
+
       expect(component.redirectToContent).toHaveBeenCalledOnceWith(fileLink);
     });
 

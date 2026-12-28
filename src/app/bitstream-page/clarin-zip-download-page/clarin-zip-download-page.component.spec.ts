@@ -4,6 +4,7 @@ import {
   fakeAsync,
   flushMicrotasks,
   TestBed,
+  tick,
 } from '@angular/core/testing';
 import {
   ActivatedRoute,
@@ -190,7 +191,7 @@ describe('ClarinZipDownloadPageComponent', () => {
 
     it('should download the ZIP when all files are allowed', fakeAsync(() => {
       openPage();
-      flushMicrotasks();
+      tick();
 
       expect(requests.map((request: RestRequest) => request.href)).toEqual([zipLink, `${url}/authrn/first`]);
       expect(component.redirectToContent).toHaveBeenCalledOnceWith(`${zipLink}&content-url-with-headers`);
