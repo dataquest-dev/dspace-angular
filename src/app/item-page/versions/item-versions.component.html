@@ -32,16 +32,19 @@
                       </tr>
                     </thead>
                     <tbody>
+                      @let hasDraftVersion = hasDraftVersion$ | async;
                       @for (versionDTO of versionsDTO.versionDTOs; track versionDTO) {
                         <tr [id]="'version-row-' + versionDTO.version.id">
                           <td class="version-row-element-version">
-                            <ds-item-versions-row-element-version [hasDraftVersion]="hasDraftVersion$ | async"
-                              [version]="versionDTO.version"
-                              [item]="item" [displayActions]="displayActions"
-                              [itemVersion]="itemVersion"
-                              [versionBeingEditedNumber]="versionBeingEditedNumber"
-                              (versionsHistoryChange)="getAllVersions($event)"
-                            ></ds-item-versions-row-element-version>
+                            @if (hasDraftVersion !== null) {
+                              <ds-item-versions-row-element-version [hasDraftVersion]="hasDraftVersion"
+                                [version]="versionDTO.version"
+                                [item]="item" [displayActions]="displayActions"
+                                [itemVersion]="itemVersion"
+                                [versionBeingEditedNumber]="versionBeingEditedNumber"
+                                (versionsHistoryChange)="getAllVersions($event)"
+                              ></ds-item-versions-row-element-version>
+                            }
                           </td>
                           @if ((showSubmitter$ | async)) {
                             <td class="version-row-element-editor">

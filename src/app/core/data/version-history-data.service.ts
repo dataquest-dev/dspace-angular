@@ -14,6 +14,7 @@ import {
 } from 'rxjs/operators';
 
 import {
+  hasNoValue,
   hasValue,
   hasValueOperator,
 } from '../../shared/empty.util';
@@ -131,16 +132,16 @@ export class VersionHistoryDataService extends IdentifiableDataService<VersionHi
   }
 
   /**
-   * Get the latest version in a version history
+   * Get the latest version in a version history. A draft of a new version is skipped, unless it is the only version.
    * @param versionHistory
    */
   getLatestVersionFromHistory$(versionHistory: VersionHistory): Observable<Version> {
 
-    // Pagination options to fetch a single version on the first page (this is the latest version in the history)
+    // Only the newest version can be a draft, so the first two are enough
     const latestVersionOptions = Object.assign(new PaginationComponentOptions(), {
       id: 'item-newest-version-options',
       currentPage: 1,
-      pageSize: 1,
+      pageSize: 2,
     });
 
     const latestVersionSearch = new PaginatedSearchOptions({ pagination: latestVersionOptions });
@@ -150,7 +151,10 @@ export class VersionHistoryDataService extends IdentifiableDataService<VersionHi
       getRemoteDataPayload(),
       hasValueOperator(),
       filter((versions) => versions.page.length > 0),
-      map((versions) => versions.page[0]),
+      switchMap(({ page: [newest, previous] }) => hasNoValue(previous) ? of(newest) : newest.item.pipe(
+        getFirstCompletedRemoteData(),
+        map(({ payload: item }) => item?.isArchived === false && !item.isWithdrawn ? previous : newest),
+      )),
     );
 
   }
@@ -170,14 +174,14 @@ export class VersionHistoryDataService extends IdentifiableDataService<VersionHi
   }
 
   /**
-   * Check if the given version is the latest (return null if `version` is null)
+   * Check if the given version is the latest or its newer draft (return null if `version` is null)
    * @param version
    * @returns `true` if the specified version is the latest one, `false` otherwise, or `null` if the specified version is null
    */
   isLatest$(version: Version): Observable<boolean> {
     return version ? this.getLatestVersion$(version).pipe(
       take(1),
-      switchMap((latestVersion) => of(version.version === latestVersion.version)),
+      switchMap((latestVersion) => of(version.version >= latestVersion.version)),
     ) : of(null);
   }
 
