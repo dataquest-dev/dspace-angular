@@ -101,7 +101,8 @@ export class SectionUploadService {
   }
 
   /**
-   * Return the current position of a file in the section. It changes when a file before it is deleted
+   * Return the current position of a file in the section and if it is the primary one, null when no file is.
+   * They may change while a save of the file waits for another one
    *
    * @param submissionId
    *    The submission id
@@ -110,11 +111,13 @@ export class SectionUploadService {
    * @param fileUUID
    *    The bitstream UUID
    */
-  public getFileIndex(submissionId: string, sectionId: string, fileUUID: string): string {
-    let fileIndex: string;
-    this.getUploadedFileList(submissionId, sectionId).pipe(take(1))
-      .subscribe((files) => fileIndex = `${files.findIndex(({ uuid }) => uuid === fileUUID)}`);
-    return fileIndex;
+  public getFileState(submissionId: string, sectionId: string, fileUUID: string): { fileIndex: string, isPrimary: boolean | null } {
+    let fileState: { fileIndex: string, isPrimary: boolean | null };
+    this.getUploadedFilesData(submissionId, sectionId).pipe(take(1)).subscribe(({ primary, files }) => fileState = {
+      fileIndex: `${files.findIndex(({ uuid }) => uuid === fileUUID)}`,
+      isPrimary: primary ? primary === fileUUID : null,
+    });
+    return fileState;
   }
 
   /**

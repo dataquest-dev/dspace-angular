@@ -167,7 +167,6 @@ export class SubmissionObjectEffects {
         this.submissionService.getSubmissionObjectLinkName(),
         action.payload.submissionId,
         'sections')).pipe(
-        tap((response: SubmissionObject[]) => this.keepAnswer(action.payload.submissionId, response)),
         map((response: SubmissionObject[]) => new SaveSubmissionFormSuccessAction(action.payload.submissionId, response, action.payload.isManual, action.payload.isManual)),
         catchError(() => of(new SaveSubmissionFormErrorAction(action.payload.submissionId))));
     })));
@@ -182,7 +181,6 @@ export class SubmissionObjectEffects {
         this.submissionService.getSubmissionObjectLinkName(),
         action.payload.submissionId,
         'sections')).pipe(
-        tap((response: SubmissionObject[]) => this.keepAnswer(action.payload.submissionId, response)),
         map((response: SubmissionObject[]) => new SaveForLaterSubmissionFormSuccessAction(action.payload.submissionId, response)),
         catchError(() => of(new SaveSubmissionFormErrorAction(action.payload.submissionId))));
     })));
@@ -225,22 +223,10 @@ export class SubmissionObjectEffects {
         action.payload.submissionId,
         'sections',
         action.payload.sectionId)).pipe(
-        // An older save may have sent the changes of this one too. Then this one has no answer of its own
-        map((response: SubmissionObject[]) => response ?? this.skippedAnswer),
         // The answer of an older save would put back values that the user changed in the meantime
-        filter((response: SubmissionObject[]) => {
-          const isLast = action === this.lastSectionSave;
-          if (isLast) {
-            this.lastSectionSave = null;
-          }
-          this.keepAnswer(action.payload.submissionId, response);
-          return isLast;
-        }),
+        filter(() => action === this.lastSectionSave),
         map((response: SubmissionObject[]) => new SaveSubmissionSectionFormSuccessAction(action.payload.submissionId, response)),
-        catchError(() => {
-          this.skippedAnswer = null;
-          return of(new SaveSubmissionSectionFormErrorAction(action.payload.submissionId));
-        }));
+        catchError(() => of(new SaveSubmissionSectionFormErrorAction(action.payload.submissionId))));
     })));
 
   /**
@@ -279,7 +265,6 @@ export class SubmissionObjectEffects {
           );
         }),
       )).pipe(
-        tap((response: SubmissionObject[]) => this.keepAnswer(action.payload.submissionId, response)),
         map((response: SubmissionObject[]) => {
           if (this.canDeposit(response)) {
             return new DepositSubmissionAction(action.payload.submissionId);
@@ -396,11 +381,6 @@ export class SubmissionObjectEffects {
    */
   private lastSectionSave: SaveSubmissionSectionFormAction;
 
-  /**
-   * The last answer of the server, kept while a save of a section waits, see {@link keepAnswer}
-   */
-  private skippedAnswer: SubmissionObject[] = null;
-
   constructor(
     private actions$: Actions,
     private notificationsService: NotificationsService,
@@ -433,13 +413,6 @@ export class SubmissionObjectEffects {
       });
     }
     return canDeposit;
-  }
-
-  /**
-   * Keep the answer for the section save that still waits. If this save sent its changes too, it gets no answer of its own.
-   */
-  private keepAnswer(submissionId: string, response: SubmissionObject[]) {
-    this.skippedAnswer = this.lastSectionSave?.payload.submissionId === submissionId ? response ?? this.skippedAnswer : null;
   }
 
   /**

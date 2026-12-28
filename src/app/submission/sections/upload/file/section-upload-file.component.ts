@@ -312,9 +312,11 @@ export class SubmissionSectionUploadFileComponent implements OnChanges, OnInit, 
    * Delete bitstream from submission
    */
   protected deleteFile() {
-    this.subscriptions.push(this.operationsService.inQueue(this.submissionId, () => {
-      this.operationsBuilder.remove(this.pathCombiner.getPath(['files', this.uploadService.getFileIndex(this.submissionId, this.sectionId, this.fileId)]));
-      if (this.isPrimary) {
+    // The list of files may be drawn again before the answer comes, so do not unsubscribe with this component
+    this.operationsService.inQueue(this.submissionId, () => {
+      const { fileIndex, isPrimary } = this.uploadService.getFileState(this.submissionId, this.sectionId, this.fileId);
+      this.operationsBuilder.remove(this.pathCombiner.getPath(['files', fileIndex]));
+      if (isPrimary) {
         this.operationsBuilder.remove(this.pathCombiner.getPath('primary'));
       }
 
@@ -336,7 +338,7 @@ export class SubmissionSectionUploadFileComponent implements OnChanges, OnInit, 
         this.submissionService.notifySaveError();
         this.processingDelete$.next(false);
       },
-    }));
+    });
   }
 
 }

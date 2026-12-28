@@ -225,6 +225,7 @@ describe('SubmissionSectionUploadFileComponent', () => {
     });
 
     it('should delete primary if file we delete is primary', () => {
+      uploadService.getFileState.and.returnValue({ fileIndex: '0', isPrimary: true });
       compAsAny.isPrimary = true;
       compAsAny.pathCombiner = pathCombiner;
       operationsService.jsonPatchByResourceID.and.returnValue(of({}));

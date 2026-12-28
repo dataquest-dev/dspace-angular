@@ -2,7 +2,7 @@
 import {
   Component,
   Input,
-  OnInit,
+  OnChanges,
 } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -30,7 +30,7 @@ import { SubmissionSectionUploadAccessConditionsComponent } from '../../accessCo
     TruncatePipe,
   ],
 })
-export class SubmissionSectionUploadFileViewComponent implements OnInit {
+export class SubmissionSectionUploadFileViewComponent implements OnChanges {
 
   /**
    * The bitstream's metadata data
@@ -64,9 +64,10 @@ export class SubmissionSectionUploadFileViewComponent implements OnInit {
   };
 
   /**
-   * Initialize instance variables
+   * Update instance variables
    */
-  ngOnInit() {
+  ngOnChanges() {
+    this.metadata = {};
     if (isNotEmpty(this.fileData.metadata)) {
       this.metadata[this.fileTitleKey] = Metadata.all(this.fileData.metadata, 'dc.title');
       this.metadata[this.fileDescrKey] = Metadata.all(this.fileData.metadata, 'dc.description');

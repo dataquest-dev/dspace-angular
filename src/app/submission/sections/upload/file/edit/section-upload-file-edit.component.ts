@@ -1,7 +1,6 @@
 import {
   ChangeDetectorRef,
   Component,
-  OnDestroy,
   OnInit,
   ViewChild,
 } from '@angular/core';
@@ -21,10 +20,7 @@ import {
   OR_OPERATOR,
 } from '@ng-dynamic-forms/core';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-  of,
-  Subscription,
-} from 'rxjs';
+import { of } from 'rxjs';
 import {
   catchError,
   defaultIfEmpty,
@@ -46,7 +42,6 @@ import { BtnDisabledDirective } from '../../../../../shared/btn-disabled.directi
 import { dateToISOFormat } from '../../../../../shared/date.util';
 import {
   hasNoValue,
-  hasValue,
   isNotEmpty,
   isNotNull,
 } from '../../../../../shared/empty.util';
@@ -88,7 +83,7 @@ import {
   ],
 })
 export class SubmissionSectionUploadFileEditComponent
-implements OnInit, OnDestroy {
+implements OnInit {
 
   /**
    * The FormComponent reference
@@ -185,8 +180,6 @@ implements OnInit, OnDestroy {
    * @type {JsonPatchOperationPathCombiner}
    */
   protected pathCombiner: JsonPatchOperationPathCombiner;
-
-  protected subscriptions: Subscription[] = [];
 
   /**
    * Initialize instance variables
@@ -299,10 +292,6 @@ implements OnInit, OnDestroy {
       this.formModel = this.buildFileEditForm();
       this.cdr.detectChanges();
     }
-  }
-
-  ngOnDestroy(): void {
-    this.unsubscribeAll();
   }
 
   protected retrieveValueFromField(field: any) {
@@ -428,14 +417,19 @@ implements OnInit, OnDestroy {
   saveBitstreamData() {
     // validate form
     this.formService.validateAllFormFields(this.formRef.formGroup);
-    const saveBitstreamDataSubscription = this.formService.isValid(this.formId).pipe(
+    // The user may close this dialog with Escape before the answer comes, so do not unsubscribe with it
+    this.formService.isValid(this.formId).pipe(
       take(1),
       filter((isValid) => isValid),
       mergeMap(() => this.formService.getFormData(this.formId)),
       take(1),
       mergeMap((formData: any) => this.operationsService.inQueue(this.submissionId, () => {
-        const pathFragment = ['files', this.uploadService.getFileIndex(this.submissionId, this.sectionId, this.fileId)];
-        this.uploadService.updatePrimaryBitstreamOperation(this.pathCombiner.getPath('primary'), this.isPrimary, formData.primary[0], this.fileId);
+        const { fileIndex, isPrimary } = this.uploadService.getFileState(this.submissionId, this.sectionId, this.fileId);
+        const pathFragment = ['files', fileIndex];
+        // Another change may have set the primary file since this dialog was opened
+        if (formData.primary[0] !== !!this.isPrimary) {
+          this.uploadService.updatePrimaryBitstreamOperation(this.pathCombiner.getPath('primary'), isPrimary, formData.primary[0], this.fileId);
+        }
 
         // collect bitstream metadata
         Object.keys((formData.metadata))
@@ -537,11 +531,6 @@ implements OnInit, OnDestroy {
         );
       this.activeModal.close();
     });
-    this.subscriptions.push(saveBitstreamDataSubscription);
-  }
-
-  private unsubscribeAll() {
-    this.subscriptions.filter((sub) => hasValue(sub)).forEach((sub) => sub.unsubscribe());
   }
 
 }
