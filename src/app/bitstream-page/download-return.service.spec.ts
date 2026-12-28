@@ -74,6 +74,14 @@ describe('DownloadReturnService', () => {
     expect(left).toHaveBeenCalledTimes(1);
   }));
 
+  it('should keep the access token on the item page', fakeAsync(() => {
+    router.lastSuccessfulNavigation = { previousNavigation: null, finalUrl: { queryParams: { dtoken: 'token', accessToken: 'a+b' } } };
+    service.leaveDownloadPage(of(item)).subscribe(left);
+    flushMicrotasks();
+
+    expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/items/item-uuid?accessToken=a%2Bb', { replaceUrl: true });
+  }));
+
   it('should let the file open when the item page cannot be loaded', fakeAsync(() => {
     router.navigateByUrl.and.returnValue(Promise.reject(new Error('Loading chunk failed')));
 

@@ -1,6 +1,7 @@
 /* eslint-disable max-classes-per-file */
 import { Location } from '@angular/common';
 import {
+  ApplicationRef,
   Component,
   Input,
 } from '@angular/core';
@@ -346,15 +347,23 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
       rdbService.buildFromRequestUUID.and.returnValue(of(createSuccessfulRemoteDataObject({})));
       authorizationService.isAuthorized.and.returnValue(of(true));
       fileService.retrieveFileDownloadLink.and.returnValue(of(fileLink));
+      spyOnProperty(TestBed.inject(ApplicationRef), 'isStable').and.returnValue(of(true));
       bitstream.bundle = createSuccessfulRemoteDataObject$(Object.assign(new Bundle(), {
         item: createSuccessfulRemoteDataObject$(Object.assign(new Item(), { uuid: 'item-uuid', metadata: {} })),
       }));
     });
 
+    /** The page remembers the navigation which opened it. */
+    const createPage = (trigger: string) => {
+      router.lastSuccessfulNavigation = { id: 1, trigger, previousNavigation: {} };
+      component = TestBed.createComponent(ClarinBitstreamDownloadPageComponent).componentInstance;
+      spyOn(component, 'redirectToContent');
+    };
+
     it('should go back to the previous page first and only then ask for the link of a logged-in user', () => {
       authService.isAuthenticated.and.returnValue(of(true));
-      router.lastSuccessfulNavigation = { trigger: 'imperative', previousNavigation: {} };
 
+      createPage('imperative');
       component.ngOnInit();
 
       expect(location.back).toHaveBeenCalledTimes(1);
@@ -367,8 +376,7 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
     });
 
     it('should go back to the previous page and download for an anonymous user', () => {
-      router.lastSuccessfulNavigation = { trigger: 'imperative', previousNavigation: {} };
-
+      createPage('imperative');
       component.ngOnInit();
 
       expect(location.back).toHaveBeenCalledTimes(1);
@@ -400,23 +408,45 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
       expect(component.redirectToContent).toHaveBeenCalledOnceWith(fileLink);
     });
 
-    it('should not take the user back when they left the page before the answer of the server', () => {
+    it('should not take the user back when they went to another page before the answer of the server', () => {
       const clarinCheck$ = new Subject<RemoteData<any>>();
       rdbService.buildFromRequestUUID.and.returnValue(clarinCheck$);
-      router.lastSuccessfulNavigation = { trigger: 'imperative', previousNavigation: {} };
-
+      createPage('imperative');
       component.ngOnInit();
-      fixture.destroy();
+
+      router.currentNavigation.and.returnValue({ id: 2, trigger: 'imperative', previousNavigation: {} });
       clarinCheck$.next(createSuccessfulRemoteDataObject({}));
 
       expect(location.back).not.toHaveBeenCalled();
       expect(nativeWindow.location.href).toEqual(contentHref);
     });
 
-    it('should only redirect to the file on the server', () => {
-      (component as any).platformId = 'server';
-      router.lastSuccessfulNavigation = { trigger: 'imperative', previousNavigation: {} };
+    it('should not download again after Forward and Back before the answer of the server', () => {
+      const clarinCheck$ = new Subject<RemoteData<any>>();
+      rdbService.buildFromRequestUUID.and.returnValue(clarinCheck$);
+      createPage('popstate');
+      component.ngOnInit();
 
+      router.lastSuccessfulNavigation = { id: 2, trigger: 'popstate', previousNavigation: {} };
+      clarinCheck$.next(createSuccessfulRemoteDataObject({}));
+
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+      expect(nativeWindow.location.href).toEqual('');
+    });
+
+    it('should not download again after Forward when the user goes elsewhere while the item is loading', fakeAsync(() => {
+      authService.isAuthenticated.and.returnValue(of(true));
+      router.navigateByUrl.and.returnValue(Promise.resolve(false));
+      createPage('popstate');
+      component.ngOnInit();
+      flushMicrotasks();
+
+      expect(component.redirectToContent).not.toHaveBeenCalled();
+    }));
+
+    it('should only redirect to the file on the server', () => {
+      createPage('imperative');
+      (component as any).platformId = 'server';
       component.ngOnInit();
 
       expect(location.back).not.toHaveBeenCalled();
@@ -427,8 +457,8 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
     it('should download again after Forward when the file belongs to no item', () => {
       authService.isAuthenticated.and.returnValue(of(true));
       bitstream.bundle = createSuccessfulRemoteDataObject$(null);
-      router.lastSuccessfulNavigation = { trigger: 'popstate', previousNavigation: {} };
 
+      createPage('popstate');
       component.ngOnInit();
 
       expect(component.redirectToContent).toHaveBeenCalledOnceWith(fileLink);
@@ -436,8 +466,8 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
 
     it('should not download again when the user comes to the page with Back', () => {
       authService.isAuthenticated.and.returnValue(of(true));
-      router.lastSuccessfulNavigation = { trigger: 'popstate', previousNavigation: {} };
 
+      createPage('popstate');
       component.ngOnInit();
       router.events.next(new NavigationEnd(3, '/items/item-uuid', '/items/item-uuid'));
 

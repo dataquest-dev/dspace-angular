@@ -244,7 +244,7 @@ describe('ClarinLicenseAgreementPageComponent', () => {
 
       beforeEach(() => {
         router = TestBed.inject(Router);
-        router.lastSuccessfulNavigation = { trigger: 'imperative', previousNavigation: {} };
+        router.lastSuccessfulNavigation = { id: 1, trigger: 'imperative', previousNavigation: {} };
         router.events = new Subject();
         location = TestBed.inject(Location);
         nativeWindow = TestBed.inject(NativeWindowService).nativeWindow;
@@ -265,12 +265,12 @@ describe('ClarinLicenseAgreementPageComponent', () => {
         expect(nativeWindow.location.href).toEqual('file-link?dtoken=download-token');
       }));
 
-      it('should not take the user back when they left the page before the answer of the server', fakeAsync(() => {
+      it('should not take the user back when they went to another page before the answer of the server', fakeAsync(() => {
         const answer$ = new Subject<any>();
         (TestBed.inject(RemoteDataBuildService).buildFromRequestUUID as jasmine.Spy).and.returnValue(answer$);
 
         component.accept();
-        fixture.destroy();
+        router.currentNavigation.and.returnValue({ id: 2, trigger: 'imperative', previousNavigation: {} });
         router.routerState = { snapshot: { url: '/home' } };
         answer$.next(createSuccessfulRemoteDataObject('download-token'));
         flushMicrotasks();

@@ -1,4 +1,8 @@
-import { CommonModule } from '@angular/common';
+import {
+  CommonModule,
+  Location,
+} from '@angular/common';
+import { ApplicationRef } from '@angular/core';
 import {
   ComponentFixture,
   fakeAsync,
@@ -14,6 +18,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import {
   EMPTY,
   of,
+  Subject,
 } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -203,6 +208,24 @@ describe('ClarinZipDownloadPageComponent', () => {
 
       expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/items/item-uuid', { replaceUrl: true });
     }));
+
+    it('should not take the user back when they went to another page before the answer of the server', () => {
+      const files$ = new Subject();
+      (bitstreamService.findAllByItemAndBundleName as jasmine.Spy).and.returnValue(files$);
+      spyOnProperty(TestBed.inject(ApplicationRef), 'isStable').and.returnValue(of(true));
+      const goBack = spyOn(TestBed.inject(Location), 'back');
+      router.events = new Subject();
+      router.lastSuccessfulNavigation = { id: 1, trigger: 'imperative', previousNavigation: {} };
+      component = TestBed.createComponent(ClarinZipDownloadPageComponent).componentInstance;
+      spyOn(component, 'redirectToContent');
+
+      openPage();
+      router.currentNavigation.and.returnValue({ id: 2, trigger: 'imperative', previousNavigation: {} });
+      files$.next(createSuccessfulRemoteDataObject(createPaginatedList(files)));
+
+      expect(goBack).not.toHaveBeenCalled();
+      expect(component.redirectToContent).toHaveBeenCalledTimes(1);
+    });
 
     it('should show the license of the second file when only that one is not agreed', (done) => {
       refusedFile = 'second';
