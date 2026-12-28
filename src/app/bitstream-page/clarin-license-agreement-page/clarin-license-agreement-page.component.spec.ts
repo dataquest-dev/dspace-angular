@@ -265,6 +265,16 @@ describe('ClarinLicenseAgreementPageComponent', () => {
         expect(nativeWindow.location.href).toEqual('file-link?dtoken=download-token');
       }));
 
+      it('should not let the user agree again before the page is left', fakeAsync(() => {
+        component.accept();
+        flushMicrotasks();
+        expect(component.isLoading.value).toBeTrue();
+
+        router.events.next(new NavigationEnd(3, '/items/item-uuid', '/items/item-uuid'));
+        flushMicrotasks();
+        expect(component.isLoading.value).toBeFalse();
+      }));
+
       it('should not take the user back when they went to another page before the answer of the server', fakeAsync(() => {
         const answer$ = new Subject<any>();
         (TestBed.inject(RemoteDataBuildService).buildFromRequestUUID as jasmine.Spy).and.returnValue(answer$);
@@ -455,6 +465,11 @@ describe('ClarinLicenseAgreementPageComponent', () => {
 
       it('should say that the e-mail was not sent when there is no address for it', fakeAsync(() => {
         expect(failWith(400, 'SEND_TOKEN')).toHaveBeenCalledOnceWith('clarin.license.agreement.notification.cannot.send.email');
+      }));
+
+      it('should let the user agree again', fakeAsync(() => {
+        failWith(500, 'NAME');
+        expect(component.isLoading.value).toBeFalse();
       }));
 
       it('should not mention an e-mail when the user may not download', fakeAsync(() => {

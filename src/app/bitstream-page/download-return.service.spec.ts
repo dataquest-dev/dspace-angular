@@ -122,5 +122,38 @@ describe('DownloadReturnService', () => {
       tick(200);
       expect(left).toHaveBeenCalledTimes(1);
     }));
+
+    it('should not open a file while the user is opening another page', fakeAsync(() => {
+      const { location: address } = TestBed.inject(NativeWindowService).nativeWindow;
+      isStable$.next(true);
+      leaveDownloadPage('imperative', '/items/item-uuid');
+      router.events.next(new NavigationEnd(3, '/items/item-uuid', '/items/item-uuid'));
+      isStable$.next(false);
+
+      service.openFile('file-link');
+      flushMicrotasks();
+      expect(address.href).toBe('');
+
+      isStable$.next(true);
+      flushMicrotasks();
+      expect(address.href).toBe('file-link');
+      tick(1000);
+    }));
+
+    it('should not open two files at once', fakeAsync(() => {
+      const nextLeft = jasmine.createSpy('nextLeft');
+      leaveDownloadPage('imperative', '/items/item-uuid');
+      router.events.next(new NavigationEnd(3, '/items/item-uuid', '/items/item-uuid'));
+      service.leaveDownloadPage(of(item)).subscribe(nextLeft);
+      router.events.next(new NavigationEnd(5, '/items/item-uuid', '/items/item-uuid'));
+
+      isStable$.next(true);
+      flushMicrotasks();
+      expect(left).toHaveBeenCalledTimes(1);
+      expect(nextLeft).not.toHaveBeenCalled();
+
+      tick(2000);
+      expect(nextLeft).toHaveBeenCalledTimes(1);
+    }));
   });
 });
