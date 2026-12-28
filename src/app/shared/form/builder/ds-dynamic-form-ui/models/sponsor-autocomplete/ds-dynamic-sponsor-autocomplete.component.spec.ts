@@ -173,6 +173,13 @@ describe('DsDynamicSponsorAutocompleteComponent test suite', () => {
           'autocomplete_in_complex_input;euFunds;EC/H2020/825460;European Commission;Test project;info:eu-repo/grantAgreement/EC/H2020/825460');
       });
 
+      it('should store a picked project without a name and a funder', () => {
+        const project = Object.assign(new ExternalSourceEntry(), { id: 'info:eu-repo/grantAgreement/EC/H2020/825460', metadata: {} });
+
+        expect(autComp.composeSponsorInput(project)).toBe(
+          'autocomplete_in_complex_input;euFunds;EC/H2020/825460;;;info:eu-repo/grantAgreement/EC/H2020/825460');
+      });
+
       it('should keep the whole picked project when the user leaves the field', () => {
         const project = Object.assign(new ExternalSourceEntry(), {
           id: 'info:eu-repo/grantAgreement/EC/H2020/825460',

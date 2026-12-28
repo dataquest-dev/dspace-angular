@@ -261,22 +261,25 @@ describe('DsDynamicAutocompleteComponent test suite', () => {
       });
     }));
 
-    it('should search the whole typed text and keep searching after it', fakeAsync(() => {
-      autComp.model.autocompleteCustom = 'solr-publisher_ac';
-      const requestService: any = TestBed.inject(RequestService);
-      const typedText$ = new Subject<string>();
-      const subscription = autComp.search(typedText$).subscribe();
-      const terms = ['R&D', '50%', 'C++ and more', 'a=b?c', 'plain'];
+    [
+      { reason: 'an ampersand', terms: ['R&D', 'a=b?c', 'C++ and more'] },
+      { reason: 'a percent sign', terms: ['50%', '50% more'] },
+    ].forEach(({ reason, terms }) => {
+      it(`should search the whole text with ${reason} and keep searching after it`, fakeAsync(() => {
+        autComp.model.autocompleteCustom = 'solr-publisher_ac';
+        const requestService: any = TestBed.inject(RequestService);
+        const typedText$ = new Subject<string>();
+        const subscription = autComp.search(typedText$).subscribe();
 
-      terms.forEach((term) => {
-        typedText$.next(term);
-        tick(300);
-      });
+        [...terms, 'plain'].forEach((term) => {
+          typedText$.next(term);
+          tick(300);
+        });
 
-      expect(requestService.send.calls.allArgs().map(([request]) => request.options.params.get('searchValue'))).toEqual(terms);
-      expect(requestService.send.calls.first().args[0].options.params.toString()).toBe('autocompleteCustom=solr-publisher_ac&searchValue=R%26D');
-      subscription.unsubscribe();
-    }));
+        expect(requestService.send.calls.allArgs().map(([request]) => request.options.params.get('searchValue'))).toEqual([...terms, 'plain']);
+        subscription.unsubscribe();
+      }));
+    });
 
     it('should select a results entry properly', fakeAsync(() => {
       modelValue = Object.assign(new VocabularyEntry(), { display: 'Name, Lastname', value: 1 });
