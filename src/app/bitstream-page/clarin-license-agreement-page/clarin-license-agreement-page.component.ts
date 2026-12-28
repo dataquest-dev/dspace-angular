@@ -347,7 +347,12 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
       // Determine whether the URL already contains query parameters
       const separator = fileLink.includes('?') ? '&' : '?';
       const redirectUrl = isEmpty(params) ? fileLink : fileLink + separator + params.join('&');
-      this.downloadReturnService.openFile(await firstValueFrom(this.matomoService.appendVisitorIdToDownload(redirectUrl)));
+      const url = await firstValueFrom(this.matomoService.appendVisitorIdToDownload(redirectUrl));
+      if (zipLink) {
+        this.hardRedirectService.redirect(url);
+      } else {
+        this.downloadReturnService.openFile(url);
+      }
     } catch (error) {
       this.notificationsService.error(this.translateService.instant('clarin-license-agreement-page.download-error'));
     }
