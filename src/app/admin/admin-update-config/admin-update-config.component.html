@@ -49,7 +49,7 @@
                 class="form-select form-select-lg"
                 [(ngModel)]="selectedFile"
                 (ngModelChange)="onFileSelect($event)"
-                [disabled]="loading || configFiles.length === 0">
+                [disabled]="loading || saving || configFiles.length === 0">
                 <option [ngValue]="null">{{ getFileSelectionText() }}</option>
                 @for (file of configFiles; track file) {
                   <option [ngValue]="file">
