@@ -12,7 +12,10 @@ import {
 } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { cold } from 'jasmine-marbles';
-import { of } from 'rxjs';
+import {
+  BehaviorSubject,
+  of,
+} from 'rxjs';
 
 import { APP_DATA_SERVICES_MAP } from '../../../../config/app-config.interface';
 import { SubmissionUploadsModel } from '../../../core/config/models/config-submission-uploads.model';
@@ -312,6 +315,20 @@ describe('SubmissionSectionUploadComponent test suite', () => {
       expect(compAsAny.primaryBitstreamUUID).toEqual(null);
       expect(compAsAny.fileNames).toEqual(['123456-test-upload.jpg']);
 
+    });
+
+    it('should keep the component of a file when a save brings new data of the files', () => {
+      const uploadData$ = new BehaviorSubject<any>(mockUploadFilesData);
+      prepareComp();
+      uploadsConfigService.findByHref.and.returnValue(createSuccessfulRemoteDataObject$(Object.assign(new SubmissionUploadsModel(), mockUploadConfigResponse)));
+      bitstreamService.getUploadedFilesData.and.returnValue(uploadData$);
+      comp.onSectionInit();
+      const file = fixture.nativeElement.querySelector('ds-submission-upload-section-file');
+
+      uploadData$.next(JSON.parse(JSON.stringify(mockUploadFilesData)));
+
+      expect(file).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('ds-submission-upload-section-file')).toBe(file);
     });
 
     it('should properly read the section status when required is true', () => {
