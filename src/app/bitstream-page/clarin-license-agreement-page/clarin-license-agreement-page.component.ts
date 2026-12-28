@@ -2,12 +2,14 @@ import { AsyncPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
   Component,
-  DestroyRef,
   inject,
   Input,
   OnInit,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import {
+  Navigation,
+  Router,
+} from '@angular/router';
 import {
   TranslateModule,
   TranslateService,
@@ -186,7 +188,6 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
 
   private matomoService = inject(MatomoService);
   private downloadReturnService = inject(DownloadReturnService);
-  private destroyRef = inject(DestroyRef);
 
   constructor(
     protected clarinLicenseResourceMappingService: ClarinLicenseResourceMappingService,
@@ -256,6 +257,7 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
 
     this.isLoading.next(true);
 
+    const navigation = this.downloadReturnService.getNavigation();
     const requestId = this.requestService.generateRequestId();
     // Response type must be `text` because it throws response as error byd status code is 200 (Success).
     const requestOptions: HttpOptions = Object.create({
@@ -311,7 +313,7 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
         } else {
           // Or just download the bitstream by download token
           const downloadToken = Object.values(responseRD$?.payload).join('');
-          void this.redirectToDownload(downloadToken, zipLink);
+          void this.redirectToDownload(navigation, downloadToken, zipLink);
         }
       });
   }
@@ -330,14 +332,15 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
    * Redirects to the download link of the bitstream.
    * The download token and the request-a-copy access token, when there are any, go as query parameters.
    *
+   * @param navigation the navigation which opened this page
    * @param downloadToken
    * @param zipLink the page which downloads all files of the item, not set for a single file
    * @private
    */
-  private async redirectToDownload(downloadToken?: string, zipLink?: string): Promise<void> {
+  private async redirectToDownload(navigation: Navigation, downloadToken?: string, zipLink?: string): Promise<void> {
     try {
       // The link of a file expires in seconds, so the page is left before the link is requested
-      await firstValueFrom(this.downloadReturnService.leaveDownloadPage(this.item$, this.destroyRef.destroyed));
+      await firstValueFrom(this.downloadReturnService.leaveDownloadPage(this.item$, navigation));
       const fileLink = zipLink ?? await this.getFileLink();
 
       const params: string[] = [];

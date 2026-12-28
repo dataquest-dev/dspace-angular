@@ -6,6 +6,7 @@ import {
   NgZone,
 } from '@angular/core';
 import {
+  Navigation,
   NavigationCancel,
   NavigationEnd,
   NavigationError,
@@ -37,6 +38,7 @@ import { getItemPageRoute } from '../item-page/item-page-routing-paths';
 import {
   hasValue,
   isEmpty,
+  isNotEmpty,
 } from '../shared/empty.util';
 
 /** The longest time in ms a file waits for the page behind the download page. */
@@ -61,22 +63,15 @@ export class DownloadReturnService {
    * Goes back to the page where the download was started, or opens the item when there is no such page.
    * Emits when the file may be opened.
    *
-   * @param item$       the item of the file
-   * @param alreadyLeft whether the user left the download page before the download was allowed
+   * @param item$      the item of the file
+   * @param navigation the navigation which opened the download page
    */
-  leaveDownloadPage(item$: Observable<Item>, alreadyLeft = false): Observable<unknown> {
-    const navigation = this.getNavigation();
+  leaveDownloadPage(item$: Observable<Item>, navigation = this.getNavigation()): Observable<unknown> {
     this.hasPreviousPage = hasValue(navigation?.previousNavigation);
 
-    let left$: Observable<unknown>;
-    if (alreadyLeft) {
-      left$ = of(true);
-    } else if (this.hasPreviousPage && navigation.trigger !== 'popstate' &&
-      !String(navigation.previousNavigation.finalUrl).startsWith(getEndUserAgreementPath())) {
-      left$ = this.goBack();
-    } else {
-      left$ = this.openItem(item$);
-    }
+    const canGoBack = this.hasPreviousPage && navigation.trigger !== 'popstate' && !this.hasLeft(navigation) &&
+      !String(navigation.previousNavigation.finalUrl).startsWith(getEndUserAgreementPath());
+    const left$: Observable<unknown> = canGoBack ? this.goBack() : this.openItem(item$, navigation);
     return left$.pipe(switchMap(() => this.waitForPage()));
   }
 
@@ -105,22 +100,31 @@ export class DownloadReturnService {
   }
 
   /**
-   * Shows the item in place of the download page. Emits whether the item is open.
+   * Shows the item in place of the download page, unless the user is already on another page.
+   * Emits false when the file belongs to no item.
    */
-  openItem(item$: Observable<Item>): Observable<boolean> {
+  openItem(item$: Observable<Item>, navigation: Navigation): Observable<boolean> {
     return item$.pipe(
       take(1),
-      switchMap((item: Item) => isEmpty(item) ? of(false) :
-        this.router.navigateByUrl(getItemPageRoute(item), { replaceUrl: true })),
-      catchError(() => of(false)),
+      switchMap((item: Item) => {
+        if (this.hasLeft(navigation)) {
+          return of(true);
+        }
+        if (isEmpty(item)) {
+          return of(false);
+        }
+        const accessToken = navigation?.finalUrl?.queryParams.accessToken;
+        const params = isNotEmpty(accessToken) ? '?accessToken=' + encodeURIComponent(accessToken) : '';
+        return this.router.navigateByUrl(getItemPageRoute(item) + params, { replaceUrl: true }).then(() => true);
+      }),
+      catchError(() => of(true)),
     );
   }
 
   /**
    * Whether the user came to the download page with Back or Forward of the browser.
    */
-  isOpenedFromHistory(): boolean {
-    const navigation = this.getNavigation();
+  isOpenedFromHistory(navigation: Navigation): boolean {
     if (hasValue(navigation?.previousNavigation)) {
       return navigation.trigger === 'popstate';
     }
@@ -139,7 +143,14 @@ export class DownloadReturnService {
     }
   }
 
-  private getNavigation() {
+  /**
+   * The navigation which opens or opened the current page.
+   */
+  getNavigation(): Navigation {
     return this.router.currentNavigation() ?? this.router.lastSuccessfulNavigation;
+  }
+
+  private hasLeft(navigation: Navigation): boolean {
+    return this.getNavigation()?.id !== navigation?.id;
   }
 }

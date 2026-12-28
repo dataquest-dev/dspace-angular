@@ -4,7 +4,6 @@ import {
 } from '@angular/common';
 import {
   Component,
-  DestroyRef,
   inject,
   OnInit,
   PLATFORM_ID,
@@ -103,7 +102,7 @@ export class ClarinBitstreamDownloadPageComponent implements OnInit {
   private matomoService = inject(MatomoService);
   private downloadReturnService = inject(DownloadReturnService);
   private platformId = inject(PLATFORM_ID);
-  private destroyRef = inject(DestroyRef);
+  private navigation = this.downloadReturnService.getNavigation();
 
   constructor(
     protected route: ActivatedRoute,
@@ -234,10 +233,10 @@ export class ClarinBitstreamDownloadPageComponent implements OnInit {
     if (isPlatformServer(this.platformId)) {
       return of(true);
     }
-    if (!this.destroyRef.destroyed && this.downloadReturnService.isOpenedFromHistory()) {
-      return this.downloadReturnService.openItem(this.getItem(bitstream)).pipe(filter((opened) => !opened));
+    if (this.downloadReturnService.isOpenedFromHistory(this.navigation)) {
+      return this.downloadReturnService.openItem(this.getItem(bitstream), this.navigation).pipe(filter((hasItem) => !hasItem));
     }
-    return this.downloadReturnService.leaveDownloadPage(this.getItem(bitstream), this.destroyRef.destroyed);
+    return this.downloadReturnService.leaveDownloadPage(this.getItem(bitstream), this.navigation);
   }
 
   /**
