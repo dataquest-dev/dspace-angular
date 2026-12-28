@@ -13,6 +13,7 @@ import {
 import { TranslateModule } from '@ngx-translate/core';
 import {
   of,
+  queueScheduler,
   Subject,
 } from 'rxjs';
 import { take } from 'rxjs/operators';
@@ -38,6 +39,7 @@ import { FormBuilderService } from '../shared/form/builder/form-builder.service'
 import { FormService } from '../shared/form/form.service';
 import { getMockFormService } from '../shared/mocks/form-service.mock';
 import {
+  mockSubmissionDefinition,
   mockSubmissionId,
   mockSubmissionState,
 } from '../shared/mocks/submission.mock';
@@ -45,6 +47,7 @@ import { NotificationsService } from '../shared/notifications/notifications.serv
 import {
   createFailedRemoteDataObject,
   createSuccessfulRemoteDataObject,
+  createSuccessfulRemoteDataObject$,
 } from '../shared/remote-data.utils';
 import { HALEndpointServiceStub } from '../shared/testing/hal-endpoint-service.stub';
 import { NotificationsServiceStub } from '../shared/testing/notifications-service.stub';
@@ -60,6 +63,7 @@ import { SectionsService } from './sections/sections.service';
 import { SectionsType } from './sections/sections-type';
 import { SubmissionSectionUploadFileEditComponent } from './sections/upload/file/edit/section-upload-file-edit.component';
 import { SubmissionSectionUploadFileComponent } from './sections/upload/file/section-upload-file.component';
+import { SectionUploadService } from './sections/upload/section-upload.service';
 import { submissionReducers } from './submission.reducers';
 import { SubmissionService } from './submission.service';
 
@@ -120,8 +124,9 @@ describe('Changes of a file and of the collection while the submission is being 
         { provide: FormService, useValue: getMockFormService() },
         { provide: NgbActiveModal, useValue: activeModal },
         { provide: SectionsService, useValue: { getSectionState: () => of({ sectionType: SectionsType.Upload }) } },
+        { provide: SubmissionObjectDataService, useValue: { findById: () => createSuccessfulRemoteDataObject$({ id: submissionId, sections: {} }) } },
         ...[
-          SubmissionRestService, RouteService, SearchService, FormBuilderService, CollectionDataService, DSONameService, SubmissionObjectDataService, WorkspaceitemDataService,
+          SubmissionRestService, RouteService, SearchService, FormBuilderService, CollectionDataService, DSONameService, WorkspaceitemDataService,
         ].map((service: any) => ({ provide: service, useValue: {} })),
       ],
     });
@@ -138,12 +143,17 @@ describe('Changes of a file and of the collection while the submission is being 
     operationsService.jsonPatchByResourceType('workspaceitems', submissionId, 'sections').subscribe();
   }
 
-  function accept(request: number, answer: any = { id: submissionId, sections: {} }) {
-    requests[request].answer$.next(createSuccessfulRemoteDataObject({ dataDefinition: [answer] }, Date.now() + 1000));
+  // An answer comes from the store, so inside its scheduler
+  function answer(request: number, remoteData: RemoteData<any>) {
+    queueScheduler.schedule(() => requests[request].answer$.next(remoteData));
+  }
+
+  function accept(request: number, submission: any = { id: submissionId, sections: {} }) {
+    answer(request, createSuccessfulRemoteDataObject({ dataDefinition: [submission] }, Date.now() + 1000));
   }
 
   function refuse(request: number) {
-    requests[request].answer$.next(createFailedRemoteDataObject('Refused', 422, Date.now() + 1000));
+    answer(request, createFailedRemoteDataObject('Refused', 422, Date.now() + 1000));
   }
 
   function sentOperations() {
@@ -193,15 +203,20 @@ describe('Changes of a file and of the collection while the submission is being 
     store.dispatch(new SaveSubmissionSectionFormAction(submissionId, sectionId));
   }
 
+  function uploadSection(): any {
+    let section: any;
+    store.pipe(take(1)).subscribe((state) => section = state.submission.objects[submissionId].sections.upload.data);
+    return section;
+  }
+
   function filesInList(): any[] {
-    let list: any[];
-    store.pipe(take(1)).subscribe((state) => list = state.submission.objects[submissionId].sections.upload.data.files);
-    return list;
+    return uploadSection().files;
   }
 
   const saveOfTitle = ['replace /sections/traditionalpageone/dc.title/0'];
   const saveOfDescription = (index: number) => [`add /sections/upload/files/${index}/metadata/dc.description`];
   const changeOfCollection = ['replace /sections/collection'];
+  const deleteOfFile = (index: number) => [`remove /sections/upload/files/${index}`];
 
   it('should send the description of a file after the running save', () => {
     saveTitle();
@@ -222,7 +237,7 @@ describe('Changes of a file and of the collection while the submission is being 
     expect(sentOperations()).toEqual([saveOfTitle]);
 
     accept(0);
-    expect(sentOperations()).toEqual([saveOfTitle, ['remove /sections/upload/files/0']]);
+    expect(sentOperations()).toEqual([saveOfTitle, deleteOfFile(0)]);
 
     accept(1);
     expect(file.processingDelete$.getValue()).toBeFalse();
@@ -247,7 +262,7 @@ describe('Changes of a file and of the collection while the submission is being 
 
     accept(0);
     // The second file is the first one now
-    expect(sentOperations()).toEqual([['remove /sections/upload/files/0'], ['remove /sections/upload/files/0']]);
+    expect(sentOperations()).toEqual([deleteOfFile(0), deleteOfFile(0)]);
   });
 
   it('should save the description of the right file when a file before it is deleted first', () => {
@@ -255,7 +270,7 @@ describe('Changes of a file and of the collection while the submission is being 
     saveDescription(2);
 
     accept(0);
-    expect(sentOperations()).toEqual([['remove /sections/upload/files/0'], saveOfDescription(1)]);
+    expect(sentOperations()).toEqual([deleteOfFile(0), saveOfDescription(1)]);
   });
 
   it('should show an error and the buttons of the file dialog when the answer has no files', () => {
@@ -295,6 +310,53 @@ describe('Changes of a file and of the collection while the submission is being 
     expect(sentOperations()[1]).toEqual(['replace /sections/upload/primary', ...saveOfDescription(1)]);
   });
 
+  it('should choose another primary file in the file dialog when the first one has just been switched off', () => {
+    TestBed.inject(SectionUploadService).updateFilePrimaryBitstream(submissionId, 'upload', 'first');
+    operationsBuilder.remove(upload.getPath('primary'));
+    saveSection('upload');
+    saveDescription(1, true);
+
+    accept(0, { id: submissionId, sections: { upload: { primary: null, files } } });
+    expect(sentOperations()).toEqual([['remove /sections/upload/primary'], ['add /sections/upload/primary', ...saveOfDescription(1)]]);
+  });
+
+  it('should keep a new primary file that is chosen while the delete of the old one waits', async () => {
+    TestBed.inject(SectionUploadService).updateFilePrimaryBitstream(submissionId, 'upload', 'first');
+    deleteFile(2);
+    deleteFile(0);
+    // Only the changes that are newer than the running save are kept
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    operationsBuilder.replace(upload.getPath('primary'), 'second', true);
+    saveSection('upload');
+
+    accept(0);
+    expect(sentOperations()).toEqual([deleteOfFile(2), ['replace /sections/upload/primary', ...deleteOfFile(0)]]);
+  });
+
+  it('should delete a file after a change to a collection with another form', () => {
+    const collection = changeCollection();
+    collection.collectionChange.subscribe(() => TestBed.inject(SubmissionService).resetSubmissionObject(
+      newCollection.id, submissionId, 'self', mockSubmissionDefinition, { upload: { primary: null, files } } as any, { metadata: {} } as any));
+    deleteFile(0);
+
+    accept(0);
+    queueScheduler.schedule(() => submission$.next(createSuccessfulRemoteDataObject({ id: submissionId })));
+    expect(sentOperations()).toEqual([changeOfCollection, deleteOfFile(0)]);
+  });
+
+  it('should have no primary file after the delete of a file that was chosen as primary just before', () => {
+    operationsBuilder.add(upload.getPath('primary'), 'first', false, true);
+    saveSection('upload');
+    deleteFile(0);
+    fixture.destroy();
+
+    accept(0, { id: submissionId, sections: { upload: { primary: 'first', files } } });
+    expect(uploadSection().primary).toBe('first');
+
+    accept(1);
+    expect(uploadSection().primary).toBeNull();
+  });
+
   it('should finish the delete of a file and send the next save when the list of files is drawn again', () => {
     deleteFile(0);
     fixture.destroy();
@@ -302,7 +364,7 @@ describe('Changes of a file and of the collection while the submission is being 
 
     accept(0);
     expect(filesInList().map(({ uuid }) => uuid)).toEqual(['second', 'third']);
-    expect(sentOperations()).toEqual([['remove /sections/upload/files/0'], saveOfTitle]);
+    expect(sentOperations()).toEqual([deleteOfFile(0), saveOfTitle]);
   });
 
   it('should finish the save of a description and send the next save when the file dialog is closed', () => {
@@ -342,7 +404,7 @@ describe('Changes of a file and of the collection while the submission is being 
     expect(sentOperations()).toEqual([saveOfTitle]);
 
     deposit$.error(new Error('Refused'));
-    expect(sentOperations()).toEqual([saveOfTitle, ['remove /sections/upload/files/0']]);
+    expect(sentOperations()).toEqual([saveOfTitle, deleteOfFile(0)]);
   });
 
   describe('when the server refuses the change', () => {
@@ -360,6 +422,15 @@ describe('Changes of a file and of the collection while the submission is being 
 
         saveTitle();
         expect(sentOperations()[1]).toEqual(saveOfTitle);
+      });
+
+      it(`should not deposit without ${name}`, () => {
+        const deposit = spyOn(TestBed.inject(SubmissionService), 'depositSubmission').and.returnValue(new Subject<any>());
+        change();
+        store.dispatch(new SaveAndDepositSubmissionAction(submissionId));
+
+        refuse(0);
+        expect(deposit).not.toHaveBeenCalled();
       });
     });
 
