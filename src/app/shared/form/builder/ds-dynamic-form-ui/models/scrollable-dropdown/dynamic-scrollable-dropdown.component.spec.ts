@@ -18,6 +18,7 @@ import {
   ReactiveFormsModule,
   UntypedFormControl,
   UntypedFormGroup,
+  Validators,
 } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { NgbModule } from '@ng-bootstrap/ng-bootstrap';
@@ -164,6 +165,34 @@ describe('Dynamic Dynamic Scrollable Dropdown component', () => {
         scrollableDropdownFixture.detectChanges();
 
         expect(hasClass(menuEl, 'show')).toBeTruthy();
+      });
+
+      describe('when the menu is opened next to another field of the same group', () => {
+        let size: UntypedFormControl;
+        let dropdown: UntypedFormControl;
+
+        beforeEach(() => {
+          size = new UntypedFormControl('', [Validators.required, Validators.pattern(/^\d+$/)]);
+          dropdown = new UntypedFormControl(null, Validators.required);
+          scrollableDropdownComp.group = new UntypedFormGroup({ dropdown, size });
+          scrollableDropdownComp.group.markAllAsTouched();
+        });
+
+        function openMenu() {
+          scrollableDropdownFixture.debugElement.query(By.css('input.form-control')).nativeElement.click();
+        }
+
+        it('should keep the warning of the other field when its value is wrong', () => {
+          size.setValue('12 GB');
+          openMenu();
+          expect(size.invalid && size.touched).toBeTrue();
+        });
+
+        it('should not show empty fields as wrong', () => {
+          openMenu();
+          expect(size.touched).toBeFalse();
+          expect(dropdown.touched).toBeFalse();
+        });
       });
 
       it('should fetch the next set of results when the user scroll to the end of the list', fakeAsync(() => {
