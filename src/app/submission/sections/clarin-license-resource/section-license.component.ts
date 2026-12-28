@@ -33,7 +33,6 @@ import {
   FindListOptions,
   MAX_PAGE_SIZE,
 } from 'src/app/core/data/find-list-options.model';
-import { hasFailed } from 'src/app/core/data/request-entry-state.model';
 
 import { RemoteDataBuildService } from '../../../core/cache/builders/remote-data-build.service';
 import { RequestParam } from '../../../core/cache/models/request-param.model';
@@ -179,6 +178,11 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
    * @type {Array}
    */
   protected subs: Subscription[] = [];
+
+  /**
+   * The save of the last selected license. The next one waits for it, so the item ends with the license selected last.
+   */
+  private lastSave: Promise<void> = Promise.resolve();
 
   /**
    * Initialize instance variables
@@ -335,8 +339,7 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
     await this.getActualSubmissionItem()
       .then(submissionItemRD => {
         if (!submissionItemRD?.hasSucceeded || !submissionItemRD.payload?._links?.self?.href) {
-          this.showSaveError('submission.sections.general.save_error_notice', selectedLicenseName);
-          return;
+          return this.showSaveError('submission.sections.general.save_error_notice', selectedLicenseName);
         }
         const requestId = this.requestService.generateRequestId();
         // Route the PATCH through the `clarin-license` submission step so it
@@ -349,12 +352,12 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
         this.requestService.send(request);
 
         // process the response
-        this.rdbService.buildFromRequestUUID(requestId)
+        return this.rdbService.buildFromRequestUUID(requestId)
           .pipe(getFirstCompletedRemoteData())
-          .subscribe((response: RemoteData<SubmissionObject>) => {
-            if (response.hasFailed) {
-              this.showSaveError('submission.sections.general.save_error_notice', selectedLicenseName);
-              return;
+          .toPromise()
+          .then((response: RemoteData<SubmissionObject>) => {
+            if (!response?.hasSucceeded) {
+              return this.showSaveError('submission.sections.general.save_error_notice', selectedLicenseName);
             }
 
             // show validation errors in every section
@@ -382,15 +385,18 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
    * Tell the user that the license was not saved and show the one that the item really has.
    * A license that the user selected in the meantime stays.
    */
-  private showSaveError(messageKey: string, notSavedLicenseName: string) {
+  private async showSaveError(messageKey: string, notSavedLicenseName: string) {
     this.notificationsService.error(null, this.translateService.get(messageKey));
+    // The server may have saved the license even when its answer did not come
+    const submissionItemRD = await this.getActualSubmissionItem();
     if (this.selectedLicenseName !== notSavedLicenseName) {
       return;
     }
+    const savedLicense: any = submissionItemRD?.hasSucceeded
+      ? submissionItemRD.payload.sections?.[this.sectionData.id]
+      : await this.sectionService.getSectionData(this.submissionId, this.sectionData.id, this.sectionData.sectionType).pipe(take(1)).toPromise();
     this.unsupportedLicenseMsgHidden.next(true);
-    this.sectionService.getSectionData(this.submissionId, this.sectionData.id, this.sectionData.sectionType)
-      .pipe(take(1))
-      .subscribe((savedLicense: any) => void this.selectLicenseOnInit(savedLicense?.name));
+    await this.selectLicenseOnInit(savedLicense?.name);
     this.updateSectionStatus();
   }
 
@@ -469,8 +475,13 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
    */
   private async maintainLicenseSelection() {
     const verifiedLicenseName = this.selectedLicenseName;
-    this.isLicenseSupported(verifiedLicenseName)
+    this.lastSave = this.lastSave
+      .then(() => this.isLicenseSupported(verifiedLicenseName))
       .then(isSupported => {
+        if (this.selectedLicenseName !== verifiedLicenseName) {
+          // The user has selected another license, which is verified on its own
+          return;
+        }
         // the user has chosen first supported license so the validation errors could be showed
         if (!this.couldShowValidationErrors) {
           this.couldShowValidationErrors = true;
@@ -481,7 +492,7 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
         if (isSupported && this.selectedLicenseName !== this.licenseSelectorDefaultValue) {
           selectedLicenseName = this.selectedLicenseName;
         }
-        this.sendRequest(selectedLicenseName);
+        return this.sendRequest(selectedLicenseName);
       })
       .catch(() => this.showSaveError('submission.sections.clarin-license.verify-error', verifiedLicenseName));
   }
@@ -510,10 +521,10 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
       return true;
     }
     const response = await this.findClarinLicenseByName(licenseName);
-    if (hasFailed(response?.state)) {
-      throw new Error(response.errorMessage);
+    if (!response?.hasSucceeded) {
+      throw new Error(response?.errorMessage);
     }
-    return response?.payload?.page?.length !== 0;
+    return isNotEmpty(response.payload?.page);
   }
 
   /**
