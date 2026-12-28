@@ -10,7 +10,10 @@ import {
   waitForAsync,
 } from '@angular/core/testing';
 import { RouterModule } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import {
+  TranslateModule,
+  TranslateService,
+} from '@ngx-translate/core';
 import {
   of,
   Subject,
@@ -508,7 +511,10 @@ describe('ItemEditBitstreamBundleComponent with two bundles on one page', () => 
       .toEqual([]);
   });
 
-  it('should have the same label and title on the remove button', () => {
+  it('should have a translated label on the remove button', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { 'item.edit.bitstreams.edit.buttons.remove': 'Remove' });
+    translate.use('en');
     const objectUpdatesService = TestBed.inject(ObjectUpdatesService) as jasmine.SpyObj<ObjectUpdatesService>;
     objectUpdatesService.getFieldUpdatesExclusive.and.returnValue(of({ 'bitstream-1': { field: { uuid: 'bitstream-1' }, changeType: undefined } } as any));
     const itemBitstreamsService = TestBed.inject(ItemBitstreamsService) as any;
@@ -517,6 +523,6 @@ describe('ItemEditBitstreamBundleComponent with two bundles on one page', () => 
     fixture.detectChanges();
 
     const button: HTMLElement = fixture.nativeElement.querySelector('.fa-trash-alt').parentElement;
-    expect(button.getAttribute('aria-label')).toBe(button.title);
+    expect(button.getAttribute('aria-label')).toBe('Remove');
   });
 });
