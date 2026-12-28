@@ -172,6 +172,19 @@ describe('ClarinItemVersionsFieldComponent', () => {
       expect(links.map((link) => link.nativeElement.textContent.trim())).toEqual(['First version']);
     });
 
+    it('should link a withdrawn version, which has no accession date for other users', () => {
+      const withdrawn = Object.assign(new Version(), version1, {
+        item: createSuccessfulRemoteDataObject$(Object.assign(new Item(), item1, { isArchived: false, isWithdrawn: true })),
+      });
+      versionHistoryServiceSpy.getVersions.and.returnValue(
+        createSuccessfulRemoteDataObject$(paginatedVersions([withdrawn, version2])),
+      );
+      component.ngOnInit();
+      fixture.detectChanges();
+      const links = fixture.debugElement.queryAll(By.css('.dropdown-versions a'));
+      expect(links.map((link) => link.nativeElement.textContent.trim())).toEqual(['Second version', 'First version']);
+    });
+
     it('should link an older version which is not in the archive any more', () => {
       const older = Object.assign(new Version(), version1, {
         item: createSuccessfulRemoteDataObject$(Object.assign(new Item(), item1, {

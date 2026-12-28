@@ -198,6 +198,11 @@ describe('VersionHistoryDataService', () => {
       expect(latestOf([versionOf(version2, { isArchived: false, isWithdrawn: true }), published])?.version).toBe(2);
     });
 
+    it('should return the newest version when it was published and is not in the archive any more', () => {
+      const newest = versionOf(version2, { isArchived: false, metadata: { 'dc.date.accessioned': [{ value: '2026-01-01' }] } as any });
+      expect(latestOf([newest, published])?.version).toBe(2);
+    });
+
     it('should skip a draft of a new version', () => {
       expect(latestOf([versionOf(version2, { isArchived: false }), published])?.version).toBe(1);
     });

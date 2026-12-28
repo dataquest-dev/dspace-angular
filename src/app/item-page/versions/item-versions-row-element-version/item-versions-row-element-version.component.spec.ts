@@ -159,6 +159,7 @@ describe('ItemVersionsRowElementVersionComponent', () => {
     });
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('.left-column a'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('.left-column')).nativeElement.textContent).toContain('Version item title');
   });
 
   it('should link an older version which is not in the archive any more', () => {
@@ -166,6 +167,14 @@ describe('ItemVersionsRowElementVersionComponent', () => {
       item: createSuccessfulRemoteDataObject$(Object.assign(new Item(), item, {
         isArchived: false, isWithdrawn: false, metadata: { 'dc.date.accessioned': [{ value: '2026-01-01' }] },
       })),
+    });
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.css('.left-column a'))).toBeTruthy();
+  });
+
+  it('should link a withdrawn version, which has no accession date for other users', () => {
+    component.version = Object.assign(new Version(), version, {
+      item: createSuccessfulRemoteDataObject$(Object.assign(new Item(), item, { isArchived: false, isWithdrawn: true, metadata: {} })),
     });
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.css('.left-column a'))).toBeTruthy();
