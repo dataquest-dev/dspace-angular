@@ -16,7 +16,10 @@ import {
   DynamicFormService,
   DynamicInputModel,
 } from '@ng-dynamic-forms/core';
-import { TranslateModule } from '@ngx-translate/core';
+import {
+  TranslateModule,
+  TranslateService,
+} from '@ngx-translate/core';
 import { Operation } from 'fast-json-patch';
 import { of } from 'rxjs';
 
@@ -24,6 +27,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { ObjectCacheService } from '../../../../core/cache/object-cache.service';
 import { RequestService } from '../../../../core/data/request.service';
 import { RestRequestMethod } from '../../../../core/data/rest-request-method';
+import { Collection } from '../../../../core/shared/collection.model';
 import { Community } from '../../../../core/shared/community.model';
 import { hasValue } from '../../../empty.util';
 import { FormComponent } from '../../../form/form.component';
@@ -238,6 +242,19 @@ describe('ComColFormComponent', () => {
 
       it('should initialize the uploadFilesOptions with the logo\'s endpoint url', () => {
         expect(comp.uploadFilesOptions.url).toEqual(logoEndpoint);
+      });
+
+      it('should describe the logo with a translated text', () => {
+        const translateService = TestBed.inject(TranslateService);
+        translateService.setTranslation('en', { 'community.logo': 'Community logo', 'collection.logo': 'Collection logo' });
+        translateService.use('en');
+        fixture.detectChanges();
+        const alternateText = () => fixture.debugElement.query(By.css('ds-comcol-page-logo')).nativeElement.alternateText;
+        expect(alternateText()).toBe('Community logo');
+
+        comp.type = Collection.type;
+        fixture.detectChanges();
+        expect(alternateText()).toBe('Collection logo');
       });
 
       it('should show the delete logo button', () => {

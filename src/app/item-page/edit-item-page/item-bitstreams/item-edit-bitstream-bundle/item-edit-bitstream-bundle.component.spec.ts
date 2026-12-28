@@ -10,7 +10,10 @@ import {
   waitForAsync,
 } from '@angular/core/testing';
 import { RouterModule } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import {
+  TranslateModule,
+  TranslateService,
+} from '@ngx-translate/core';
 import {
   of,
   Subject,
@@ -506,5 +509,20 @@ describe('ItemEditBitstreamBundleComponent with two bundles on one page', () => 
     expect(ids.filter((id: string, index: number) => ids.indexOf(id) !== index))
       .withContext('duplicate element ids on the edit bitstreams page')
       .toEqual([]);
+  });
+
+  it('should have a translated label on the remove button', () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { 'item.edit.bitstreams.edit.buttons.remove': 'Remove' });
+    translate.use('en');
+    const objectUpdatesService = TestBed.inject(ObjectUpdatesService) as jasmine.SpyObj<ObjectUpdatesService>;
+    objectUpdatesService.getFieldUpdatesExclusive.and.returnValue(of({ 'bitstream-1': { field: { uuid: 'bitstream-1' }, changeType: undefined } } as any));
+    const itemBitstreamsService = TestBed.inject(ItemBitstreamsService) as any;
+    itemBitstreamsService.mapBitstreamsToTableEntries.and.returnValue([{ id: 'bitstream-1', name: 'file.txt', nameStripped: 'file.txt', format: of(null), bitstream: new Bitstream() }]);
+    const fixture = TestBed.createComponent(TwoBundlesHostComponent);
+    fixture.detectChanges();
+
+    const button: HTMLElement = fixture.nativeElement.querySelector('.fa-trash-alt').parentElement;
+    expect(button.getAttribute('aria-label')).toBe('Remove');
   });
 });

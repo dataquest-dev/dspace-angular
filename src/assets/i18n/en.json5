@@ -1941,6 +1941,8 @@
 
   "error.validation.pattern": "This input is restricted by the current pattern: {{ pattern }}.",
 
+  "error.validation.regex": "The value has a wrong format",
+
   "error.validation.filerequired": "The file upload is mandatory",
 
   "error.validation.required": "This field is required",

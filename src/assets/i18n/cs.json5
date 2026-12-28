@@ -553,7 +553,7 @@
   "admin.access-control.epeople.form.goToGroups": "Přidat do skupin",
 
   // "admin.access-control.epeople.notification.deleted.failure": "Error occurred when trying to delete EPerson with id \"{{id}}\" with code: \"{{statusCode}}\" and message: \"{{restResponse.errorMessage}}\"",
-  "admin.access-control.epeople.notification.deleted.failure": "Při mazání uživatele s ID \"{{id}}\" došlo k chybě s kódem \"{{statusCode}}\" a zprávou: \"{{restResponse.errorMessage}}\"",
+  "admin.access-control.epeople.notification.deleted.failure": "Při mazání uživatele s ID \"{{id}}\" došlo k chybě s kódem \"{{statusCode}}\".",
 
   // "admin.access-control.epeople.notification.deleted.success": "Successfully deleted EPerson: \"{{name}}\"",
   "admin.access-control.epeople.notification.deleted.success": "Úspěšně odstraněn uživatel: \"{{name}}\"",
@@ -3463,6 +3463,9 @@
 
   // "error.validation.pattern": "This input is restricted by the current pattern: {{ pattern }}.",
   "error.validation.pattern": "Toto zadání je omezeno aktuálním vzorcem: {{ pattern }}.",
+
+  // "error.validation.regex": "The value has a wrong format",
+  "error.validation.regex": "Hodnota má nesprávný formát",
 
   // "error.validation.filerequired": "The file upload is mandatory",
   "error.validation.filerequired": "Nahrání souboru je povinné",

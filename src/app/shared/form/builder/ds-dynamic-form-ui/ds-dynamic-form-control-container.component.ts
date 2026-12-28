@@ -62,6 +62,7 @@ import {
   DynamicFormValidationService,
   DynamicTemplateDirective,
 } from '@ng-dynamic-forms/core';
+import { DynamicNGBootstrapSelectComponent } from '@ng-dynamic-forms/ui-ng-bootstrap';
 import {
   Actions,
   ofType,
@@ -618,6 +619,9 @@ export class DsDynamicFormControlContainerComponent extends DynamicFormControlCo
 
       if (inputEl &&  this.model?.additional?.ariaLabel) {
         this.renderer.setAttribute(inputEl, 'aria-label', this.model.additional.ariaLabel);
+      } else if (this.componentRef.instance instanceof DynamicNGBootstrapSelectComponent && this.model.label) {
+        // the select of the library uses the label as it is
+        this.renderer.setAttribute(inputEl, 'aria-label', this.translateService.instant(this.model.label));
       }
     }
   }
