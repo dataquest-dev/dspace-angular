@@ -589,17 +589,6 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
   }
 
   /**
-   * Method called when a row is added to a repeatable field.
-   * The row of a related entity is removed without an event, so the index of the new row can still count as stored.
-   *
-   * @param event
-   *    the [[DynamicFormControlEvent]] emitted
-   */
-  onAdd(event: DynamicFormControlEvent): void {
-    this.getStoredRows(this.formBuilderService.getId(event.model)).delete(event.context.index);
-  }
-
-  /**
    * Get the indexes of the form rows of a field that have a value on the server.
    * Until the first change, the form shows the values of the server from the first row on.
    */
@@ -617,6 +606,14 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
   private rememberSentRows(model: DynamicFormControlModel, list: DynamicFormArrayModel): void {
     const sentRows = (list?.groups ?? []).filter(({ group }) => isNotEmpty(this.formBuilderService.getValueFromModel(group)));
     this.storedRows.set(this.formBuilderService.getId(model), new Set(sentRows.map(({ index }) => index)));
+  }
+
+  /**
+   * Forget the row of a related item that was removed. The rows below it moved up.
+   */
+  private forgetStoredRow(fieldId: string, removedIndex: number): void {
+    const indexes = Array.from(this.getStoredRows(fieldId)).filter((index) => index !== removedIndex);
+    this.storedRows.set(fieldId, new Set(indexes.map((index) => index > removedIndex ? index - 1 : index)));
   }
 
   /**
@@ -675,6 +672,8 @@ export class SubmissionSectionFormComponent extends SectionModelComponent {
       null);
     if (event.type === 'move') {
       this.rememberSentRows(event.$event.model, event.$event.arrayModel);
+    } else if (event.type === 'removeRelatedItem') {
+      this.forgetStoredRow(this.formBuilderService.getId(event.model), event.context.index);
     }
   }
 }

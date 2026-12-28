@@ -925,14 +925,23 @@ describe('SubmissionSectionFormComponent rows of a field with several inputs', (
   const addRow = (metadata: string) => {
     const index = rowsOf(metadata).size;
     formBuilderService.insertFormArrayGroup(index, controlsOf(metadata), rowsOf(metadata));
-    const context = rowsOf(metadata).groups[index];
-    comp.onAdd({ ...dynamicFormControlEvent, type: 'add', context, model: context.group[0] });
   };
 
   const removeRow = (metadata: string, index: number) => {
     const context = rowsOf(metadata).groups[index];
     formBuilderService.removeFormArrayGroup(index, controlsOf(metadata), rowsOf(metadata));
     comp.onRemove({ ...dynamicFormControlEvent, type: 'remove', context, model: context.group[0] });
+  };
+
+  // the same as DsDynamicFormControlContainerComponent does, the server removes the value with the relationship
+  const removeRelatedItem = (metadata: string, index: number) => {
+    const context = rowsOf(metadata).groups[index];
+    formBuilderService.removeFormArrayGroup(index, controlsOf(metadata), rowsOf(metadata));
+    if (rowsOf(metadata).size === 0) {
+      formBuilderService.addFormArrayGroup(controlsOf(metadata), rowsOf(metadata));
+    }
+    server[metadata].splice(index, 1);
+    comp.onCustomEvent({ ...dynamicFormControlEvent, type: 'removeRelatedItem', context, model: context.group[0] });
   };
 
   const moveRow = (metadata: string, from: number, to: number) => {
@@ -1106,12 +1115,34 @@ describe('SubmissionSectionFormComponent rows of a field with several inputs', (
         expectStored('C', 'D', 'A', 'X');
       });
 
-      it('should add a text typed into a new row after the row of a related entity was removed without an event', () => {
-        formBuilderService.removeFormArrayGroup(0, controlsOf(metadata), rowsOf(metadata));
-        server[metadata].shift();
+      it('should add a text typed into a new row after a related item was removed', () => {
+        removeRelatedItem(metadata, 0);
         addRow(metadata);
         set(3, 'X');
         expectStored('B', 'C', 'D', 'X');
+      });
+
+      it('should add a text typed into an empty row after a related item above it was removed', () => {
+        addRow(metadata);
+        removeRelatedItem(metadata, 0);
+        set(3, 'X');
+        expectStored('B', 'C', 'D', 'X');
+      });
+
+      it('should change the right rows below an emptied one after a related item was removed', () => {
+        empty(metadata, 1);
+        save();
+        removeRelatedItem(metadata, 0);
+        set(1, 'X');
+        set(2, 'Y');
+        expectStored('X', 'Y');
+      });
+
+      it('should add a text typed into the empty row that replaces the only related item', () => {
+        init(metadata, text('A'));
+        removeRelatedItem(metadata, 0);
+        set(0, 'X');
+        expectStored('X');
       });
 
       it('should add a text when only an empty row is left after a remove', () => {
