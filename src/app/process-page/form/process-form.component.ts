@@ -21,7 +21,10 @@ import {
 import { ScriptDataService } from '../../core/data/processes/script-data.service';
 import { RemoteData } from '../../core/data/remote-data';
 import { getFirstCompletedRemoteData } from '../../core/shared/operators';
-import { isEmpty } from '../../shared/empty.util';
+import {
+  hasValue,
+  isEmpty,
+} from '../../shared/empty.util';
 import { NotificationsService } from '../../shared/notifications/notifications.service';
 import { getProcessListRoute } from '../process-page-routing.paths';
 import { Process } from '../processes/process.model';
@@ -91,14 +94,15 @@ export class ProcessFormComponent implements OnInit {
   }
 
   /**
-   * Selects a script, keeping parameters prefilled from an existing process.
+   * Selects a script. The parameters of another script are cleared, the ones prefilled from an existing process stay.
    * @param script The selected script
    */
   onScriptSelect(script: Script): void {
-    this.selectedScript = script;
-    if (isEmpty(this.parameters)) {
+    const isAnotherScript = hasValue(this.selectedScript) && this.selectedScript.id !== script?.id;
+    if (isAnotherScript || isEmpty(this.parameters)) {
       this.parameters = undefined;
     }
+    this.selectedScript = script;
   }
 
   /**
