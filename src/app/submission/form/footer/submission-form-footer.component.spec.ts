@@ -253,6 +253,17 @@ describe('SubmissionFormFooterComponent', () => {
       expect(submissionServiceStub.dispatchSave).not.toHaveBeenCalled();
     });
 
+    it('should not deposit on a click on the disabled deposit button', () => {
+      comp.showDepositAndDiscard = of(true);
+      comp.processingSaveStatus = of(true);
+      fixture.detectChanges();
+      submissionServiceStub.dispatchDeposit.calls.reset();
+
+      fixture.debugElement.query(By.css('#deposit')).nativeElement.click();
+
+      expect(submissionServiceStub.dispatchDeposit).not.toHaveBeenCalled();
+    });
+
     it('should let the mouse reach the disabled save button, so one click both leaves a field and saves it', () => {
       const globalStyle = document.createElement('style');
       globalStyle.textContent = '.disabled { pointer-events: none; }';

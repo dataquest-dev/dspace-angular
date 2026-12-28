@@ -342,18 +342,21 @@ describe('SubmissionFormComponent with an upload', () => {
     }).overrideComponent(SubmissionFormComponent, {
       remove: { imports: [ThemedLoadingComponent, SubmissionFormSectionAddComponent] },
     });
+    await openForm(mockSubmissionId);
+  });
 
+  async function openForm(submissionId: string): Promise<void> {
     fixture = TestBed.createComponent(SubmissionFormComponent);
     Object.assign(fixture.componentInstance, {
       collectionId: mockSubmissionCollectionId,
-      submissionId: mockSubmissionId,
+      submissionId,
       submissionDefinition: mockSubmissionDefinition,
       selfUrl: mockSubmissionSelfUrl,
       item: new Item(),
     });
     fixture.componentInstance.ngOnChanges({
       collectionId: new SimpleChange(null, mockSubmissionCollectionId, true),
-      submissionId: new SimpleChange(null, mockSubmissionId, true),
+      submissionId: new SimpleChange(null, submissionId, true),
     });
     // The uploader and the footer are themed, so they are loaded lazily
     while (!fixture.debugElement.query(By.css('#deposit')) || !fixture.debugElement.query(By.directive(UploaderComponent))) {
@@ -361,7 +364,7 @@ describe('SubmissionFormComponent with an upload', () => {
       await new Promise((resolve) => setTimeout(resolve));
     }
     fixture.detectChanges();
-  });
+  }
 
   function addFiles(...names: string[]): void {
     const uploader = fixture.debugElement.query(By.directive(UploaderComponent)).componentInstance.uploader;
@@ -408,6 +411,26 @@ describe('SubmissionFormComponent with an upload', () => {
 
     expect(depositDisabled()).withContext('after the cancel').toBe('false');
     expect(requests.length).withContext('started uploads').toBe(1);
+  });
+
+  it('should keep deposit disabled in a form that is opened again during the upload', async () => {
+    addFiles('first.txt', 'second.txt');
+    fixture.destroy();
+
+    await openForm('another submission');
+    expect(depositDisabled()).withContext('another submission').toBe('false');
+    fixture.destroy();
+
+    await openForm(mockSubmissionId);
+    expect(depositDisabled()).withContext('first file').toBe('true');
+
+    addFiles('third.txt');
+    answer(requests[0], 201, '{}');
+    answer(requests[1], 201, '{}');
+    expect(depositDisabled()).withContext('second file').toBe('true');
+
+    answer(requests[2], 201, '{}');
+    expect(depositDisabled()).withContext('after the upload').toBe('false');
   });
 
   it('should upload the next file after a failure with an answer that is not JSON', () => {
