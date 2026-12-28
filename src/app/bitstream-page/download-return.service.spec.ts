@@ -12,6 +12,7 @@ import {
 } from '@angular/router';
 import {
   BehaviorSubject,
+  NEVER,
   of,
   Subject,
 } from 'rxjs';
@@ -110,6 +111,42 @@ describe('DownloadReturnService', () => {
     leaveDownloadPage('imperative', '/items/item-uuid');
 
     expect(location.back).toHaveBeenCalledTimes(2);
+  }));
+
+  it('should return to the previous page, not to the item, while another file is being opened', fakeAsync(() => {
+    leaveDownloadPage('imperative', '/search?query=corpus');
+    router.events.next(new NavigationEnd(3, '/search?query=corpus', '/search?query=corpus'));
+    flushMicrotasks();
+
+    leaveDownloadPage('imperative', '/search?query=corpus');
+
+    expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/search?query=corpus', { replaceUrl: true });
+    tick(2000);
+  }));
+
+  it('should leave two seconds for a file from the moment it was opened', fakeAsync(() => {
+    leaveDownloadPage('imperative', '/items/item-uuid');
+    router.events.next(new NavigationEnd(3, '/items/item-uuid', '/items/item-uuid'));
+    // the server needed a second and a half for the link
+    tick(1500);
+    service.openFile('file-link');
+    tick(1000);
+
+    leaveDownloadPage('imperative', '/items/item-uuid');
+
+    expect(location.back).toHaveBeenCalledTimes(1);
+    tick(2000);
+  }));
+
+  it('should not wait longer than five seconds for the item', fakeAsync(() => {
+    router.lastSuccessfulNavigation = { previousNavigation: null };
+    service.leaveDownloadPage(NEVER).subscribe(left);
+
+    tick(4900);
+    expect(left).not.toHaveBeenCalled();
+
+    tick(200);
+    expect(left).toHaveBeenCalledTimes(1);
   }));
 
   describe('while the previous page is loading', () => {

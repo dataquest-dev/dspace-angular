@@ -20,6 +20,7 @@ import {
 } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import {
+  Observable,
   of,
   Subject,
 } from 'rxjs';
@@ -47,6 +48,7 @@ import { Item } from '../../core/shared/item.model';
 import { getMockRequestService } from '../../shared/mocks/request.service.mock';
 import {
   createFailedRemoteDataObject,
+  createFailedRemoteDataObject$,
   createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
 } from '../../shared/remote-data.utils';
@@ -459,6 +461,30 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
       bitstream.bundle = createSuccessfulRemoteDataObject$(null);
 
       createPage('popstate');
+      component.ngOnInit();
+
+      expect(component.redirectToContent).toHaveBeenCalledOnceWith(fileLink);
+    });
+
+    it('should not download again after Forward when the item cannot be loaded', () => {
+      authService.isAuthenticated.and.returnValue(of(true));
+
+      for (const bundle$ of [
+        createFailedRemoteDataObject$(),
+        createSuccessfulRemoteDataObject$(Object.assign(new Bundle(), { item: createFailedRemoteDataObject$() })),
+      ]) {
+        bitstream.bundle = bundle$ as Observable<RemoteData<Bundle>>;
+        createPage('popstate');
+        component.ngOnInit();
+
+        expect(component.redirectToContent).not.toHaveBeenCalled();
+      }
+    });
+
+    it('should download when the item cannot be loaded', () => {
+      authService.isAuthenticated.and.returnValue(of(true));
+      bitstream.bundle = createFailedRemoteDataObject$();
+
       component.ngOnInit();
 
       expect(component.redirectToContent).toHaveBeenCalledOnceWith(fileLink);
