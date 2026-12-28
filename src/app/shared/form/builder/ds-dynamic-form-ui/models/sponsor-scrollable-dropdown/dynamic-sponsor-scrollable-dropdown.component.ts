@@ -206,6 +206,8 @@ export class DsDynamicSponsorScrollableDropdownComponent extends DsDynamicScroll
           break;
       }
     });
+    // The user did not empty the inputs, so they do not show an error
+    this.group.markAsUntouched();
   }
 
   /**
