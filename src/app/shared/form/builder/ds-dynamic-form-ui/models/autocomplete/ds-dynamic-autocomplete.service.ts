@@ -2,7 +2,7 @@ import { TranslateService } from '@ngx-translate/core';
 import escape from 'lodash/escape';
 import { take } from 'rxjs/operators';
 
-import { isEmpty } from '../../../../../empty.util';
+import { isNotEmpty } from '../../../../../empty.util';
 
 /**
  * Util methods for the DsAutocompleteComponent.
@@ -10,10 +10,6 @@ import { isEmpty } from '../../../../../empty.util';
 export class DsDynamicAutocompleteService {
 
   static prettifySponsorSuggestion(fundingProjectCode, fundingName, translateService) {
-    if (isEmpty(fundingProjectCode) || isEmpty(fundingName)) {
-      throw (new Error('The suggestion returns wrong data!'));
-    }
-
     // create variable with default values - they will be overridden
     let fundingCode = 'Funding code';
     let projectName = 'Project name';
@@ -27,7 +23,10 @@ export class DsDynamicAutocompleteService {
       .pipe(take(1))
       .subscribe( pn => { projectName = pn; });
 
-    return (fundingCode + ': ').bold() + escape(fundingProjectCode) + '<br>' + (projectName + ': ').bold() + escape(fundingName);
+    return [[fundingCode, fundingProjectCode], [projectName, fundingName]]
+      .filter(([, value]) => isNotEmpty(value))
+      .map(([label, value]) => (label + ': ').bold() + escape(value))
+      .join('<br>');
   }
 
   static pretifyLanguageSuggestion(suggestion, translateService: TranslateService) {
