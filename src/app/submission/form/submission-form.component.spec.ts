@@ -16,7 +16,10 @@ import {
   cold,
   getTestScheduler,
 } from 'jasmine-marbles';
-import { of } from 'rxjs';
+import {
+  NEVER,
+  of,
+} from 'rxjs';
 import { TestScheduler } from 'rxjs/testing';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -431,6 +434,18 @@ describe('SubmissionFormComponent with an upload', () => {
 
     answer(requests[2], 201, '{}');
     expect(depositDisabled()).withContext('after the upload').toBe('false');
+  });
+
+  it('should enable deposit again when the form is closed before its files are sent', async () => {
+    fixture.destroy();
+    spyOn(TestBed.inject(ConfigurationDataService), 'findByPropertyName').and.returnValue(NEVER);
+    await openForm(mockSubmissionId);
+    addFiles('first.txt');
+    expect(depositDisabled()).withContext('waits for the size limit').toBe('true');
+    fixture.destroy();
+
+    await openForm(mockSubmissionId);
+    expect(depositDisabled()).withContext('opened again').toBe('false');
   });
 
   it('should upload the next file after a failure with an answer that is not JSON', () => {
