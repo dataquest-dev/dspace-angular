@@ -48,8 +48,14 @@
   // "error-page.description.404": "Page not found",
   "error-page.description.404": "Stránka nebyla nalezena",
 
-  // "error-page.orcid.generic-error": "An error occurred during login via ORCID. Make sure you have shared your ORCID account email address with DSpace. If the error persists, contact the administrator",
-  "error-page.orcid.generic-error": "Při přihlašování přes ORCID došlo k chybě. Ujistěte se, že jste sdíleli e-mailovou adresu připojenou ke svému účtu ORCID s DSpace. Pokud chyba přetrvává, kontaktujte správce",
+  // "error-page.orcid.generic-error": "An error occurred during login via ORCID. Make sure you have verified your ORCID account email address and shared it with DSpace. If the error persists, contact the administrator.",
+  "error-page.orcid.generic-error": "Při přihlašování přes ORCID došlo k chybě. Ujistěte se, že máte ve svém účtu ORCID ověřenou e-mailovou adresu a že jste ji sdíleli s DSpace. Pokud chyba přetrvává, kontaktujte správce",
+
+  // "error-page.oidc.generic-error": "An error occurred during login via OpenID.  If the error persists, contact the administrator",
+  "error-page.oidc.generic-error": "Při přihlašování přes OpenID došlo k chybě. Pokud chyba přetrvává, kontaktujte správce",
+
+  // "error-page.oidc.email-unverified": "The email address sent to DSpace by your OpenID login provider has not been verified. Please follow the instructions with your authentication provider to verify your email address, and then try to log in again. If you have an existing DSpace account, ensure that the email address you are using with your login provider matches your DSpace user account. If the error persists, contact the administrator",
+  "error-page.oidc.email-unverified": "E-mailová adresa, kterou DSpace dostal od vašeho poskytovatele přihlášení OpenID, není ověřená. Ověřte ji podle pokynů poskytovatele a pak se zkuste přihlásit znovu. Pokud už máte účet v DSpace, zkontrolujte, že u poskytovatele přihlášení používáte stejnou e-mailovou adresu jako v DSpace. Pokud chyba přetrvává, kontaktujte správce",
 
   // "listelement.badge.access-status": "Access status:",
   "listelement.badge.access-status": "Stav přístupu:",
