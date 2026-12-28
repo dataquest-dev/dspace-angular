@@ -4,6 +4,7 @@ import {
 } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import {
+  NEVER,
   of,
   throwError,
 } from 'rxjs';
@@ -57,5 +58,17 @@ describe('AdminUpdateConfigComponent', () => {
 
     expect(configService.saveConfigFile).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('#xmlContent')).toBeNull();
+  });
+
+  it('should not let the user select another file while the file is being saved', async () => {
+    configService.saveConfigFile.and.returnValue(NEVER);
+    const select = fixture.nativeElement.querySelector('#fileSelect');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(select.disabled).withContext('before the save').toBeFalse();
+
+    component.saveFile();
+    await fixture.whenStable();
+    expect(select.disabled).withContext('during the save').toBeTrue();
   });
 });
