@@ -271,7 +271,8 @@ describe('ClarinLicenseAgreementPageComponent', () => {
 
         goBackAndDownload();
 
-        expect(nativeWindow.location.href).toEqual('/repository/items/item-uuid/download/zip?dtoken=download-token');
+        // in place of the item, so Back does not open the item twice
+        expect(hardRedirectService.redirect).toHaveBeenCalledOnceWith('/repository/items/item-uuid/download/zip?dtoken=download-token');
       }));
     });
 
