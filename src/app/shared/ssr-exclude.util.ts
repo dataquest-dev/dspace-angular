@@ -9,5 +9,9 @@ import {
  * @param ssr SSR part of the UI configuration
  */
 export function getSsrExcludePatterns(ssr: SSRConfig): RegExp[] {
-  return ssr.enabled ? ssr.excludePathPatterns.map((p: SsrExcludePatterns) => new RegExp(p.pattern, p.flag)) : [];
+  if (!ssr.enabled) {
+    return [];
+  }
+  // With the flags g and y a pattern remembers its last position and would skip every other request
+  return ssr.excludePathPatterns.map((p: SsrExcludePatterns) => new RegExp(p.pattern, (p.flag ?? '').replace(/[gy]/g, '')));
 }
