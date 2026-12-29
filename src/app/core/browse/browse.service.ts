@@ -128,7 +128,7 @@ export class BrowseService {
     return this.hrefOnlyDataService.findListByHref<BrowseEntry>(href$);
   }
 
-  /*
+  /**
    * Get the sort direction for a browse index based on its unique id
    * @param browseId     The unique id of the browse index
    * @param defaultDirection  The default sort direction to return if the browse index has no sort direction configured
