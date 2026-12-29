@@ -1,5 +1,8 @@
 import { cold } from 'jasmine-marbles';
-import { EMPTY } from 'rxjs';
+import {
+  EMPTY,
+  of,
+} from 'rxjs';
 
 import { environment } from '../../environments/environment';
 import { PAGE_NOT_FOUND_PATH } from '../app-routing-paths';
@@ -71,6 +74,35 @@ describe('legacyBitstreamURLRedirectGuard', () => {
     });
 
     describe(`For XMLUI-style URLs`, () => {
+      describe(`when there is a sequence query parameter`, () => {
+        beforeEach(() => {
+          route = Object.assign({}, route, {
+            params: {
+              prefix: '123456789',
+              suffix: '1234',
+              filename: 'some-file.pdf',
+            },
+            queryParams: {
+              sequence: '5',
+              isAllowed: 'y',
+            },
+          });
+        });
+        it(`should call findByItemHandle with the sequence from the queryParams`, () => {
+          spyOn(bitstreamDataService, 'findByItemHandle').and.returnValue(EMPTY);
+          resolver(route, state, bitstreamDataService, hardRedirectService, router);
+          expect(bitstreamDataService.findByItemHandle).toHaveBeenCalledWith('123456789/1234', '5', 'some-file.pdf');
+        });
+        it(`should open the 404 page when the server knows no file with that sequence`, () => {
+          spyOn(hardRedirectService, 'redirect');
+          spyOn(router, 'createUrlTree');
+          spyOn(bitstreamDataService, 'findByItemHandle').and.callFake((handle: string, sequence: string) =>
+            of(sequence === '5' ? remoteDataMocks.NoContent : remoteDataMocks.Success));
+          resolver(route, state, bitstreamDataService, hardRedirectService, router).subscribe();
+          expect(hardRedirectService.redirect).not.toHaveBeenCalled();
+          expect(router.createUrlTree).toHaveBeenCalledWith([PAGE_NOT_FOUND_PATH]);
+        });
+      });
       describe(`when there is a sequenceId query parameter`, () => {
         beforeEach(() => {
           spyOn(bitstreamDataService, 'findByItemHandle').and.returnValue(EMPTY);
