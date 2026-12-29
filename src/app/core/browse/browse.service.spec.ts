@@ -17,6 +17,7 @@ import {
   createPaginatedList,
   getFirstUsedArgumentOfSpyMethod,
 } from '../../shared/testing/utils.test';
+import { SortDirection } from '../cache/models/sort-options.model';
 import { RequestService } from '../data/request.service';
 import { RequestEntry } from '../data/request-entry.model';
 import { FlatBrowseDefinition } from '../shared/flat-browse-definition.model';
@@ -146,6 +147,26 @@ describe('BrowseService', () => {
       service.getBrowseDefinitions();
       expect(browseDefinitionDataService.findAll).toHaveBeenCalled();
 
+    });
+  });
+
+  describe('getConfiguredSortDirection', () => {
+    [
+      { order: 'ASC', defaultDirection: SortDirection.DESC, expected: SortDirection.ASC },
+      { order: 'DESC', defaultDirection: SortDirection.ASC, expected: SortDirection.DESC },
+      { order: undefined, defaultDirection: SortDirection.ASC, expected: SortDirection.ASC },
+    ].forEach(({ order, defaultDirection, expected }) => {
+      it(`should return ${expected} when the index is configured with ${order}`, () => {
+        requestService = getMockRequestService(getRequestEntry$(true));
+        service = initTestService();
+        const definitions = [browseDefinitions[0], Object.assign(new FlatBrowseDefinition(), { id: 'title', order })];
+        browseDefinitionDataService.findAll.and.returnValue(createSuccessfulRemoteDataObject$(createPaginatedList(definitions)));
+        let direction: SortDirection;
+
+        service.getConfiguredSortDirection('title', defaultDirection).subscribe((result) => direction = result);
+
+        expect(direction).toBe(expected);
+      });
     });
   });
 
