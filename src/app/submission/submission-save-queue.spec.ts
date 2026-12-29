@@ -11,6 +11,7 @@ import {
   StoreModule,
 } from '@ngrx/store';
 import { TranslateModule } from '@ngx-translate/core';
+import cloneDeep from 'lodash/cloneDeep';
 import {
   of,
   queueScheduler,
@@ -91,7 +92,8 @@ describe('Changes of a file and of the collection while the submission is being 
     requests = [];
     submission$ = new Subject();
     activeModal = jasmine.createSpyObj('activeModal', ['close', 'dismiss']);
-    const submission = mockSubmissionState[submissionId];
+    // The store freezes everything it gets, and other tests change these mocks
+    const submission = cloneDeep(mockSubmissionState[submissionId]);
 
     [SubmissionSectionUploadFileComponent, SubmissionSectionUploadFileEditComponent, SubmissionFormCollectionComponent]
       .forEach((component: any) => TestBed.overrideComponent(component, { set: { template: '', imports: [] } }));
@@ -342,7 +344,7 @@ describe('Changes of a file and of the collection while the submission is being 
   it('should delete a file after a change to a collection with another form', () => {
     const collection = changeCollection();
     collection.collectionChange.subscribe(() => TestBed.inject(SubmissionService).resetSubmissionObject(
-      newCollection.id, submissionId, 'self', mockSubmissionDefinition, { upload: { primary: null, files } } as any, { metadata: {} } as any));
+      newCollection.id, submissionId, 'self', cloneDeep(mockSubmissionDefinition), { upload: { primary: null, files } } as any, { metadata: {} } as any));
     deleteFile(0);
 
     accept(0);
