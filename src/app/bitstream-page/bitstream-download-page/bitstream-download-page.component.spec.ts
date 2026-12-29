@@ -34,7 +34,7 @@ describe('BitstreamDownloadPageComponent', () => {
   let component: BitstreamDownloadPageComponent;
   let fixture: ComponentFixture<BitstreamDownloadPageComponent>;
 
-  let authService: AuthService;
+  let authService;
   let fileService: FileService;
   let authorizationService: AuthorizationDataService;
   let hardRedirectService: HardRedirectService;
@@ -64,6 +64,7 @@ describe('BitstreamDownloadPageComponent', () => {
     authService = jasmine.createSpyObj('authService', {
       isAuthenticated: of(true),
       setRedirectUrl: {},
+      setUnauthorized: undefined,
       getShortlivedToken: of('token'),
     });
     authorizationService = jasmine.createSpyObj('authorizationSerivice', {
@@ -229,6 +230,7 @@ describe('BitstreamDownloadPageComponent', () => {
       it('should navigate to the login page', waitForAsync(() => {
         fixture.whenStable().then(() => {
           expect(authService.setRedirectUrl).toHaveBeenCalled();
+          expect(authService.setUnauthorized).toHaveBeenCalled();
           expect(router.navigateByUrl).toHaveBeenCalledWith('login');
         });
       }));

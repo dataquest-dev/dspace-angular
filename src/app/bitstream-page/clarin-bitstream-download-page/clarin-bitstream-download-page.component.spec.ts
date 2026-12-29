@@ -101,6 +101,7 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
     authService = jasmine.createSpyObj('authService', {
       isAuthenticated: of(false),
       setRedirectUrl: {},
+      setUnauthorized: undefined,
     });
     authorizationService = jasmine.createSpyObj('authorizationService', {
       isAuthorized: of(false),
@@ -307,6 +308,7 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
 
     expect(component.redirectToContent).not.toHaveBeenCalled();
     expect(authService.setRedirectUrl).toHaveBeenCalledWith('/bitstreams/bitstreamUuid/download');
+    expect(authService.setUnauthorized).toHaveBeenCalled();
     expect(router.navigateByUrl).toHaveBeenCalledWith('login');
   });
 
