@@ -13,6 +13,7 @@ import {
   DynamicFormValidationService,
 } from '@ng-dynamic-forms/core';
 import { TranslateService } from '@ngx-translate/core';
+import escape from 'lodash/escape';
 import {
   Observable,
   of,
@@ -164,7 +165,8 @@ export class DsDynamicSponsorAutocompleteComponent extends DsDynamicAutocomplete
       fundingProjectCode = fundingFields?.[1];
       fundingName = fundingFields?.[3];
     }
-    return DsDynamicAutocompleteService.prettifySponsorSuggestion(fundingProjectCode, fundingName, this.translateService);
+    return DsDynamicAutocompleteService.prettifySponsorSuggestion(fundingProjectCode, fundingName, this.translateService)
+      || escape((suggestion as any).display);
   };
 
   /**
@@ -306,6 +308,6 @@ export class DsDynamicSponsorAutocompleteComponent extends DsDynamicAutocomplete
    * wrong separation.
    */
   private replaceSeparatorValue(value, replacement) {
-    return value.split(SEPARATOR).join(replacement);
+    return (value ?? '').split(SEPARATOR).join(replacement);
   }
 }

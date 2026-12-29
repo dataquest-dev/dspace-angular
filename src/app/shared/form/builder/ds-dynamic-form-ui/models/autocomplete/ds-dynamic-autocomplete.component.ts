@@ -357,7 +357,7 @@ export class DsDynamicAutocompleteComponent extends DsDynamicTagComponent implem
    */
   getCustomSuggestions(autocompleteCustom: string, term: string): Observable<RemoteData<any>> {
     const options: HttpOptions = Object.create({});
-    options.params = new HttpParams({ fromString: 'autocompleteCustom=' + autocompleteCustom + '&searchValue=' + term });
+    options.params = new HttpParams({ fromObject: { autocompleteCustom, searchValue: term } });
 
     const requestId = this.requestService.generateRequestId();
     const url = this.halService.getRootHref() + '/suggestions';

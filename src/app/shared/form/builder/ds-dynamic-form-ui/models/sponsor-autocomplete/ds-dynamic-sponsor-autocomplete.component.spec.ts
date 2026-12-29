@@ -33,6 +33,7 @@ import { MetadataValueDataService } from '../../../../../../core/data/metadata-v
 import { RequestService } from '../../../../../../core/data/request.service';
 import { ExternalSourceEntry } from '../../../../../../core/shared/external-source-entry.model';
 import { HALEndpointService } from '../../../../../../core/shared/hal-endpoint.service';
+import { VocabularyEntry } from '../../../../../../core/submission/vocabularies/models/vocabulary-entry.model';
 import { VocabularyService } from '../../../../../../core/submission/vocabularies/vocabulary.service';
 import { getMockRemoteDataBuildService } from '../../../../../mocks/remote-data-build.service.mock';
 import { getMockRequestService } from '../../../../../mocks/request.service.mock';
@@ -172,6 +173,13 @@ describe('DsDynamicSponsorAutocompleteComponent test suite', () => {
           'autocomplete_in_complex_input;euFunds;EC/H2020/825460;European Commission;Test project;info:eu-repo/grantAgreement/EC/H2020/825460');
       });
 
+      it('should store a picked project without a name and a funder', () => {
+        const project = Object.assign(new ExternalSourceEntry(), { id: 'info:eu-repo/grantAgreement/EC/H2020/825460', metadata: {} });
+
+        expect(autComp.composeSponsorInput(project)).toBe(
+          'autocomplete_in_complex_input;euFunds;EC/H2020/825460;;;info:eu-repo/grantAgreement/EC/H2020/825460');
+      });
+
       it('should keep the whole picked project when the user leaves the field', () => {
         const project = Object.assign(new ExternalSourceEntry(), {
           id: 'info:eu-repo/grantAgreement/EC/H2020/825460',
@@ -219,6 +227,12 @@ describe('DsDynamicSponsorAutocompleteComponent test suite', () => {
         sponsor.value = 'nationalFunds;12345';
 
         expect(autComp.currentValue).toEqual('12345');
+      });
+
+      it('should show the whole value of a suggested sponsor without a code and a name', () => {
+        (TestBed.inject(TranslateService).get as jasmine.Spy).and.returnValue(of('Label'));
+        const sponsor: any = Object.assign(new VocabularyEntry(), { value: 'ownFunds;;A & B;', display: 'ownFunds;;A & B;' });
+        expect(autComp.suggestionFormatter(sponsor)).toBe('ownFunds;;A &amp; B;');
       });
 
       it('should init component properly', () => {

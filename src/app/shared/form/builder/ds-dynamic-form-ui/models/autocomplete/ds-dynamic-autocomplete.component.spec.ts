@@ -28,7 +28,10 @@ import {
   DynamicFormValidationService,
 } from '@ng-dynamic-forms/core';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import {
+  of,
+  Subject,
+} from 'rxjs';
 import { map } from 'rxjs/operators';
 
 import { RemoteDataBuildService } from '../../../../../../core/cache/builders/remote-data-build.service';
@@ -257,6 +260,26 @@ describe('DsDynamicAutocompleteComponent test suite', () => {
         expect((autComp as any).metadataValueService.findByMetadataNameAndByValue).toHaveBeenCalled();
       });
     }));
+
+    [
+      { reason: 'an ampersand', terms: ['R&D', 'a=b?c', 'C++ and more'] },
+      { reason: 'a percent sign', terms: ['50%', '50% more'] },
+    ].forEach(({ reason, terms }) => {
+      it(`should search the whole text with ${reason} and keep searching after it`, fakeAsync(() => {
+        autComp.model.autocompleteCustom = 'solr-publisher_ac';
+        const requestService: any = TestBed.inject(RequestService);
+        const typedText$ = new Subject<string>();
+        const subscription = autComp.search(typedText$).subscribe();
+
+        [...terms, 'plain'].forEach((term) => {
+          typedText$.next(term);
+          tick(300);
+        });
+
+        expect(requestService.send.calls.allArgs().map(([request]) => request.options.params.get('searchValue'))).toEqual([...terms, 'plain']);
+        subscription.unsubscribe();
+      }));
+    });
 
     it('should select a results entry properly', fakeAsync(() => {
       modelValue = Object.assign(new VocabularyEntry(), { display: 'Name, Lastname', value: 1 });
