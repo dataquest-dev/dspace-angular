@@ -2,6 +2,7 @@ import { HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import {
   Observable,
+  of,
   switchMap,
 } from 'rxjs';
 
@@ -118,9 +119,7 @@ export class PrimaryBitstreamService {
       bundle._links.primaryBitstream.href,
     ).pipe(
       getAllCompletedRemoteData(),
-      switchMap((rd: RemoteData<NoContent>) => {
-        return this.bundleDataService.findByHref(bundle.self, rd.hasFailed);
-      }),
+      switchMap((rd: RemoteData<any>) => rd.hasFailed ? of(rd) : this.bundleDataService.findByHref(bundle.self, false)),
     );
   }
 
