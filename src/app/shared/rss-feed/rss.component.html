@@ -1,10 +1,9 @@
-@if ((isEnabled$ | async) && (isActivated$ | async)) {
-  @if (route$ | async; as route) {
-    <div class="d-inline-block float-end margin-right">
-      <a target="_blank" rel="noopener noreferrer" [href]="route" class="btn btn-secondary"
-        [title]="'feed.description' | translate" [attr.aria-label]="'feed.description' | translate" role="button" tabindex="0">
-        <i class="fas fa-rss-square"></i>
-      </a>
-    </div>
-  }
+@if ((isEnabled$ | async) !== false && (isActivated$ | async)) {
+  <!-- The button has its place before the address is known, otherwise the list below it moves -->
+  <div class="d-inline-block float-end margin-right" [class.invisible]="(route$ | async) === ''">
+    <a target="_blank" rel="noopener noreferrer" [href]="route$ | async" class="btn btn-secondary"
+      [title]="'feed.description' | translate" [attr.aria-label]="'feed.description' | translate" role="button" tabindex="0">
+      <i class="fas fa-rss-square"></i>
+    </a>
+  </div>
 }

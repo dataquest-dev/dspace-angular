@@ -9,6 +9,8 @@ import { CommunityPageComponent } from './community-page.component';
 @Component({
   selector: 'ds-community-page',
   templateUrl: '../shared/theme-support/themed.component.html',
+  // The footer stays below the window until the page is loaded
+  styles: [':host { display: block; min-height: 100vh; }'],
 })
 export class ThemedCommunityPageComponent extends ThemedComponent<CommunityPageComponent> {
   protected getComponentName(): string {
