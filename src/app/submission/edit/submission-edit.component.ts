@@ -18,6 +18,7 @@ import {
   debounceTime,
   filter,
   switchMap,
+  tap,
 } from 'rxjs/operators';
 
 import { SubmissionDefinitionsModel } from '../../core/config/models/config-submission-definitions.model';
@@ -98,6 +99,11 @@ export class SubmissionEditComponent implements OnDestroy, OnInit {
   public submissionId: string;
 
   /**
+   * False only while the form of the previous submission is being closed
+   */
+  public isFormOpen = true;
+
+  /**
    * Array to track all subscriptions and unsubscribe them onDestroy
    * @type {Array}
    */
@@ -145,6 +151,12 @@ export class SubmissionEditComponent implements OnDestroy, OnInit {
 
     this.subs.push(
       this.route.paramMap.pipe(
+        // The router keeps this page when the user goes straight from one submission to another one
+        tap(() => {
+          if (hasValue(this.submissionId)) {
+            this.reopenForm();
+          }
+        }),
         switchMap((params: ParamMap) => this.submissionService.retrieveSubmission(params.get('id'))),
         // NOTE new submission is retrieved on the browser side only, so get null on server side rendering
         filter((submissionObjectRD: RemoteData<SubmissionObject>) => isNotNull(submissionObjectRD)),
@@ -186,6 +198,19 @@ export class SubmissionEditComponent implements OnDestroy, OnInit {
         this.changeDetectorRef.detectChanges();
       }),
     );
+  }
+
+  /**
+   * Close the form together with its unsaved changes and open an empty one
+   */
+  private reopenForm() {
+    this.submissionId = undefined;
+    this.collectionId = undefined;
+    this.isFormOpen = false;
+    this.changeDetectorRef.detectChanges();
+    this.isFormOpen = true;
+
+    this.submissionJsonPatchOperationsService.deletePendingJsonPatchOperations();
   }
 
   /**
