@@ -22,6 +22,7 @@
         {{ 'epic-handle-table.new-handle.form-suffix-input-text' | translate }}
       </label>
       <input type="text" class="form-control" id="suffix" name="suffix" [(ngModel)]="suffix"
+        (ngModelChange)="existingHandle = null"
         [placeholder]="'epic-handle-table.new-handle.form-suffix-input-placeholder' | translate"
         [disabled]="isSuffixDisabled">
     </div>
