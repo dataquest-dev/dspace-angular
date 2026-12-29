@@ -7,7 +7,10 @@ import {
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { NgbCollapseModule } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateModule } from '@ngx-translate/core';
+import {
+  TranslateModule,
+  TranslateService,
+} from '@ngx-translate/core';
 import isEqual from 'lodash/isEqual';
 import {
   BehaviorSubject,
@@ -22,6 +25,7 @@ import {
   map,
   mergeMap,
   take,
+  tap,
 } from 'rxjs/operators';
 
 import { DSONameService } from '../../../core/breadcrumbs/dso-name.service';
@@ -31,11 +35,12 @@ import {
   buildPaginatedList,
   PaginatedList,
 } from '../../../core/data/paginated-list.model';
+import { RemoteData } from '../../../core/data/remote-data';
 import { Bitstream } from '../../../core/shared/bitstream.model';
 import { Bundle } from '../../../core/shared/bundle.model';
 import { Item } from '../../../core/shared/item.model';
 import {
-  getFirstSucceededRemoteDataPayload,
+  getFirstCompletedRemoteData,
   getFirstSucceededRemoteDataWithNotEmptyPayload,
 } from '../../../core/shared/operators';
 import { AlertComponent } from '../../../shared/alert/alert.component';
@@ -44,6 +49,7 @@ import {
   hasValue,
   isNotEmpty,
 } from '../../../shared/empty.util';
+import { NotificationsService } from '../../../shared/notifications/notifications.service';
 import { ResourcePoliciesComponent } from '../../../shared/resource-policies/resource-policies.component';
 import { followLink } from '../../../shared/utils/follow-link-config.model';
 
@@ -131,6 +137,8 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
     protected route: ActivatedRoute,
     public nameService: DSONameService,
     protected changeDetectorRef: ChangeDetectorRef,
+    protected notificationsService: NotificationsService,
+    protected translateService: TranslateService,
   ) {
   }
 
@@ -220,12 +228,28 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
    * @return an observable that emits all item's bundles
    */
   private getBundleBitstreams(bundle: Bundle): Observable<PaginatedList<Bitstream>> {
-    return bundle.bitstreams.pipe(
-      getFirstSucceededRemoteDataPayload(),
+    return this.getFiles(bundle.bitstreams).pipe(
       catchError((error: unknown) => {
         console.error(error);
         return of(buildPaginatedList(null, []));
       }),
+    );
+  }
+
+  /**
+   * Return the files from the answer of the server, show an error when the server failed
+   */
+  private getFiles(answer$: Observable<RemoteData<PaginatedList<Bitstream>>>): Observable<PaginatedList<Bitstream>> {
+    return answer$.pipe(
+      getFirstCompletedRemoteData(),
+      tap((answer: RemoteData<PaginatedList<Bitstream>>) => {
+        if (answer.hasFailed) {
+          this.notificationsService.error(
+            this.translateService.instant('item.edit.authorizations.notifications.files.failed.title'), answer.errorMessage);
+        }
+      }),
+      filter((answer: RemoteData<PaginatedList<Bitstream>>) => answer.hasSucceeded),
+      map((answer: RemoteData<PaginatedList<Bitstream>>) => answer.payload),
     );
   }
 
@@ -253,10 +277,11 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
    */
   onBitstreamsLoad(bundle: Bundle) {
     const { bitstreams, bitstreamsShown } = this.bundleBitstreamsMap.get(bundle.id);
-    const nextBitstreams = this.bitstreamDataService.findAllByBundle(bundle, {
+    // not from the cache, it keeps also a failed answer
+    const nextBitstreams = this.getFiles(this.bitstreamDataService.findAllByBundle(bundle, {
       currentPage: bitstreamsShown / this.bitstreamSize + 1,
       elementsPerPage: this.bitstreamSize,
-    }).pipe(getFirstSucceededRemoteDataPayload());
+    }, false));
 
     return combineLatest([bitstreams, nextBitstreams]).subscribe(([existing, next]) => {
       this.bundleBitstreamsMap.set(bundle.id, {
