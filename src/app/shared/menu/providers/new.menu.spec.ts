@@ -74,9 +74,10 @@ describe('NewMenuProvider', () => {
 
   let provider: NewMenuProvider;
   let authorizationServiceStub = new AuthorizationDataServiceStub();
+  let isAuthorized: jasmine.Spy;
 
   beforeEach(() => {
-    spyOn(authorizationServiceStub, 'isAuthorized').and.callFake((id: FeatureID) => {
+    isAuthorized = spyOn(authorizationServiceStub, 'isAuthorized').and.callFake((id: FeatureID) => {
       if (id === FeatureID.IsCollectionAdmin) {
         return of(false);
       } else {
@@ -108,6 +109,20 @@ describe('NewMenuProvider', () => {
     provider.getSubSections().subscribe((sections) => {
       expect(sections).toEqual(expectedSubSections);
       done();
+    });
+  });
+
+  [
+    { admin: FeatureID.IsCommunityAdmin, visible: true },
+    { admin: FeatureID.IsCollectionAdmin, visible: false },
+  ].forEach(({ admin, visible }) => {
+    it(`should ${visible ? 'show' : 'hide'} New > Collection when the user has only ${admin}`, () => {
+      isAuthorized.and.callFake((id: FeatureID) => of(id === admin));
+      let sections: PartialMenuSection[];
+
+      provider.getSubSections().subscribe((result) => sections = result);
+
+      expect(sections.find((section) => (section.model as any).text === 'menu.section.new_collection').visible).toBe(visible);
     });
   });
 });
