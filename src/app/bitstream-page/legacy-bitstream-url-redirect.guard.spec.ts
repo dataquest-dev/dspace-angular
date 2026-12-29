@@ -93,7 +93,21 @@ describe('legacyBitstreamURLRedirectGuard', () => {
           resolver(route, state, bitstreamDataService, hardRedirectService, router);
           expect(bitstreamDataService.findByItemHandle).toHaveBeenCalledWith('123456789/1234', '5', 'some-file.pdf');
         });
-        it(`should open the 404 page when the server knows no file with that sequence`, () => {
+        it(`should open the file that the server returns by the name when the sequence is unknown`, () => {
+          spyOn(hardRedirectService, 'redirect');
+          spyOn(bitstreamDataService, 'findByItemHandle').and.returnValue(of(remoteDataMocks.Success));
+          resolver(route, state, bitstreamDataService, hardRedirectService, router).subscribe();
+          expect(hardRedirectService.redirect).toHaveBeenCalledWith(jasmine.stringMatching('/bitstreams/bitstream-id/download$'), 301);
+        });
+        ['abc', '1?isAllowed=y', '-1', ['1', '1']].forEach((sequence) => {
+          it(`should ask only for the name when the sequence is ${JSON.stringify(sequence)}`, () => {
+            spyOn(bitstreamDataService, 'findByItemHandle').and.returnValue(EMPTY);
+            route.queryParams = { sequence };
+            resolver(route, state, bitstreamDataService, hardRedirectService, router);
+            expect(bitstreamDataService.findByItemHandle).toHaveBeenCalledWith('123456789/1234', undefined, 'some-file.pdf');
+          });
+        });
+        it(`should open the 404 page when the server finds no file`, () => {
           spyOn(hardRedirectService, 'redirect');
           spyOn(router, 'createUrlTree');
           spyOn(bitstreamDataService, 'findByItemHandle').and.callFake((handle: string, sequence: string) =>
