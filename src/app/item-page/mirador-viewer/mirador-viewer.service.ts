@@ -97,7 +97,7 @@ export class MiradorViewerService {
               return formatRD.payload;
             }),
             map((format: BitstreamFormat) => {
-              if (format.mimetype.includes('image')) {
+              if (format?.mimetype?.includes('image')) {
                 count++;
               }
               return count;
