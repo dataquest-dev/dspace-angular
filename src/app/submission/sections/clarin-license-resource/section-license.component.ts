@@ -399,7 +399,7 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
       return;
     }
     const savedLicense: any = submissionItemRD?.hasSucceeded
-      ? submissionItemRD.payload.sections?.[this.sectionData.id]
+      ? submissionItemRD.payload?.sections?.[this.sectionData.id]
       : await this.sectionService.getSectionData(this.submissionId, this.sectionData.id, this.sectionData.sectionType).pipe(take(1)).toPromise();
     this.unsupportedLicenseMsgHidden.next(true);
     await this.selectLicenseOnInit(savedLicense?.name);
@@ -496,8 +496,8 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
         this.unsupportedLicenseMsgHidden.next(isSupported);
 
         let selectedLicenseName = '';
-        if (isSupported && this.selectedLicenseName !== this.licenseSelectorDefaultValue) {
-          selectedLicenseName = this.selectedLicenseName;
+        if (isSupported && verifiedLicenseName !== this.licenseSelectorDefaultValue) {
+          selectedLicenseName = verifiedLicenseName;
         }
         return this.sendRequest(selectedLicenseName);
       })
@@ -565,10 +565,11 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
   /**
    * Get the current submission item (workspace or workflow) by the submissionId.
    * This method is route-aware and retrieves from the appropriate endpoint based on the current URL.
+   * Returns null when the server does not answer.
    */
   private async getActualSubmissionItem(): Promise<RemoteData<SubmissionObject>> {
     return this.submissionService.retrieveSubmission(this.submissionId)
-      .pipe(getFirstCompletedRemoteData()).toPromise();
+      .pipe(getFirstCompletedRemoteData()).toPromise().catch(() => null);
   }
 
   /**
