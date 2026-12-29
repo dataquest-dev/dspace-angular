@@ -190,6 +190,15 @@ describe('ClarinBitstreamDownloadPageComponent', () => {
     expect(hardRedirectService.redirect).not.toHaveBeenCalled();
     const licencePage = fixture.debugElement.query(By.directive(LicenceAgreementStubComponent));
     expect(licencePage.componentInstance.accessToken).toEqual(accessToken);
+    expect(authService.setUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('should answer with 401 when it tells an anonymous user that the access is denied', () => {
+    fixture.detectChanges();
+
+    expect(component.downloadStatus.value).toEqual(AUTHORIZATION_DENIED_EXCEPTION);
+    expect(authService.setUnauthorized).toHaveBeenCalledTimes(1);
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
   it('should hand the access token to the expired download token page', () => {

@@ -34,7 +34,7 @@ describe('BitstreamDownloadPageComponent', () => {
   let component: BitstreamDownloadPageComponent;
   let fixture: ComponentFixture<BitstreamDownloadPageComponent>;
 
-  let authService;
+  let authService: AuthService;
   let fileService: FileService;
   let authorizationService: AuthorizationDataService;
   let hardRedirectService: HardRedirectService;
