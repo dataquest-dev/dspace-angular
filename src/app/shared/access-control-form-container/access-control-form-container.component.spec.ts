@@ -150,6 +150,41 @@ describe('AccessControlFormContainerComponent', () => {
     expect(modalService.open).toHaveBeenCalled();
   });
 
+  describe('when only the selected bitstreams should change', () => {
+    const submitButton = () => {
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('button[type=submit]');
+    };
+
+    beforeEach(() => {
+      component.showLimitToSpecificBitstreams = true;
+      component.state.bitstream.toggleStatus = true;
+      component.state.bitstream.changesLimit = 'selected';
+    });
+
+    it('should disable the submit button without a selected bitstream, the script would change all of them', () => {
+      expect(submitButton().getAttribute('aria-disabled')).toBe('true');
+      expect(fixture.nativeElement.textContent).toContain('access-control-bitstreams-none-selected');
+    });
+
+    it('should not send the form when a click gets through the disabled button', () => {
+      component.itemRD = { payload: { uuid: 'item-uuid' } } as any;
+      mockBulkAccessControlService.executeScript.calls.reset();
+
+      submitButton().click();
+
+      expect(mockBulkAccessControlService.executeScript).not.toHaveBeenCalled();
+    });
+
+    it('should enable the submit button with a selected bitstream', () => {
+      component.state.bitstream.selectedBitstreams = [new Item()];
+
+      expect(submitButton().getAttribute('aria-disabled')).toBe('false');
+      expect(fixture.nativeElement.textContent).not.toContain('access-control-bitstreams-none-selected');
+    });
+  });
+
   it('should unsubscribe and deselect all on component destroy', () => {
     component.ngOnDestroy();
     expect(component.selectableListService.deselectAll).toHaveBeenCalledWith(

@@ -110,6 +110,9 @@
                       }
                     </label>
                   </div>
+                  @if (isSelectionMissing()) {
+                    <div class="text-danger" role="alert">{{ 'access-control-bitstreams-none-selected' | translate }}</div>
+                  }
                 </fieldset>
               </div>
             }
@@ -164,7 +167,7 @@
               {{ 'access-control-cancel' | translate }}
             </button>
             <button class="btn btn-primary"
-              [dsBtnDisabled]="!state.item.toggleStatus && !state.bitstream.toggleStatus"
+              [dsBtnDisabled]="(!state.item.toggleStatus && !state.bitstream.toggleStatus) || isSelectionMissing()"
               (click)="submit()" type="submit">
               {{ 'access-control-execute' | translate }}
             </button>

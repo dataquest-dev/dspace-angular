@@ -129,6 +129,10 @@ export class AccessControlFormContainerComponent<T extends DSpaceObject> impleme
    * This will create a payload file and execute the script
    */
   submit() {
+    // The disabled button does not stop every click
+    if (this.isSelectionMissing()) {
+      return;
+    }
     const bitstreamAccess = this.bitstreamAccessCmp.getValue();
     const itemAccess = this.itemAccessCmp.getValue();
 
@@ -189,6 +193,15 @@ export class AccessControlFormContainerComponent<T extends DSpaceObject> impleme
 
   ngOnDestroy(): void {
     this.selectableListService.deselectAll(ITEM_ACCESS_CONTROL_SELECT_BITSTREAMS_LIST_ID);
+  }
+
+  /**
+   * Whether only the selected bitstreams should change, but none is selected.
+   * The script takes an empty selection as all bitstreams of the item.
+   */
+  isSelectionMissing(): boolean {
+    const { toggleStatus, changesLimit, selectedBitstreams } = this.state.bitstream;
+    return toggleStatus && changesLimit === 'selected' && selectedBitstreams.length === 0;
   }
 
   isValid() {
