@@ -415,6 +415,7 @@ describe('EpicNewHandlePageComponent', () => {
     page.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
     host.detectChanges();
     await host.whenStable();
+    host.detectChanges();
     expect(page.nativeElement.querySelector('.spinner-border')).not.toBeNull();
 
     response.next({ hasCompleted: true, hasSucceeded: false, statusCode: 422 });
