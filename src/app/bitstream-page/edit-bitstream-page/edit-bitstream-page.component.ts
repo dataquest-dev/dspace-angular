@@ -39,7 +39,6 @@ import {
   map,
   switchMap,
   take,
-  tap,
 } from 'rxjs/operators';
 
 import { DSONameService } from '../../core/breadcrumbs/dso-name.service';
@@ -671,15 +670,13 @@ export class EditBitstreamPageComponent implements OnInit, OnDestroy {
       return;
     }
     const updatedValues = this.formGroup.getRawValue();
-    this.formGroup.disable();
-    const updatedBitstream = this.formToBitstream(updatedValues);
-    const changes = this.changeAnalyzer.diff(this.bitstream, updatedBitstream);
+    this.setSaving(true);
     const newFormat = this.selectedFormat;
     const isNewFormat = hasValue(newFormat) && newFormat.id !== this.originalFormat.id;
     const isPrimary = updatedValues.fileNamePrimaryContainer.primaryBitstream;
     const wasPrimary = this.primaryBitstreamUUID === this.bitstream.uuid;
 
-    let bitstream$;
+    let bitstream$: Observable<Bitstream>;
     let bundle$: Observable<Bundle>;
     let errorWhileSaving = false;
 
@@ -736,6 +733,7 @@ export class EditBitstreamPageComponent implements OnInit, OnDestroy {
               formatResponse.errorMessage,
             );
             errorWhileSaving = true;
+            return this.bitstream;
           } else {
             this.originalFormat = newFormat;
             return formatResponse.payload;
@@ -747,10 +745,16 @@ export class EditBitstreamPageComponent implements OnInit, OnDestroy {
     }
 
     combineLatest([bundle$, bitstream$]).pipe(
-      tap(([bundle]) => this.bundle = bundle),
       take(1),
-      switchMap(() => isEmpty(changes) ? of(undefined) :
-        this.bitstreamService.patch(updatedBitstream, changes).pipe(getFirstCompletedRemoteData())),
+      switchMap(([bundle, bitstream]) => {
+        this.bundle = bundle;
+        // The server removes the description of an unknown format with a new format
+        this.bitstream = bitstream;
+        const updatedBitstream = this.formToBitstream(updatedValues);
+        const changes = this.changeAnalyzer.diff(bitstream, updatedBitstream);
+        return isEmpty(changes) ? of(undefined) :
+          this.bitstreamService.patch(updatedBitstream, changes).pipe(getFirstCompletedRemoteData());
+      }),
     ).subscribe((response: RemoteData<Bitstream>) => {
       // The file list of the item page
       this.requestService.setStaleByHrefSubstring('metadatabitstreams/search/byHandle');
@@ -764,7 +768,7 @@ export class EditBitstreamPageComponent implements OnInit, OnDestroy {
         this.bitstream = response.payload;
       }
       if (errorWhileSaving) {
-        this.formGroup.enable();
+        this.setSaving(false);
       } else {
         this.notificationsService.success(
           this.translate.instant(this.NOTIFICATIONS_PREFIX + 'saved.title'),
@@ -775,6 +779,20 @@ export class EditBitstreamPageComponent implements OnInit, OnDestroy {
         }
       }
     });
+  }
+
+  /**
+   * Disable the form while it is being saved
+   */
+  private setSaving(isSaving: boolean) {
+    if (isSaving) {
+      this.formGroup.disable();
+    } else {
+      this.formGroup.enable();
+    }
+    // This field does not follow the form group
+    this.selectedFormatModel.readOnly = isSaving;
+    this.changeDetectorRef.markForCheck();
   }
 
   /**
@@ -816,7 +834,7 @@ export class EditBitstreamPageComponent implements OnInit, OnDestroy {
         Metadata.setFirstValue(newMetadata, this.IMAGE_HEIGHT_METADATA, rawForm.iiifHeightContainer.iiifHeight);
       }
     }
-    if (isNotEmpty(rawForm.formatContainer.newFormat)) {
+    if (this.isUnknownFormat() && isNotEmpty(rawForm.formatContainer.newFormat)) {
       Metadata.setFirstValue(newMetadata, 'dc.format', rawForm.formatContainer.newFormat);
     }
     updatedBitstream.metadata = newMetadata;
