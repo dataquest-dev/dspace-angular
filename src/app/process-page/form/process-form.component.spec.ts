@@ -133,7 +133,17 @@ describe('ProcessFormComponent', () => {
       otherScript = Object.assign(new Script(), { id: 'other-script', parameters: [new ScriptParameter()] });
     });
 
-    it('should keep prefilled parameters when ds-scripts-select emits select', () => {
+    it('should clear the parameters of the script that was selected before', () => {
+      emitSelect();
+
+      expect(component.parameters).toBeUndefined();
+      expect(component.selectedScript).toBe(otherScript);
+    });
+
+    it('should keep the parameters of a repeated process when its script is selected', () => {
+      component.selectedScript = undefined;
+
+      emitSelect();
       emitSelect();
 
       expect(component.parameters).toEqual(parameterValues);
@@ -148,10 +158,30 @@ describe('ProcessFormComponent', () => {
       expect(component.parameters).toBeUndefined();
     });
 
-    it('should not wipe prefilled parameters through updateScript', () => {
+    it('should not send a file of the script that was selected before', () => {
+      component.parameters = [Object.assign(new ProcessParameter(), { name: '-f', value: new File([''], 'first.csv') })];
+      component.submitForm({ controls: {} } as any);
+
+      emitSelect();
+      component.submitForm({ controls: {} } as any);
+
+      expect(scriptService.invoke.calls.mostRecent().args).toEqual([otherScript.id, [], []]);
+    });
+
+    it('should clear the message about the missing parameters of the script that was selected before', () => {
+      component.selectedScript = Object.assign(new Script(), { id: 'first-script', parameters: [Object.assign(new ScriptParameter(), { name: '-i', mandatory: true })] });
+      component.submitForm({ controls: {} } as any);
+      expect(component.missingParameters).toEqual(['-i']);
+
+      emitSelect();
+
+      expect(component.missingParameters).toEqual([]);
+    });
+
+    it('should clear the parameters of the script that was selected before through updateScript', () => {
       component.updateScript(otherScript);
 
-      expect(component.parameters).toEqual(parameterValues);
+      expect(component.parameters).toBeUndefined();
       expect(component.selectedScript).toBe(otherScript);
     });
   });

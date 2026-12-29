@@ -120,6 +120,8 @@ export class AdminUpdateConfigComponent implements OnInit {
    */
   loadFileContent(filename: string): void {
     this.loading = true;
+    this.fileContent = '';
+    this.originalContent = '';
     this.cdr.detectChanges(); // Force change detection to show loading spinner
 
     // Instant subscription - no delays!
@@ -132,6 +134,7 @@ export class AdminUpdateConfigComponent implements OnInit {
       },
       error: (error: unknown) => {
         this.loading = false;
+        this.selectedFile = null;
         this.notificationsService.error(
           this.translateService.instant('admin.update-config.error.load-content.title'),
           this.translateService.instant('admin.update-config.error.load-content.message', { fileName: filename }),
