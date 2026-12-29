@@ -23,7 +23,10 @@ import { BitstreamDataService } from '../../../../core/data/bitstream-data.servi
 import { CommunityDataService } from '../../../../core/data/community-data.service';
 import { DefaultChangeAnalyzer } from '../../../../core/data/default-change-analyzer.service';
 import { DSOChangeAnalyzer } from '../../../../core/data/dso-change-analyzer.service';
-import { FindListOptions } from '../../../../core/data/find-list-options.model';
+import {
+  FindListOptions,
+  MAX_PAGE_SIZE,
+} from '../../../../core/data/find-list-options.model';
 import { PaginatedList } from '../../../../core/data/paginated-list.model';
 import { RemoteData } from '../../../../core/data/remote-data';
 import { Bitstream } from '../../../../core/shared/bitstream.model';
@@ -151,5 +154,13 @@ describe('ItemDetailPreviewComponent', () => {
       expect(bitstreams).toBeDefined();
       done();
     });
+  });
+
+  it('should ask for the biggest page of files the server gives', () => {
+    const findFiles = spyOn(mockBitstreamDataService, 'findAllByItemAndBundleName').and.callThrough();
+
+    component.getFiles();
+
+    expect(findFiles).toHaveBeenCalledWith(mockItem, 'ORIGINAL', { elementsPerPage: MAX_PAGE_SIZE });
   });
 });

@@ -445,13 +445,14 @@ describe('WorkspaceitemActionsComponent', () => {
     });
   }));
 
-  it('should clear the object cache by href', waitForAsync(() => {
+  it('should forget the cached results and filters of the page', waitForAsync(() => {
     component.reload();
     fixture.detectChanges();
 
     fixture.whenStable().then(() => {
-      expect(searchService.getEndpoint).toHaveBeenCalled();
-      expect(requestServce.removeByHrefSubstring).toHaveBeenCalledWith('discover/search/objects');
+      const [forgotten] = requestServce.removeByHrefSubstring.calls.mostRecent().args;
+      expect('https://rest.api/api/discover/search/objects?configuration=workspace').toContain(forgotten);
+      expect('https://rest.api/api/discover/facets/namedresourcetype?configuration=workspace').toContain(forgotten);
     });
   }));
 });

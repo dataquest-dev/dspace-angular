@@ -1161,6 +1161,16 @@ describe('SubmissionService test suite', () => {
 
       expect((service as any).router.navigate).toHaveBeenCalledWith(['/mydspace']);
     });
+
+    it('should forget the cached results and filters of MyDSpace', () => {
+      spyOn((service as any).routeService, 'getPreviousUrl').and.returnValue(of('/mydspace'));
+
+      service.redirectToMyDSpace();
+
+      const [forgotten] = requestServce.removeByHrefSubstring.calls.mostRecent().args;
+      expect('https://rest.api/api/discover/search/objects?configuration=workspace').toContain(forgotten);
+      expect('https://rest.api/api/discover/facets/namedresourcetype?configuration=workspace').toContain(forgotten);
+    });
   });
 
   describe('resetAllSubmissionObjects', () => {

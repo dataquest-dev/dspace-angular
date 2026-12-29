@@ -422,6 +422,7 @@ describe('EPersonFormComponent', () => {
     let email;
     let canLogIn: boolean;
     let requireCertificate;
+    let cleared: boolean;
 
     let expected;
     beforeEach(() => {
@@ -457,8 +458,6 @@ describe('EPersonFormComponent', () => {
       component.requireCertificate.value = requireCertificate;
     });
     describe('without active EPerson', () => {
-      let cleared: boolean;
-
       beforeEach(() => {
         cleared = false;
         spyOn(ePersonDataServiceStub, 'clearEPersonRequests').and.returnValue(defer(() => {
@@ -509,6 +508,11 @@ describe('EPersonFormComponent', () => {
             },
           },
         });
+        cleared = false;
+        spyOn(ePersonDataServiceStub, 'clearEPersonRequests').and.returnValue(defer(() => {
+          cleared = true;
+          return of('epersons-endpoint');
+        }));
         spyOn(ePersonDataServiceStub, 'getActiveEPerson').and.returnValue(of(expectedWithId));
         component.ngOnInit();
         component.onSubmit();
@@ -517,6 +521,10 @@ describe('EPersonFormComponent', () => {
 
       it('should emit the existing eperson using the correct values', () => {
         expect(component.submitForm.emit).toHaveBeenCalledWith(expectedWithId);
+      });
+
+      it('should clear the cached EPerson requests, so the old e-mail does not find the user anymore', () => {
+        expect(cleared).toBeTrue();
       });
     });
   });
