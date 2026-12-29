@@ -21,6 +21,7 @@ import { RequestService } from '../../core/data/request.service';
 import { HALEndpointService } from '../../core/shared/hal-endpoint.service';
 import { Item } from '../../core/shared/item.model';
 import { getFirstCompletedRemoteData } from '../../core/shared/operators';
+import { BtnDisabledDirective } from '../../shared/btn-disabled.directive';
 import { ClarinRefCitationModalComponent } from '../clarin-ref-citation-modal/clarin-ref-citation-modal.component';
 
 
@@ -32,6 +33,7 @@ import { ClarinRefCitationModalComponent } from '../clarin-ref-citation-modal/cl
 @Component({
   imports: [
     AsyncPipe,
+    BtnDisabledDirective,
     ClarinRefCitationModalComponent,
     NgbTooltipModule,
     TranslateModule,
@@ -94,6 +96,10 @@ export class ClarinRefCitationComponent implements OnInit {
    * Remove the html tags from the text and copy only the plain text.
    */
   copyText() {
+    // The disabled button does not stop every click
+    if (!this.refboxCopyContent) {
+      return;
+    }
     const doc = new DOMParser().parseFromString(this.refboxCopyContent, 'text/html');
     this.clipboard.copy(doc.body.textContent || '');
     setTimeout(() => {

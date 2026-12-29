@@ -16,12 +16,10 @@
       } @else {
         <div class="clarin-ref-box-text pe-4" [innerHTML]="refboxContent | async">
         </div>
-        @if (refboxContent | async) {
-          <button type="button" class="clarin-ref-box-copy-wrapper" placement="bottom" [ngbTooltip]="'Copied!'" triggers="click" #tooltip="ngbTooltip"
-                  [attr.aria-label]="'item.refbox.citation.copy.button' | translate" (click)="copyText()">
-            <i class="far fa-copy clarin-ref-box-copy-button pt-2" aria-hidden="true"></i>
-          </button>
-        }
+        <button type="button" class="clarin-ref-box-copy-wrapper" placement="bottom" [ngbTooltip]="'Copied!'" triggers="click" #tooltip="ngbTooltip"
+                [attr.aria-label]="'item.refbox.citation.copy.button' | translate" [dsBtnDisabled]="(refboxContent | async) === null" (click)="copyText()">
+          <i class="far fa-copy clarin-ref-box-copy-button pt-2" aria-hidden="true"></i>
+        </button>
       }
     </div>
   </div>
