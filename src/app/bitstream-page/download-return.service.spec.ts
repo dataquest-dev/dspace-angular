@@ -1,5 +1,8 @@
 import { Location } from '@angular/common';
-import { ApplicationRef } from '@angular/core';
+import {
+  ApplicationRef,
+  NgZone,
+} from '@angular/core';
 import {
   fakeAsync,
   flushMicrotasks,
@@ -160,6 +163,42 @@ describe('DownloadReturnService', () => {
 
     expect(location.back).not.toHaveBeenCalled();
     tick(2000);
+  }));
+
+  it('should leave two seconds also after a file which was opened late', fakeAsync(() => {
+    const thirdLeft = jasmine.createSpy('thirdLeft');
+    router.lastSuccessfulNavigation = { previousNavigation: null };
+    service.leaveDownloadPage(of(item)).subscribe();
+    service.leaveDownloadPage(of(item)).subscribe(left);
+    service.leaveDownloadPage(of(item)).subscribe(thirdLeft);
+
+    tick(2000);
+    expect(left).toHaveBeenCalledTimes(1);
+
+    // the server needed a second and a half for the link of the second file
+    tick(1500);
+    service.openFile('file-link');
+    tick(1900);
+    expect(thirdLeft).not.toHaveBeenCalled();
+
+    tick(200);
+    expect(thirdLeft).toHaveBeenCalledTimes(1);
+  }));
+
+  it('should not keep the page from being stable while a file waits for another one', fakeAsync(() => {
+    const zone = TestBed.inject(NgZone);
+    router.lastSuccessfulNavigation = { previousNavigation: null };
+    zone.run(() => {
+      service.leaveDownloadPage(of(item)).subscribe();
+      service.leaveDownloadPage(of(item)).subscribe(left);
+    });
+    flushMicrotasks();
+
+    expect(left).not.toHaveBeenCalled();
+    expect(zone.hasPendingMacrotasks).toBeFalse();
+
+    tick(2000);
+    expect(left).toHaveBeenCalledTimes(1);
   }));
 
   it('should not wait longer than five seconds for the item', fakeAsync(() => {
