@@ -20,8 +20,9 @@ import {
   CLARIN_LICENSE_FORM_REQUIRED_OPTIONS,
 } from '../../../../core/shared/clarin/clarin-license.resource-type';
 import { ClarinLicenseLabel } from '../../../../core/shared/clarin/clarin-license-label.model';
-import { getFirstSucceededRemoteListPayload } from '../../../../core/shared/operators';
+import { getFirstCompletedRemoteData } from '../../../../core/shared/operators';
 import { BtnDisabledDirective } from '../../../../shared/btn-disabled.directive';
+import { ErrorComponent } from '../../../../shared/error/error.component';
 import { CharToEndPipe } from '../../../../shared/utils/char-to-end.pipe';
 import { ClarinLicenseCheckedPipe } from '../../../../shared/utils/clarin-license-checked.pipe';
 import { ClarinLicenseLabelRadioValuePipe } from '../../../../shared/utils/clarin-license-label-radio-value.pipe';
@@ -39,6 +40,7 @@ import { validateLicenseLabel } from './define-license-form-validator';
     ClarinLicenseCheckedPipe,
     ClarinLicenseLabelRadioValuePipe,
     ClarinLicenseRequiredInfoCheckedPipe,
+    ErrorComponent,
     ReactiveFormsModule,
     TranslateModule,
   ],
@@ -118,6 +120,11 @@ export class DefineLicenseFormComponent implements OnInit {
   extendedClarinLicenseLabelOptions: ClarinLicenseLabel[] = [];
 
   /**
+   * If the Clarin License Labels could not be loaded
+   */
+  labelsLoadFailed = false;
+
+  /**
    * All user required info
    */
   requiredInfoOptions = CLARIN_LICENSE_FORM_REQUIRED_OPTIONS;
@@ -183,9 +190,10 @@ export class DefineLicenseFormComponent implements OnInit {
    */
   private loadAndAssignClarinLicenseLabels() {
     this.clarinLicenseLabelService.findAll({ elementsPerPage: 100 }, false)
-      .pipe(getFirstSucceededRemoteListPayload())
-      .subscribe(res => {
-        res.forEach(clarinLicenseLabel => {
+      .pipe(getFirstCompletedRemoteData())
+      .subscribe(labelsRD => {
+        this.labelsLoadFailed = labelsRD.hasFailed;
+        labelsRD.payload?.page.forEach(clarinLicenseLabel => {
           if (clarinLicenseLabel.extended) {
             this.extendedClarinLicenseLabelOptions.push(clarinLicenseLabel);
           } else {

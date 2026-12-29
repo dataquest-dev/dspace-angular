@@ -25,6 +25,9 @@
       </div>
       <div class="mb-3" role="radiogroup" aria-labelledby="clarinLicenseLabel">
         <div id="clarinLicenseLabel">{{'clarin-license.define-license-form.license-labels' | translate | dsAddChar: '*'}}</div>
+        @if (labelsLoadFailed) {
+          <ds-error message="{{'clarin-license.define-license-form.labels-load-error' | translate}}"></ds-error>
+        }
         @for (cll of clarinLicenseLabelOptions; track cll) {
           <div>
             <label>

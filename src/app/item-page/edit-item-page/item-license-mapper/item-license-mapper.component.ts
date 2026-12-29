@@ -23,6 +23,7 @@ import {
   switchMap,
   take,
   takeUntil,
+  tap,
 } from 'rxjs/operators';
 
 import {
@@ -45,11 +46,9 @@ import { hasFailed } from '../../../core/data/request-entry-state.model';
 import { ClarinLicense } from '../../../core/shared/clarin/clarin-license.model';
 import { HALEndpointService } from '../../../core/shared/hal-endpoint.service';
 import { Item } from '../../../core/shared/item.model';
-import {
-  getFirstCompletedRemoteData,
-  getFirstSucceededRemoteListPayload,
-} from '../../../core/shared/operators';
+import { getFirstCompletedRemoteData } from '../../../core/shared/operators';
 import { BtnDisabledDirective } from '../../../shared/btn-disabled.directive';
+import { ErrorComponent } from '../../../shared/error/error.component';
 import { NotificationsService } from '../../../shared/notifications/notifications.service';
 import { getItemPageRoute } from '../../item-page-routing-paths';
 
@@ -57,6 +56,7 @@ import { getItemPageRoute } from '../../item-page-routing-paths';
   imports: [
     AsyncPipe,
     BtnDisabledDirective,
+    ErrorComponent,
     FormsModule,
     RouterLink,
     TranslateModule,
@@ -90,6 +90,11 @@ export class ItemLicenseMapperComponent implements OnInit {
    * If the user removed the current license and the change is not saved yet.
    */
   licenseRemoved = false;
+
+  /**
+   * If the current license or the list of all licenses could not be loaded.
+   */
+  loadFailed = false;
 
   /**
    * The current item UUID.
@@ -139,9 +144,13 @@ export class ItemLicenseMapperComponent implements OnInit {
 
     this.clarinLicenseService.findAll(options, false)
       .pipe(
-        getFirstSucceededRemoteListPayload(),
-      ).subscribe((licenses) => {
-        this.allLicenses.next(licenses);
+        getFirstCompletedRemoteData(),
+      ).subscribe((licensesRD) => {
+        if (licensesRD.hasSucceeded) {
+          this.allLicenses.next(licensesRD.payload.page);
+        } else {
+          this.loadFailed = true;
+        }
       });
   }
 
@@ -168,6 +177,11 @@ export class ItemLicenseMapperComponent implements OnInit {
     this.clarinLicenseService.searchBy('byName', options, false)
       .pipe(
         getFirstCompletedRemoteData(),
+        tap((clList: RemoteData<PaginatedList<ClarinLicense>>) => {
+          if (clList.hasFailed) {
+            this.loadFailed = true;
+          }
+        }),
         switchMap((clList: RemoteData<PaginatedList<ClarinLicense>>) => clList?.payload?.page ?? []),
         // A late response must not overwrite the license which the user has already changed
         takeUntil(this.currentLicense.pipe(skip(1))),
@@ -213,6 +227,7 @@ export class ItemLicenseMapperComponent implements OnInit {
     this.clarinLicenseService.findById(String(licenseId))
       .pipe(getFirstCompletedRemoteData())
       .subscribe((licenseRD: RemoteData<ClarinLicense>) => {
+        this.loadFailed = licenseRD.hasFailed;
         // A remove click while the license was loading wins
         if (!this.licenseRemoved) {
           this.currentLicense.next(licenseRD.payload);
