@@ -508,7 +508,8 @@ describe('EditBitstreamPageComponent', () => {
         expect(primaryBitstreamService.create).toHaveBeenCalled();
         setNameAndPrimary('New name', false);
         comp.onSubmit();
-        expect(primaryBitstreamService.delete).toHaveBeenCalled();
+        comp.onSubmit();
+        expect(primaryBitstreamService.delete).toHaveBeenCalledTimes(1);
       });
 
       it('should not send the description of an unknown format when the file keeps a known one', () => {
