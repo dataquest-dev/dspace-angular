@@ -168,6 +168,17 @@ describe('BrowseService', () => {
         expect(direction).toBe(expected);
       });
     });
+
+    it('should return the default direction when the index does not exist', () => {
+      requestService = getMockRequestService(getRequestEntry$(true));
+      service = initTestService();
+      browseDefinitionDataService.findAll.and.returnValue(createSuccessfulRemoteDataObject$(createPaginatedList([])));
+      let direction: SortDirection;
+
+      service.getConfiguredSortDirection('title', SortDirection.ASC).subscribe({ next: (result) => direction = result, error: () => undefined });
+
+      expect(direction).toBe(SortDirection.ASC);
+    });
   });
 
   describe('getBrowseEntriesFor and findList', () => {
