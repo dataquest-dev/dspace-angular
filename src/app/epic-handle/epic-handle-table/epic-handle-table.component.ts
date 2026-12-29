@@ -247,6 +247,7 @@ export class EpicHandleTableComponent implements OnInit, OnDestroy {
             this.getAllHandles();
           } else {
             this.isLoading = false;
+            this.cdr.markForCheck();
             this.notificationsService.error(
               this.translateService.instant('epic-handle-table.delete-handle.notify.error'),
               response?.errorMessage,
@@ -255,6 +256,7 @@ export class EpicHandleTableComponent implements OnInit, OnDestroy {
         },
         (error: unknown) => {
           this.isLoading = false;
+          this.cdr.markForCheck();
           const errorMessage = (error as any)?.message ||
             this.translateService.instant('epic-handle-table.delete-handle.notify.error');
           this.notificationsService.error(null, errorMessage);

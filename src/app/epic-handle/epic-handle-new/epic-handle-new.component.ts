@@ -1,4 +1,5 @@
 import {
+  ChangeDetectorRef,
   Component,
   OnInit,
 } from '@angular/core';
@@ -48,6 +49,7 @@ export class EpicHandleNewComponent implements OnInit {
     private router: Router,
     private translateService: TranslateService,
     private epicHandleService: EpicHandleDataService,
+    private cdr: ChangeDetectorRef,
   ) { }
   ngOnInit(): void {
     const params = this.route.snapshot.queryParams || {};
@@ -81,6 +83,7 @@ export class EpicHandleNewComponent implements OnInit {
     response$.pipe(getFirstCompletedRemoteData())
       .subscribe((handleResponse: RemoteData<EpicHandle>) => {
         this.isLoading = false;
+        this.cdr.markForCheck();
         if (handleResponse?.hasSucceeded) {
           this.notificationService.success('', this.translateService.instant('epic-handle-table.new-handle.notify.successful'));
           this.redirectBack();
@@ -91,6 +94,7 @@ export class EpicHandleNewComponent implements OnInit {
         }
       }, () => {
         this.isLoading = false;
+        this.cdr.markForCheck();
         this.showError();
       });
   }
