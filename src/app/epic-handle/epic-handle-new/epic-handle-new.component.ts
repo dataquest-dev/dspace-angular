@@ -96,17 +96,22 @@ export class EpicHandleNewComponent implements OnInit {
   }
 
   /**
-   * Show the handle that has the chosen suffix, the user can go and edit it
+   * Show the handle that has the chosen suffix, the user can go and edit it. Its URL is loaded for the edit page,
+   * the request fails when the handle has none.
    */
   private showExistingHandle(suffix: string) {
+    this.existingHandle = Object.assign(new EpicHandle(), { id: `${this.prefix}/${suffix}` });
     this.epicHandleService.findByPrefixAndSuffix(this.prefix, suffix)
-      .subscribe((handle: EpicHandle) => this.existingHandle = handle, () => this.showError());
+      .subscribe({ next: (handle: EpicHandle) => this.existingHandle = handle, error: () => undefined });
   }
 
   private showError(message?: string) {
     this.notificationService.error('', message || this.translateService.instant('epic-handle-table.new-handle.notify.error'));
   }
 
+  /**
+   * Open the edit page of the handle that already exists
+   */
   editExistingHandle() {
     this.router.navigate([getEpicHandleTableModulePath(), EPIC_HANDLE_TABLE_EDIT_HANDLE_PATH], {
       queryParams: { id: this.existingHandle.id, url: this.existingHandle.url, prefix: this.prefix },

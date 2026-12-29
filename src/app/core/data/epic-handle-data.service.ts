@@ -160,7 +160,7 @@ export class EpicHandleDataService {
       mergeMap(baseUrl => {
         const requestId = this.requestService.generateRequestId();
         const params = new HttpParams().set('url', url);
-        this.requestService.send(new PostRequest(requestId, `${baseUrl}/${prefix}/${suffix}?${params.toString()}`, null));
+        this.requestService.send(new PostRequest(requestId, `${baseUrl}/${prefix}/${encodeURIComponent(suffix)}?${params.toString()}`, null));
         return this.rdbService.buildFromRequestUUID<EpicHandle>(requestId);
       }),
     );
@@ -173,7 +173,7 @@ export class EpicHandleDataService {
   ): Observable<RemoteData<EpicHandle>> {
     return this.halService.getEndpoint('epichandles').pipe(
       map(baseUrl => {
-        const endpoint = `${baseUrl}/${prefix}/${suffix}`;
+        const endpoint = `${baseUrl}/${prefix}/${encodeURIComponent(suffix)}`;
         const params = new HttpParams().set('url', url);
         return { endpoint, params };
       }),
@@ -191,7 +191,7 @@ export class EpicHandleDataService {
   }
   delete(prefix: string, suffix: string): Observable<RemoteData<any>> {
     return this.halService.getEndpoint('epichandles').pipe(
-      map(baseUrl => `${baseUrl}/${prefix}/${suffix}`),
+      map(baseUrl => `${baseUrl}/${prefix}/${encodeURIComponent(suffix)}`),
       mergeMap(url => {
         const requestId = this.requestService.generateRequestId();
         const request = new DeleteRequest(requestId, url);
@@ -216,7 +216,7 @@ export class EpicHandleDataService {
   findByPrefixAndSuffix(prefix: string, suffix: string): Observable<EpicHandle> {
     // we search for the handle using the prefix and suffix
     return this.halService.getEndpoint('epichandles').pipe(
-      mergeMap(baseUrl => this.http.get<{id: string; url: string; _links?: any}>(`${baseUrl}/${prefix}/${suffix}`).pipe(
+      mergeMap(baseUrl => this.http.get<{id: string; url: string; _links?: any}>(`${baseUrl}/${prefix}/${encodeURIComponent(suffix)}`).pipe(
         map(response => {
           const handle = new EpicHandle();
           handle.id = response.id;
