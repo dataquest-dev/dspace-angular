@@ -4,6 +4,7 @@ import {
   TestBed,
 } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { NgbModule } from '@ng-bootstrap/ng-bootstrap';
@@ -84,7 +85,7 @@ describe('ItemLicenseMapperComponent', () => {
     itemService = jasmine.createSpyObj('itemService', { invalidateByHref: of(true) });
     notificationsService = new NotificationsServiceStub();
     await TestBed.configureTestingModule({
-      imports: [CommonModule, FormsModule, RouterTestingModule.withRoutes([]), TranslateModule.forRoot(), NgbModule, ItemLicenseMapperComponent],
+      imports: [CommonModule, FormsModule, RouterTestingModule.withRoutes([]), TranslateModule.forRoot(), NgbModule, NoopAnimationsModule, ItemLicenseMapperComponent],
       providers: [
         { provide: ActivatedRoute, useValue: routeStub },
         { provide: ClarinLicenseDataService, useValue: clarinLicenseService },
@@ -111,6 +112,47 @@ describe('ItemLicenseMapperComponent', () => {
     fixture.nativeElement.querySelector('.alert-info button').click();
 
     expect(component.removeLicense).toHaveBeenCalled();
+  });
+
+  describe('load error', () => {
+    const errorMessage = () => fixture.nativeElement.querySelector('ds-error');
+    const init = () => {
+      fixture = TestBed.createComponent(ItemLicenseMapperComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    };
+
+    it('should not be shown when the licenses are loaded', () => {
+      expect(errorMessage()).toBeNull();
+    });
+
+    it('should be shown when the list of licenses cannot be loaded', () => {
+      (clarinLicenseService.findAll as jasmine.Spy).and.returnValue(createFailedRemoteDataObject$());
+      init();
+      expect(errorMessage()).not.toBeNull();
+    });
+
+    it('should be shown when the current license cannot be loaded', () => {
+      (clarinLicenseService.searchBy as jasmine.Spy).and.returnValue(createFailedRemoteDataObject$());
+      init();
+      expect(errorMessage()).not.toBeNull();
+    });
+
+    it('should be shown when the attached license cannot be loaded, until another one is', () => {
+      spyOn(rdbService, 'buildFromRequestUUIDAndAwait').and.returnValue(createSuccessfulRemoteDataObject$<any>({}));
+      const license = Object.assign(new ClarinLicense(), { id: 5, name: 'New license' });
+      (clarinLicenseService.findById as jasmine.Spy).and.returnValues(createFailedRemoteDataObject$(), createSuccessfulRemoteDataObject$(license));
+
+      component.selectedLicenseId = 5;
+      component.updateLicense();
+      fixture.detectChanges();
+      expect(errorMessage()).not.toBeNull();
+
+      component.selectedLicenseId = 5;
+      component.updateLicense();
+      fixture.detectChanges();
+      expect(errorMessage()).toBeNull();
+    });
   });
 
   describe('updateLicense', () => {

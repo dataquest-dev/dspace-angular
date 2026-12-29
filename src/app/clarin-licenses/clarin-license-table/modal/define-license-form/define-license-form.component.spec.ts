@@ -7,6 +7,7 @@ import {
 } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
 import { DomSanitizer } from '@angular/platform-browser';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { RouterTestingModule } from '@angular/router/testing';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
@@ -20,6 +21,7 @@ import { ClarinLicenseLabel } from '../../../../core/shared/clarin/clarin-licens
 import { PageInfo } from '../../../../core/shared/page-info.model';
 import { HostWindowService } from '../../../../shared/host-window.service';
 import {
+  createFailedRemoteDataObject$,
   createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
 } from '../../../../shared/remote-data.utils';
@@ -74,6 +76,7 @@ describe('DefineLicenseFormComponent', () => {
     await TestBed.configureTestingModule({
       imports: [
         CommonModule,
+        NoopAnimationsModule,
         ReactiveFormsModule,
         TranslateModule.forRoot(),
         RouterTestingModule.withRoutes([]),
@@ -125,6 +128,17 @@ describe('DefineLicenseFormComponent', () => {
     expect((component as any).extendedClarinLicenseLabelOptions).not.toBeNull();
     expect((component as any).clarinLicenseLabelOptions?.length).toBe(1);
     expect((component as any).extendedClarinLicenseLabelOptions?.length).toBe(1);
+  });
+
+  it('should show an error only when the license labels cannot be loaded', () => {
+    expect(fixture.nativeElement.querySelector('ds-error')).toBeNull();
+
+    (clarinLicenseLabelDataService.findAll as jasmine.Spy).and.returnValue(createFailedRemoteDataObject$());
+    fixture.destroy();
+    fixture = TestBed.createComponent(DefineLicenseFormComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('ds-error')).not.toBeNull();
   });
 
   it('should have a label for every field', () => {
