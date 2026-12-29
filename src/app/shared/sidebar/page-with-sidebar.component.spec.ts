@@ -5,7 +5,10 @@ import {
 } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { of } from 'rxjs';
+import {
+  NEVER,
+  of,
+} from 'rxjs';
 
 import { HostWindowService } from '../host-window.service';
 import { SidebarServiceStub } from '../testing/sidebar-service.stub';
@@ -39,6 +42,14 @@ describe('PageWithSidebarComponent', () => {
       fixture.detectChanges();
     });
   }));
+
+  it('should show the content while the width of the screen is not known, as on the server', () => {
+    (comp as any).sidebarService.isCollapsed = NEVER;
+    comp.ngOnInit();
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.css('.row-with-sidebar')).nativeElement.style.left).not.toBe('100%');
+  });
 
   describe('when sidebarCollapsed is true in mobile view', () => {
     let menu: HTMLElement;
