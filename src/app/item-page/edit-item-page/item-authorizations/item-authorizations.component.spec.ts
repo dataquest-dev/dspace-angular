@@ -33,11 +33,14 @@ import { Item } from '../../../core/shared/item.model';
 import { PageInfo } from '../../../core/shared/page-info.model';
 import { AlertComponent } from '../../../shared/alert/alert.component';
 import { getMockLinkService } from '../../../shared/mocks/link-service.mock';
+import { NotificationsService } from '../../../shared/notifications/notifications.service';
 import {
+  createFailedRemoteDataObject$,
   createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
 } from '../../../shared/remote-data.utils';
 import { ResourcePoliciesComponent } from '../../../shared/resource-policies/resource-policies.component';
+import { NotificationsServiceStub } from '../../../shared/testing/notifications-service.stub';
 import {
   createPaginatedList,
   createTestComponent,
@@ -49,6 +52,7 @@ describe('ItemAuthorizationsComponent test suite', () => {
   let compAsAny: any;
   let fixture: ComponentFixture<ItemAuthorizationsComponent>;
   let de;
+  let notificationsService: NotificationsServiceStub;
 
   const linkService: any = getMockLinkService();
   const bitstreamDataService = jasmine.createSpyObj('BitstreamDataService', ['findAllByBundle']);
@@ -103,6 +107,7 @@ describe('ItemAuthorizationsComponent test suite', () => {
   };
 
   beforeEach(waitForAsync(() => {
+    notificationsService = new NotificationsServiceStub();
     TestBed.configureTestingModule({
       imports: [
         NoopAnimationsModule,
@@ -114,6 +119,7 @@ describe('ItemAuthorizationsComponent test suite', () => {
         { provide: LinkService, useValue: linkService },
         { provide: BitstreamDataService, useValue: bitstreamDataService },
         { provide: ActivatedRoute, useValue: routeStub },
+        { provide: NotificationsService, useValue: notificationsService },
         ItemAuthorizationsComponent,
         ChangeDetectorRef,
       ],
@@ -183,6 +189,12 @@ describe('ItemAuthorizationsComponent test suite', () => {
       expect(bitstreamList.bitstreams).toBeObservable(cold('(a|)', {
         a: [bitstream3, bitstream4],
       }));
+    });
+
+    it('should show an error when the server does not send the files of a bundle', () => {
+      const bundle = Object.assign(new Bundle(), { bitstreams: createFailedRemoteDataObject$('Internal Server Error', 500) });
+      compAsAny.getBundleBitstreams(bundle).subscribe();
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
     });
 
     it('should get the item\'s bundle', () => {
@@ -275,6 +287,19 @@ describe('ItemAuthorizationsComponent test suite', () => {
       hostFixture.detectChanges();
 
       expect(shownFiles('ORIGINAL')).toBe(8);
+    });
+
+    it('should show an error when the server fails and ask it again with the next click', () => {
+      bitstreamDataService.findAllByBundle.and.returnValue(createFailedRemoteDataObject$('Internal Server Error', 500));
+      loadMore('ORIGINAL');
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
+      expect(shownFiles('ORIGINAL')).toBe(4);
+
+      bitstreamDataService.findAllByBundle.and.returnValue(of(filesPage('ORIGINAL', 2)));
+      loadMore('ORIGINAL');
+      expect(shownFiles('ORIGINAL')).toBe(8);
+      const useCachedVersion = bitstreamDataService.findAllByBundle.calls.mostRecent().args[2];
+      expect(useCachedVersion).toBeFalse();
     });
 
     it('should not offer more files when all of them are shown', () => {
