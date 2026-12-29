@@ -8,6 +8,7 @@ import {
   TestBed,
 } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
+import { By } from '@angular/platform-browser';
 import {
   ActivatedRoute,
   Router,
@@ -538,6 +539,19 @@ describe('EpicNewHandlePageComponent', () => {
         expect(component.isLoading).toBe(false);
         done();
       }, 100);
+    });
+
+    it('should not show the message again when the address of the old handle comes after the suffix was changed', () => {
+      const oldHandle$ = new Subject<any>();
+      createWithSuffix.and.returnValue(of({ hasCompleted: true, hasSucceeded: false, hasFailed: true, statusCode: 422 } as any));
+      epicHandleService.findByPrefixAndSuffix.and.returnValue(oldHandle$);
+
+      component.onClickSubmit({ url: 'http://example.com', suffix: 'MY-SUFFIX' });
+      fixture.debugElement.query(By.css('#suffix')).triggerEventHandler('ngModelChange', 'OTHER');
+      oldHandle$.next({ id: '11148/MY-SUFFIX', url: 'http://old.example.com' });
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.alert')).toBeNull();
     });
 
     it('should offer to edit the handle that already exists', () => {
