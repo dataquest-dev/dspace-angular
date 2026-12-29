@@ -26,6 +26,7 @@ import {
   TranslateModule,
   TranslateService,
 } from '@ngx-translate/core';
+import { Operation } from 'fast-json-patch';
 import cloneDeep from 'lodash/cloneDeep';
 import {
   combineLatest,
@@ -48,6 +49,7 @@ import { BitstreamDataService } from '../../core/data/bitstream-data.service';
 import { BitstreamFormatDataService } from '../../core/data/bitstream-format-data.service';
 import { PrimaryBitstreamService } from '../../core/data/primary-bitstream.service';
 import { RemoteData } from '../../core/data/remote-data';
+import { RequestService } from '../../core/data/request.service';
 import { Bitstream } from '../../core/shared/bitstream.model';
 import { BitstreamFormat } from '../../core/shared/bitstream-format.model';
 import { BITSTREAM_FORMAT } from '../../core/shared/bitstream-format.resource-type';
@@ -447,6 +449,11 @@ export class EditBitstreamPageComponent implements OnInit, OnDestroy {
    * @private
    */
   private selectedFormat: BitstreamFormat;
+  /**
+   * Whether the server is saving the changes, another click on Save is ignored until it answers
+   * @private
+   */
+  private isSaving = false;
 
   constructor(private route: ActivatedRoute,
               private router: Router,
@@ -459,6 +466,7 @@ export class EditBitstreamPageComponent implements OnInit, OnDestroy {
               private notificationsService: NotificationsService,
               private bitstreamFormatService: BitstreamFormatDataService,
               private primaryBitstreamService: PrimaryBitstreamService,
+              private requestService: RequestService,
   ) {
   }
 
@@ -657,9 +665,13 @@ export class EditBitstreamPageComponent implements OnInit, OnDestroy {
    * Check for changes against the bitstream and send update requests to the REST API
    */
   onSubmit() {
+    if (this.isSaving) {
+      return;
+    }
+    this.isSaving = true;
     const updatedValues = this.formGroup.getRawValue();
     const updatedBitstream = this.formToBitstream(updatedValues);
-    const isNewFormat = this.selectedFormat.id !== this.originalFormat.id;
+    const isNewFormat = hasValue(this.selectedFormat) && this.selectedFormat.id !== this.originalFormat.id;
     const isPrimary = updatedValues.fileNamePrimaryContainer.primaryBitstream;
     const wasPrimary = this.primaryBitstreamUUID === this.bitstream.uuid;
 
@@ -719,6 +731,7 @@ export class EditBitstreamPageComponent implements OnInit, OnDestroy {
               this.translate.instant(this.NOTIFICATIONS_PREFIX + 'error.format.title'),
               formatResponse.errorMessage,
             );
+            errorWhileSaving = true;
           } else {
             return formatResponse.payload;
           }
@@ -730,18 +743,26 @@ export class EditBitstreamPageComponent implements OnInit, OnDestroy {
 
     combineLatest([bundle$, bitstream$]).pipe(
       tap(([bundle]) => this.bundle = bundle),
-      switchMap(() => {
-        return this.bitstreamService.update(updatedBitstream).pipe(
-          getFirstSucceededRemoteDataPayload(),
+      switchMap(() => this.bitstreamService.createPatchFromCache(updatedBitstream)),
+      take(1),
+      switchMap((changes: Operation[]) => isEmpty(changes) ? of(undefined) :
+        this.bitstreamService.patch(updatedBitstream, changes).pipe(getFirstCompletedRemoteData())),
+    ).subscribe((response: RemoteData<Bitstream>) => {
+      this.isSaving = false;
+      // The file list of the item page
+      this.requestService.setStaleByHrefSubstring('metadatabitstreams/search/byHandle');
+      if (response?.hasFailed) {
+        this.notificationsService.error(
+          this.translate.instant(this.NOTIFICATIONS_PREFIX + 'error.metadata.title'),
+          response.errorMessage,
         );
-      }),
-    ).subscribe(() => {
-      this.bitstreamService.commitUpdates();
-      this.notificationsService.success(
-        this.translate.instant(this.NOTIFICATIONS_PREFIX + 'saved.title'),
-        this.translate.instant(this.NOTIFICATIONS_PREFIX + 'saved.content'),
-      );
+        errorWhileSaving = true;
+      }
       if (!errorWhileSaving) {
+        this.notificationsService.success(
+          this.translate.instant(this.NOTIFICATIONS_PREFIX + 'saved.title'),
+          this.translate.instant(this.NOTIFICATIONS_PREFIX + 'saved.content'),
+        );
         this.navigateToItemEditBitstreams();
       }
     });
@@ -851,7 +872,7 @@ export class EditBitstreamPageComponent implements OnInit, OnDestroy {
 
     const isImage$ = bitstream.format.pipe(
       getFirstSucceededRemoteData(),
-      map((format: RemoteData<BitstreamFormat>) => format.payload.mimetype.includes('image/')));
+      map((format: RemoteData<BitstreamFormat>) => format.payload.mimetype?.includes('image/') ?? false));
 
     const isIIIFBundle$ = bitstream.bundle.pipe(
       getFirstSucceededRemoteData(),

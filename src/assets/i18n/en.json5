@@ -951,6 +951,8 @@
 
   "bitstream.edit.notifications.error.format.title": "An error occurred saving the bitstream's format",
 
+  "bitstream.edit.notifications.error.metadata.title": "An error occurred saving the bitstream's name and metadata",
+
   "bitstream.edit.notifications.error.primaryBitstream.title": "An error occurred saving the primary bitstream",
 
   "bitstream.edit.form.iiifLabel.label": "IIIF Label",

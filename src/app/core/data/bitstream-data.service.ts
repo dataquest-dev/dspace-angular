@@ -304,7 +304,7 @@ export class BitstreamDataService extends IdentifiableDataService<Bitstream> imp
    * @param {T} object The object to send a patch request for
    * @param {Operation[]} operations The patch operations to be performed
    */
-  public patch(object: Bitstream, operations: []): Observable<RemoteData<Bitstream>> {
+  public patch(object: Bitstream, operations: Operation[]): Observable<RemoteData<Bitstream>> {
     return this.patchData.patch(object, operations);
   }
 
