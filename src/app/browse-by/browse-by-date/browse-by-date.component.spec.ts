@@ -89,6 +89,7 @@ describe('BrowseByDateComponent', () => {
     getBrowseEntriesFor: (options: BrowseEntrySearchOptions) => toRemoteData([]),
     getBrowseItemsFor: (value: string, options: BrowseEntrySearchOptions) => toRemoteData([firstItem]),
     getFirstItemFor: (definition: string, scope?: string, sortDirection?: SortDirection) => null,
+    getConfiguredSortDirection: () => of(SortDirection.DESC),
   };
 
   const mockDsoService = {
@@ -166,6 +167,12 @@ describe('BrowseByDateComponent', () => {
       expect(result.payload.page).toEqual([firstItem]);
       done();
     });
+  });
+
+  it('should sort in the direction configured for the index', () => {
+    spyOn(mockBrowseService, 'getConfiguredSortDirection').and.returnValue(of(SortDirection.DESC));
+    comp.ngOnInit();
+    expect(paginationService.getCurrentSort.calls.mostRecent().args[1].direction).toEqual(SortDirection.DESC);
   });
 
   it('should create a list of startsWith options with the earliest year at the end (rounded down by 10)', () => {
