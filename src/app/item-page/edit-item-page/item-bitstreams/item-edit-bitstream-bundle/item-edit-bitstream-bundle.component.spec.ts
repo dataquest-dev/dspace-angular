@@ -422,13 +422,13 @@ describe('ItemEditBitstreamBundleComponent', () => {
       expect(comp.checksumsAreEqual(syncStoreDiffers, tableEntry(0))).toBeTrue();
     });
 
-    it('should request the checksum of the row it was given, not of the selected row', () => {
+    it('should ask the server, not the cache, for the checksum of the row it was given', () => {
       const entry = tableEntry(SYNCHRONIZED_STORES_NUMBER, 'https://rest/api/core/bitstreams/bitstream-1/checksum');
 
       comp.computeChecksum(entry);
 
       expect(bitstreamChecksumService.findByHref)
-        .toHaveBeenCalledWith('https://rest/api/core/bitstreams/bitstream-1/checksum');
+        .toHaveBeenCalledWith('https://rest/api/core/bitstreams/bitstream-1/checksum', false);
       expect(itemBitstreamsService.getSelectedBitstream).not.toHaveBeenCalled();
 
       expect(comp.checksums.get(entry.id)).toBe(checksumAllEqual);

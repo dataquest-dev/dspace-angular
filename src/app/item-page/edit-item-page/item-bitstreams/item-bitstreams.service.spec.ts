@@ -569,9 +569,10 @@ describe('ItemBitstreamsService', () => {
         expect(bundleDataService.patch).toHaveBeenCalledTimes(1);
       });
 
-      it('should not select the bitstream again when the selection was cleared during the move', () => {
+      it('should only report the move when the selection was cleared before the server answered', () => {
         const response$ = new Subject<RemoteData<Bundle>>();
         bundleDataService.patch.and.returnValue(response$);
+        spyOn(service, 'displaySuccessNotification');
 
         service.selectBitstreamEntry(Object.assign({}, defaultEntry));
         service.moveSelectedBitstreamDown();
@@ -579,6 +580,7 @@ describe('ItemBitstreamsService', () => {
         response$.next(createSuccessfulRemoteDataObject(new Bundle()));
 
         expect(service.hasSelectedBitstream()).toBeFalse();
+        expect(service.displaySuccessNotification).toHaveBeenCalledOnceWith('item.edit.bitstreams.notifications.move');
       });
 
       it('should not do anything if the bitstream is already at the bottom of the bundle', () => {
