@@ -1,4 +1,5 @@
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
+import { APP_BASE_HREF } from '@angular/common';
 import {
   Component,
   NO_ERRORS_SCHEMA,
@@ -21,6 +22,7 @@ import { BundleDataService } from '../../../../core/data/bundle-data.service';
 import { FieldChangeType } from '../../../../core/data/object-updates/field-change-type.model';
 import { FieldUpdate } from '../../../../core/data/object-updates/field-update.model';
 import { ObjectUpdatesService } from '../../../../core/data/object-updates/object-updates.service';
+import { RemoteData } from '../../../../core/data/remote-data';
 import { RequestService } from '../../../../core/data/request.service';
 import { PaginationService } from '../../../../core/pagination/pagination.service';
 import {
@@ -32,7 +34,11 @@ import { Bundle } from '../../../../core/shared/bundle.model';
 import { Item } from '../../../../core/shared/item.model';
 import { getMockRequestService } from '../../../../shared/mocks/request.service.mock';
 import { PaginationComponent } from '../../../../shared/pagination/pagination.component';
-import { createSuccessfulRemoteDataObject$ } from '../../../../shared/remote-data.utils';
+import {
+  createFailedRemoteDataObject,
+  createSuccessfulRemoteDataObject,
+  createSuccessfulRemoteDataObject$,
+} from '../../../../shared/remote-data.utils';
 import { ResponsiveColumnSizes } from '../../../../shared/responsive-table-sizes/responsive-column-sizes';
 import { ResponsiveTableSizes } from '../../../../shared/responsive-table-sizes/responsive-table-sizes';
 import { PaginationServiceStub } from '../../../../shared/testing/pagination-service.stub';
@@ -506,5 +512,104 @@ describe('ItemEditBitstreamBundleComponent with two bundles on one page', () => 
     expect(ids.filter((id: string, index: number) => ids.indexOf(id) !== index))
       .withContext('duplicate element ids on the edit bitstreams page')
       .toEqual([]);
+  });
+});
+
+describe('ItemEditBitstreamBundleComponent with two files', () => {
+  let fixture: ComponentFixture<ItemEditBitstreamBundleComponent>;
+  let itemBitstreamsService: ItemBitstreamsServiceStub;
+  let checksum$: Subject<RemoteData<BitstreamChecksum>>;
+
+  const rows = (): HTMLElement[] => Array.from(fixture.nativeElement.parentElement.querySelectorAll('.bitstream-row'));
+  const checksumCell = (row: HTMLElement): Element => row.querySelector('td:last-child div.ps-1 + .d-flex');
+  const computeChecksum = (row: HTMLElement) => {
+    checksumCell(row).querySelector<HTMLElement>('a.btn').click();
+    fixture.detectChanges();
+  };
+
+  beforeEach(async () => {
+    const files = ['file-1', 'file-2'].map((id: string) => Object.assign(new Bitstream(), {
+      id,
+      uuid: id,
+      _links: { checksum: { href: `${id}-checksum` } },
+    }));
+    checksum$ = new Subject();
+    itemBitstreamsService = getItemBitstreamsServiceStub();
+    itemBitstreamsService.mapBitstreamsToTableEntries.and.returnValue(files.map((file: Bitstream) => ({
+      bitstream: file,
+      id: file.id,
+      name: file.id,
+      nameStripped: file.id,
+      format: of(null),
+      downloadUrl: `/bitstreams/${file.id}/download`,
+    })));
+
+    await TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot(), RouterModule.forRoot([]), ItemEditBitstreamBundleComponent],
+      providers: [
+        { provide: APP_BASE_HREF, useValue: '/repository/' },
+        {
+          provide: BundleDataService, useValue: jasmine.createSpyObj('bundleService', {
+            getBitstreamsEndpoint: of('fake-rest-endpoint'),
+            getBitstreams: createSuccessfulRemoteDataObject$(createPaginatedList(files)),
+          }),
+        },
+        {
+          provide: ObjectUpdatesService, useValue: jasmine.createSpyObj('objectUpdatesService', {
+            initialize: undefined,
+            getFieldUpdatesExclusive: of({ 'file-1': { field: files[0] }, 'file-2': { field: files[1] } }),
+          }),
+        },
+        { provide: PaginationService, useValue: new PaginationServiceStub() },
+        { provide: RequestService, useValue: getMockRequestService() },
+        { provide: ItemBitstreamsService, useValue: itemBitstreamsService },
+        {
+          provide: BitstreamChecksumDataService, useValue: jasmine.createSpyObj('bitstreamChecksumService', {
+            findByHref: checksum$,
+          }),
+        },
+      ],
+    })
+      .overrideComponent(ItemEditBitstreamBundleComponent, {
+        remove: { imports: [PaginationComponent] },
+        add: { schemas: [NO_ERRORS_SCHEMA] },
+      })
+      .compileComponents();
+
+    fixture = TestBed.createComponent(ItemEditBitstreamBundleComponent);
+    fixture.componentInstance.item = Object.assign(new Item(), { id: 'item-1', uuid: 'item-1' });
+    fixture.componentInstance.bundle = Object.assign(new Bundle(), { id: 'ORIGINAL', _links: { self: { href: 'ORIGINAL-selflink' } } });
+    fixture.componentInstance.columnSizes = itemBitstreamsService.getColumnSizes();
+    fixture.detectChanges();
+  });
+
+  it('should download the file below the base href of the app', () => {
+    expect(rows()[0].querySelector('.fa-download').parentElement.getAttribute('href'))
+      .toBe('/repository/bitstreams/file-1/download');
+  });
+
+  it('should show the checksum result only in the row it was computed for', () => {
+    computeChecksum(rows()[0]);
+    const value = { checkSumAlgorithm: 'MD5', value: 'abc' };
+    checksum$.next(createSuccessfulRemoteDataObject(
+      Object.assign(new BitstreamChecksum(), { databaseChecksum: value, activeStore: value })));
+    fixture.detectChanges();
+
+    expect(checksumCell(rows()[0]).querySelector('.fa-check')).not.toBeNull();
+    expect(checksumCell(rows()[1]).querySelector('.fa-check')).toBeNull();
+    expect(checksumCell(rows()[1]).querySelector('.fa-question')).not.toBeNull();
+  });
+
+  it('should show an error and offer the check again when the server fails', () => {
+    computeChecksum(rows()[0]);
+    expect(checksumCell(rows()[0]).querySelector('.fa-spinner')).not.toBeNull();
+    const response = createFailedRemoteDataObject<BitstreamChecksum>('Internal Server Error', 500);
+    checksum$.next(response);
+    fixture.detectChanges();
+
+    expect(checksumCell(rows()[0]).querySelector('.fa-spinner')).toBeNull();
+    expect(checksumCell(rows()[0]).querySelector('.fa-question')).not.toBeNull();
+    expect(itemBitstreamsService.displayFailedResponseNotifications)
+      .toHaveBeenCalledWith('item.edit.bitstreams.notifications.checksum', [response]);
   });
 });

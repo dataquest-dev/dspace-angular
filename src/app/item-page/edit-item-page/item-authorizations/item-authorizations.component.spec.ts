@@ -15,6 +15,7 @@ import { cold } from 'jasmine-marbles';
 import { of } from 'rxjs';
 
 import { LinkService } from '../../../core/cache/builders/link.service';
+import { MAX_PAGE_SIZE } from '../../../core/data/find-list-options.model';
 import { Bitstream } from '../../../core/shared/bitstream.model';
 import { Bundle } from '../../../core/shared/bundle.model';
 import { Item } from '../../../core/shared/item.model';
@@ -175,6 +176,63 @@ describe('ItemAuthorizationsComponent test suite', () => {
         a: bundles,
       }));
 
+    });
+  });
+
+  describe('with more files than are shown at first', () => {
+    const createBundle = (id: string, size: number) => Object.assign(new Bundle(), {
+      id,
+      uuid: id,
+      bitstreams: createSuccessfulRemoteDataObject$(createPaginatedList(
+        Array.from({ length: size }, (_, i) => Object.assign(new Bitstream(), { id: `${id}-${i}`, uuid: `${id}-${i}` })),
+      )),
+    });
+    const area = (id: string): HTMLElement => fixture.nativeElement.querySelector(`#${id}`);
+    const shownFiles = (id: string): number => area(id).querySelectorAll('ds-resource-policies').length;
+    const loadMoreButton = (id: string): HTMLButtonElement => area(id).querySelector('button');
+    const loadMore = (id: string) => {
+      loadMoreButton(id).click();
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      const itemWithFiles = Object.assign(new Item(), {
+        id: 'item',
+        uuid: 'item',
+        bundles: createSuccessfulRemoteDataObject$(createPaginatedList([
+          createBundle('ORIGINAL', 9), createBundle('TEXT', 9), createBundle('LICENSE', 4),
+        ])),
+      });
+      TestBed.overrideProvider(ActivatedRoute, { useValue: { data: of({ dso: createSuccessfulRemoteDataObject(itemWithFiles) }) } });
+      linkService.resolveLink.calls.reset();
+      linkService.resolveLink.and.callFake((object) => object);
+      fixture = TestBed.createComponent(ItemAuthorizationsComponent);
+      fixture.detectChanges();
+    });
+
+    it('should ask the server for all files of a bundle', () => {
+      const bundlesLink = linkService.resolveLink.calls.mostRecent().args[1];
+      expect(bundlesLink.linksToFollow[0].findListOptions?.elementsPerPage).toBe(MAX_PAGE_SIZE);
+    });
+
+    it('should load more files in every bundle on its own', () => {
+      loadMore('ORIGINAL');
+      loadMore('ORIGINAL');
+      expect(shownFiles('ORIGINAL')).toBe(9);
+      expect(loadMoreButton('ORIGINAL')).toBeNull();
+
+      loadMore('TEXT');
+      expect(shownFiles('TEXT')).toBe(8);
+      expect(loadMoreButton('TEXT')).not.toBeNull();
+
+      loadMore('TEXT');
+      expect(shownFiles('TEXT')).toBe(9);
+      expect(loadMoreButton('TEXT')).toBeNull();
+    });
+
+    it('should not offer more files when all of them are shown', () => {
+      expect(shownFiles('LICENSE')).toBe(4);
+      expect(loadMoreButton('LICENSE')).toBeNull();
     });
   });
 });

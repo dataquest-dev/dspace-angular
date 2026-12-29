@@ -185,6 +185,11 @@ describe('OrcidAuthComponent test suite', () => {
       expect(orcidNotLinked).toBeTruthy();
     }));
 
+    it('should load the logo below the base href of the app', () => {
+      const logo: HTMLImageElement = fixture.nativeElement.querySelector('[data-test="orcidNotLinked"] img');
+      expect(logo.getAttribute('src')).toBe('assets/images/orcid.logo.icon.svg');
+    });
+
     it('should change location on link', () => {
       nativeWindowRef = (comp as any)._window;
       scheduler.schedule(() => comp.linkOrcid());
