@@ -168,6 +168,15 @@ describe('AccessControlFormContainerComponent', () => {
       expect(fixture.nativeElement.textContent).toContain('access-control-bitstreams-none-selected');
     });
 
+    it('should not send the form when a click gets through the disabled button', () => {
+      component.itemRD = { payload: { uuid: 'item-uuid' } } as any;
+      mockBulkAccessControlService.executeScript.calls.reset();
+
+      submitButton().click();
+
+      expect(mockBulkAccessControlService.executeScript).not.toHaveBeenCalled();
+    });
+
     it('should enable the submit button with a selected bitstream', () => {
       component.state.bitstream.selectedBitstreams = [new Item()];
 
