@@ -86,6 +86,13 @@ describe('EpicEditHandlePageComponent', () => {
     fixture.detectChanges();
   });
 
+  it('should show an empty address when the handle has no URL', () => {
+    component.url = undefined;
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#currentUrl').value).toBe('');
+  });
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });

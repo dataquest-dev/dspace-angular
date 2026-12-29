@@ -518,6 +518,18 @@ describe('EpicNewHandlePageComponent', () => {
       );
     });
 
+    it('should hide the existing handle when the user changes the suffix', () => {
+      component.existingHandle = { id: '11148/MY-SUFFIX' } as any;
+      fixture.detectChanges();
+
+      const input = fixture.nativeElement.querySelector('#suffix');
+      input.value = 'OTHER';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.alert')).toBeNull();
+    });
+
     it('should offer to edit the existing handle also when it has no URL', () => {
       createWithSuffix.and.returnValue(of({ hasCompleted: true, hasSucceeded: false, hasFailed: true, statusCode: 422 } as any));
       epicHandleService.findByPrefixAndSuffix.and.returnValue(throwError(() => ({ status: 404 })));
