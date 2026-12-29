@@ -8,8 +8,8 @@
       @if (!sendAsAttachment && hasValue(previewLink)) {
         <div>
           <p>{{ 'grant-request-copy.intro.link.preview' | translate }}
-            <a [attr.routerLink]="previewLinkOptions.routerLink" class="dont-break-out d-block" [target]="'_blank'"
-               [attr.queryParams]="previewLinkOptions.queryParams"
+            <a [routerLink]="previewLinkOptions.routerLink" class="dont-break-out d-block" [target]="'_blank'"
+               [queryParams]="previewLinkOptions.queryParams"
                [attr.rel]=""
             >
               {{ previewLink }}

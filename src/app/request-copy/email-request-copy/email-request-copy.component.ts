@@ -16,6 +16,7 @@ import { NgbDropdownModule } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   Observable,
+  of,
   Subject,
 } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -64,7 +65,7 @@ export class EmailRequestCopyComponent implements OnInit, OnDestroy {
   /**
    * A list of valid access periods to render in a drop-down menu
    */
-  @Input() validAccessPeriods$: Observable<string[]>;
+  @Input() validAccessPeriods$: Observable<string[]> = of([]);
 
   /**
    * The selected access period, e.g. +7DAYS, +12MONTHS, FOREVER. These will be
