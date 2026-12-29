@@ -1,3 +1,4 @@
+import { APP_BASE_HREF } from '@angular/common';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import {
   ComponentFixture,
@@ -7,6 +8,7 @@ import {
 import {
   ActivatedRoute,
   Router,
+  RouterModule,
 } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import {
@@ -178,5 +180,29 @@ describe('GrantRequestCopyComponent', () => {
         expect(router.navigateByUrl).not.toHaveBeenCalled();
       });
     });
+  });
+});
+
+describe('GrantRequestCopyComponent with an access token', () => {
+  it('should link the preview of the item below the base href of the app', async () => {
+    const itemRequest = Object.assign(new ItemRequest(), { itemId: 'item-id', accessToken: 'test-token' });
+    await TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot(), RouterModule.forRoot([]), GrantRequestCopyComponent],
+      providers: [
+        { provide: APP_BASE_HREF, useValue: '/repository/' },
+        { provide: ActivatedRoute, useValue: { data: of({ request: createSuccessfulRemoteDataObject(itemRequest) }) } },
+        { provide: AuthService, useValue: jasmine.createSpyObj('authService', { isAuthenticated: of(true) }) },
+        { provide: ItemRequestDataService, useValue: { getConfiguredAccessPeriods: () => of([]) } },
+        { provide: NotificationsService, useValue: {} },
+        { provide: HardRedirectService, useValue: { getBaseUrl: () => 'https://ui.test/repository' } },
+        { provide: ThemeService, useValue: getMockThemeService() },
+      ],
+      schemas: [NO_ERRORS_SCHEMA],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(GrantRequestCopyComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('a').getAttribute('href'))
+      .toBe('/repository/items/item-id?accessToken=test-token');
   });
 });

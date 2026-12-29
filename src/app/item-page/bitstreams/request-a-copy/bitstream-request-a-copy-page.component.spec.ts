@@ -169,6 +169,17 @@ describe('BitstreamRequestACopyPageComponent', () => {
     it('should init the comp', () => {
       expect(component).toBeTruthy();
     });
+
+    [
+      { email: 'Jan.Novak@example.com', valid: true },
+      { email: 'name@example.museum', valid: true },
+      { email: 'name@example', valid: false },
+    ].forEach(({ email, valid }) => {
+      it(`should ${valid ? 'accept' : 'refuse'} the e-mail ${email}`, () => {
+        component.email.setValue(email);
+        expect(component.email.valid).toBe(valid);
+      });
+    });
   });
 
   describe('should show a form to request a copy', () => {
