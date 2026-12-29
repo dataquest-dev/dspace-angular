@@ -44,7 +44,6 @@ import { MetadataValueFilter } from '../../core/shared/metadata.models';
 import { getEntityEditRoute } from '../../item-page/item-page-routing-paths';
 import { hasValue } from '../../shared/empty.util';
 import { getMockRequestService } from '../../shared/mocks/request.service.mock';
-import { getMockThemeService } from '../../shared/mocks/theme-service.mock';
 import {
   INotification,
   Notification,
@@ -58,7 +57,6 @@ import {
   createSuccessfulRemoteDataObject$,
 } from '../../shared/remote-data.utils';
 import { createPaginatedList } from '../../shared/testing/utils.test';
-import { ThemeService } from '../../shared/theme-support/theme.service';
 import { FileSizePipe } from '../../shared/utils/file-size-pipe';
 import { VarDirective } from '../../shared/utils/var.directive';
 import { EditBitstreamPageComponent } from './edit-bitstream-page.component';
@@ -251,7 +249,6 @@ describe('EditBitstreamPageComponent', () => {
           { provide: BitstreamFormatDataService, useValue: bitstreamFormatService },
           { provide: PrimaryBitstreamService, useValue: primaryBitstreamService },
           { provide: RequestService, useValue: requestService },
-          { provide: ThemeService, useValue: getMockThemeService() },
           ChangeDetectorRef,
         ],
         schemas: [NO_ERRORS_SCHEMA],
@@ -534,8 +531,10 @@ describe('EditBitstreamPageComponent', () => {
 
       it('should disable the form until the server refuses them', () => {
         expect(comp.formGroup.disabled).toBeTrue();
+        expect(comp.selectedFormatModel.readOnly).toBeTrue();
         response$.next(createFailedRemoteDataObject('Forbidden', 403));
         expect(comp.formGroup.enabled).toBeTrue();
+        expect(comp.selectedFormatModel.readOnly).toBeFalse();
 
         comp.onSubmit();
         expect(bitstreamService.patch).toHaveBeenCalledTimes(2);
@@ -583,11 +582,57 @@ describe('EditBitstreamPageComponent', () => {
       expect(bitstreamService.patch).toHaveBeenCalled();
     });
 
-    it('should show the form for a format without a MIME type', () => {
+    it('should create the form for a format without a MIME type', () => {
+      comp.formGroup = undefined;
       bitstream.format = createSuccessfulRemoteDataObject$(Object.assign(new BitstreamFormat(), selectedFormat, { mimetype: null }));
-      fixture = TestBed.createComponent(EditBitstreamPageComponent);
-      fixture.detectChanges();
-      expect(fixture.componentInstance.formGroup?.getRawValue().fileNamePrimaryContainer.fileName).toEqual(bitstream.name);
+      comp.setIiifStatus(bitstream);
+      expect(comp.formGroup).toBeDefined();
+    });
+
+    describe('when the server removes the description of an unknown format with a new format', () => {
+      let describedBitstream: Bitstream;
+
+      beforeEach(() => {
+        describedBitstream = Object.assign(new Bitstream(), bitstream, {
+          metadata: { ...bitstream.metadata, 'dc.format': [{ value: 'Old description' }] },
+        });
+      });
+
+      const saveFormat = (format: BitstreamFormat, newFormat: string) => {
+        comp.onChange({ model: { id: 'selectedFormat', value: format } });
+        comp.formGroup.patchValue({ formatContainer: { newFormat } });
+        comp.onSubmit();
+      };
+
+      const expectNewDescription = () =>
+        expect(bitstreamService.patch.calls.mostRecent()?.args[1]).toEqual([
+          { op: 'add', path: '/metadata/dc.format', value: [jasmine.objectContaining({ value: 'New description' })] },
+        ] as any);
+
+      it('should send it again after the server refused the format', () => {
+        bitstreamService.updateFormat.and.returnValue(createFailedRemoteDataObject$('Forbidden', 403));
+        bitstreamService.patch.and.callFake((object: Bitstream) => createSuccessfulRemoteDataObject$(object));
+        saveFormat(allFormats[0], 'New description');
+
+        bitstreamService.updateFormat.and.returnValue(createSuccessfulRemoteDataObject$(bitstream));
+        bitstreamService.patch.calls.reset();
+        comp.onSubmit();
+        expectNewDescription();
+      });
+
+      it('should add it to a file that had one before', () => {
+        comp.bitstream = describedBitstream;
+        saveFormat(allFormats[0], 'New description');
+        expectNewDescription();
+      });
+
+      it('should not keep it for a known format', () => {
+        comp.bitstream = describedBitstream;
+        comp.originalFormat = allFormats[0];
+        saveFormat(allFormats[2], 'Old description');
+        expect(bitstreamService.updateFormat).toHaveBeenCalled();
+        expect(bitstreamService.patch).not.toHaveBeenCalled();
+      });
     });
 
     describe('when the cancel button is clicked', () => {
