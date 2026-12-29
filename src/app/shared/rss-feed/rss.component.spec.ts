@@ -7,7 +7,7 @@ import {
   ActivatedRoute,
   Router,
 } from '@angular/router';
-import { TranslateService } from '@ngx-translate/core';
+import { TranslateModule } from '@ngx-translate/core';
 import {
   of,
   Subject,
@@ -27,7 +27,6 @@ import { ConfigurationProperty } from '../../core/shared/configuration-property.
 import { SearchConfigurationService } from '../../core/shared/search/search-configuration.service';
 import { MockActivatedRoute } from '../mocks/active-router.mock';
 import { RouterMock } from '../mocks/router.mock';
-import { getMockTranslateService } from '../mocks/translate.service.mock';
 import { PaginationComponentOptions } from '../pagination/pagination-component-options.model';
 import {
   createSuccessfulRemoteDataObject,
@@ -95,6 +94,7 @@ describe('RssComponent', () => {
       paginatedSearchOptions: mockSearchOptions,
     };
     TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot()],
       providers: [
         { provide: GroupDataService, useValue: groupDataService },
         { provide: LinkHeadService, useValue: linkHeadService },
@@ -103,7 +103,6 @@ describe('RssComponent', () => {
         { provide: PaginationService, useValue: paginationService },
         { provide: Router, useValue: new RouterMock() },
         { provide: ActivatedRoute, useValue: new MockActivatedRoute },
-        { provide: TranslateService, useValue: getMockTranslateService() },
       ],
       declarations: [],
     }).compileComponents();
