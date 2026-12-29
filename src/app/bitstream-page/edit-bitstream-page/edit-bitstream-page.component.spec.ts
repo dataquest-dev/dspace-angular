@@ -23,6 +23,7 @@ import {
 import { TranslateModule } from '@ngx-translate/core';
 import { Operation } from 'fast-json-patch';
 import {
+  NEVER,
   of,
   Subject,
 } from 'rxjs';
@@ -30,12 +31,14 @@ import {
 import { DSONameService } from '../../core/breadcrumbs/dso-name.service';
 import { BitstreamDataService } from '../../core/data/bitstream-data.service';
 import { BitstreamFormatDataService } from '../../core/data/bitstream-format-data.service';
+import { DSOChangeAnalyzer } from '../../core/data/dso-change-analyzer.service';
 import { PrimaryBitstreamService } from '../../core/data/primary-bitstream.service';
 import { RemoteData } from '../../core/data/remote-data';
 import { RequestService } from '../../core/data/request.service';
 import { Bitstream } from '../../core/shared/bitstream.model';
 import { BitstreamFormat } from '../../core/shared/bitstream-format.model';
 import { BitstreamFormatSupportLevel } from '../../core/shared/bitstream-format-support-level';
+import { Bundle } from '../../core/shared/bundle.model';
 import { Item } from '../../core/shared/item.model';
 import { MetadataValueFilter } from '../../core/shared/metadata.models';
 import { getEntityEditRoute } from '../../item-page/item-page-routing-paths';
@@ -48,6 +51,7 @@ import {
 import { NotificationType } from '../../shared/notifications/models/notification-type';
 import { NotificationsService } from '../../shared/notifications/notifications.service';
 import {
+  createFailedRemoteDataObject,
   createFailedRemoteDataObject$,
   createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
@@ -260,6 +264,10 @@ describe('EditBitstreamPageComponent', () => {
       spyOn(router, 'navigate');
     });
 
+    /** Fill in the first row of the form */
+    const setNameAndPrimary = (fileName: string, primaryBitstream = true) =>
+      comp.formGroup.patchValue({ fileNamePrimaryContainer: { fileName, primaryBitstream } });
+
     describe('on startup', () => {
       let rawForm;
 
@@ -401,6 +409,7 @@ describe('EditBitstreamPageComponent', () => {
 
       describe('when selected format hasn\'t changed', () => {
         beforeEach(() => {
+          setNameAndPrimary('New name');
           comp.onSubmit();
         });
 
@@ -424,6 +433,7 @@ describe('EditBitstreamPageComponent', () => {
             },
           });
           fixture.detectChanges();
+          setNameAndPrimary('New name');
           comp.onSubmit();
         });
 
@@ -445,6 +455,7 @@ describe('EditBitstreamPageComponent', () => {
 
       it('should stay on the page when it is the name', () => {
         bitstreamService.patch.and.returnValue(createFailedRemoteDataObject$('Forbidden', 403));
+        setNameAndPrimary('New name');
         comp.onSubmit();
         expectOnlyAnError();
       });
@@ -464,18 +475,93 @@ describe('EditBitstreamPageComponent', () => {
         comp.onSubmit();
         expectOnlyAnError();
       });
+
+      it('should send only the new changes with the next save', () => {
+        delete bitstream.metadata['dc.description'];
+        const savedBitstream = Object.assign(new Bitstream(), bitstream, {
+          metadata: {
+            'dc.title': [{ value: 'New name', language: null, authority: null, confidence: -1, place: 0 }],
+            'dc.description': [{ value: 'New description', language: null, authority: null, confidence: -1, place: 0 }],
+          },
+        });
+        bitstreamService.patch.and.returnValue(createSuccessfulRemoteDataObject$(savedBitstream));
+        bitstreamService.updateFormat.and.returnValue(createFailedRemoteDataObject$('Forbidden', 403));
+        comp.onChange({ model: { id: 'selectedFormat', value: allFormats[2] } });
+        setNameAndPrimary('New name');
+        comp.formGroup.patchValue({ descriptionContainer: { description: 'New description' } });
+        comp.onSubmit();
+
+        bitstreamService.createPatchFromCache.and.callFake((object: Bitstream) => of(new DSOChangeAnalyzer<Bitstream>().diff(savedBitstream, object)));
+        setNameAndPrimary('Newer name');
+        comp.onSubmit();
+        expect(bitstreamService.patch.calls.mostRecent().args[1]).toEqual([
+          { op: 'replace', path: '/metadata/dc.title/0/value', value: 'Newer name' },
+        ]);
+      });
+
+      it('should send the original format when it is selected again', () => {
+        bitstreamService.patch.and.returnValue(createFailedRemoteDataObject$('Forbidden', 403));
+        setNameAndPrimary('New name');
+        comp.onChange({ model: { id: 'selectedFormat', value: allFormats[2] } });
+        comp.onSubmit();
+        comp.onChange({ model: { id: 'selectedFormat', value: selectedFormat } });
+        comp.onSubmit();
+        expect(bitstreamService.updateFormat.calls.mostRecent().args[1]).toEqual(selectedFormat);
+      });
     });
 
-    it('should send the changes only once when Save is clicked twice', () => {
-      const response$ = new Subject<RemoteData<Bitstream>>();
-      bitstreamService.patch.and.returnValue(response$);
-      comp.onSubmit();
-      comp.onSubmit();
-      expect(bitstreamService.patch).toHaveBeenCalledTimes(1);
+    describe('while the changes are being saved', () => {
+      let response$: Subject<RemoteData<Bitstream>>;
 
-      response$.next(createSuccessfulRemoteDataObject(bitstream));
+      beforeEach(() => {
+        response$ = new Subject<RemoteData<Bitstream>>();
+        bitstreamService.patch.and.returnValue(response$);
+        setNameAndPrimary('New name');
+        comp.onSubmit();
+      });
+
+      it('should not send them again', () => {
+        comp.onSubmit();
+        expect(bitstreamService.patch).toHaveBeenCalledTimes(1);
+
+        response$.next(createSuccessfulRemoteDataObject(bitstream));
+        comp.onSubmit();
+        expect(bitstreamService.patch).toHaveBeenCalledTimes(1);
+      });
+
+      it('should disable the form until the server refuses them', () => {
+        expect(comp.formGroup.disabled).toBeTrue();
+        response$.next(createFailedRemoteDataObject('Forbidden', 403));
+        expect(comp.formGroup.enabled).toBeTrue();
+
+        comp.onSubmit();
+        expect(bitstreamService.patch).toHaveBeenCalledTimes(2);
+      });
+
+      it('should not take back a user who left the page', () => {
+        fixture.destroy();
+        response$.next(createSuccessfulRemoteDataObject(bitstream));
+        expect(notificationsService.success).toHaveBeenCalled();
+        expect(router.navigate).not.toHaveBeenCalled();
+      });
+    });
+
+    it('should tell also a user who left the page that the primary bitstream was refused', () => {
+      const response$ = new Subject<RemoteData<Bundle>>();
+      (primaryBitstreamService.create as jasmine.Spy).and.returnValue(response$);
+      (comp as any).primaryBitstreamUUID = null;
       comp.onSubmit();
-      expect(bitstreamService.patch).toHaveBeenCalledTimes(2);
+      fixture.destroy();
+      response$.next(createFailedRemoteDataObject('Forbidden', 403));
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
+      expect(notificationsService.success).not.toHaveBeenCalled();
+    });
+
+    it('should save the changes when the file can not be read again', () => {
+      bitstreamService.createPatchFromCache.and.returnValue(NEVER);
+      setNameAndPrimary('New name');
+      comp.onSubmit();
+      expect(bitstreamService.patch).toHaveBeenCalled();
     });
 
     it('should not send an empty change', () => {
@@ -488,6 +574,7 @@ describe('EditBitstreamPageComponent', () => {
 
     it('should save the name when the format is cleared', () => {
       comp.onChange({ model: { id: 'selectedFormat', value: undefined } });
+      setNameAndPrimary('New name');
       comp.onSubmit();
       expect(bitstreamService.updateFormat).not.toHaveBeenCalled();
       expect(bitstreamService.patch).toHaveBeenCalled();
