@@ -187,15 +187,17 @@ export class SubmissionFormCollectionComponent implements OnDestroy, OnChanges, 
   onSelect(event) {
     this.processingChange$.next(true);
     const change$ = this.operationsService.inQueue(this.submissionId, () => {
+      // The user may be on another page when the answer comes
+      const linkName = this.submissionService.getSubmissionObjectLinkName();
       this.operationsBuilder.replace(this.pathCombiner.getPath(), event.collection.id, true);
       return this.operationsService.jsonPatchByResourceID(
-        this.submissionService.getSubmissionObjectLinkName(),
+        linkName,
         this.submissionId,
         'sections',
         'collection',
         true).pipe(
         // retrieve the full submission object with embeds
-        mergeMap((submissionObject: SubmissionObject[]) => this.submissionService.retrieveSubmission(submissionObject[0].id)),
+        mergeMap((submissionObject: SubmissionObject[]) => this.submissionService.retrieveSubmission(submissionObject[0].id, linkName)),
         getFirstCompletedRemoteData(),
         map((submissionRD: RemoteData<SubmissionObject>) => {
           if (submissionRD.hasFailed) {
