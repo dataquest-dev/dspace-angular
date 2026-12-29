@@ -23,6 +23,9 @@ export class AuthServiceMock {
   public setRedirectUrl(url: string) {
   }
 
+  public setUnauthorized() {
+  }
+
   public trackTokenExpiration(): void {
   }
 

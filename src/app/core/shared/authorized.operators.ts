@@ -28,7 +28,7 @@ export const REDIRECT_ON_4XX = new InjectionToken<<T>(router: Router, authServic
 /**
  * Operator that checks if a remote data object returned a 4xx error
  * When it does contain such an error, it will redirect the user to the related error page, without
- * altering the current URL
+ * altering the current URL. An anonymous user gets the login page, which the server sends with the status 401.
  *
  * @param router The router used to navigate to a new page
  * @param authService Service to check if the user is authenticated
@@ -50,6 +50,7 @@ export const redirectOn4xx = <T>(router: Router, authService: AuthService) =>
               // In a resolver `router.url` is still the previous page, use the URL being navigated to
               const navigation = router.currentNavigation();
               authService.setRedirectUrl(navigation?.finalUrl ? router.serializeUrl(navigation.finalUrl) : router.url);
+              authService.setUnauthorized();
               router.navigateByUrl('login');
               return false;
             }
