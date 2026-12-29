@@ -10,6 +10,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import isEqual from 'lodash/isEqual';
 import {
   BehaviorSubject,
+  combineLatest,
   Observable,
   of,
   Subscription,
@@ -24,7 +25,7 @@ import {
 
 import { DSONameService } from '../../../core/breadcrumbs/dso-name.service';
 import { LinkService } from '../../../core/cache/builders/link.service';
-import { MAX_PAGE_SIZE } from '../../../core/data/find-list-options.model';
+import { BitstreamDataService } from '../../../core/data/bitstream-data.service';
 import {
   buildPaginatedList,
   PaginatedList,
@@ -125,6 +126,7 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
 
   constructor(
     protected linkService: LinkService,
+    protected bitstreamDataService: BitstreamDataService,
     protected route: ActivatedRoute,
     public nameService: DSONameService,
   ) {
@@ -159,7 +161,8 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
       map((item: Item) => this.linkService.resolveLink(
         item,
         followLink('bundles', { findListOptions: { currentPage : page, elementsPerPage: this.bundlesPerPage } },
-          followLink('bitstreams', { findListOptions: { elementsPerPage: MAX_PAGE_SIZE } })),
+          // not embedded, the cache would take the first page for all files of the bundle
+          followLink('bitstreams', { findListOptions: { elementsPerPage: this.bitstreamSize }, shouldEmbed: false })),
       )),
     ) as Observable<Item>;
 
@@ -200,8 +203,8 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
         };
         bitstreamMapValues.bitstreams = entry.bitstreams.pipe(
           map((b: PaginatedList<Bitstream>) => {
-            bitstreamMapValues.allBitstreamsLoaded = b?.page.length <= this.bitstreamSize;
-            return [...b.page.slice(0, this.bitstreamSize)];
+            bitstreamMapValues.allBitstreamsLoaded = b.totalElements <= this.bitstreamSize;
+            return b.page;
           }),
         );
         this.bundleBitstreamsMap.set(entry.id, bitstreamMapValues);
@@ -241,27 +244,25 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Calculates the bitstreams that are going to be loaded on demand,
-   * based on the number configured on this.bitstreamSize.
+   * Loads the next page of bitstreams of the given bundle,
+   * the size of the page is this.bitstreamSize.
    * @param bundle parent of bitstreams that are requested to be shown
    * @returns Subscription
    */
   onBitstreamsLoad(bundle: Bundle) {
-    return this.getBundleBitstreams(bundle).subscribe((res: PaginatedList<Bitstream>) => {
-      const { bitstreams, bitstreamsShown, isCollapsed } = this.bundleBitstreamsMap.get(bundle.id);
-      const nextBitstreams = res?.page.slice(bitstreamsShown, bitstreamsShown + this.bitstreamSize);
-      const bitstreamsToShow = bitstreams.pipe(
-        map((existingBits: Bitstream[])=> {
-          return [... existingBits, ...nextBitstreams];
-        }),
-      );
-      const bitstreamMapValues: BitstreamMapValue = {
-        bitstreams: bitstreamsToShow ,
-        isCollapsed,
-        allBitstreamsLoaded: res?.page.length <= bitstreamsShown + this.bitstreamSize,
+    const { bitstreams, bitstreamsShown } = this.bundleBitstreamsMap.get(bundle.id);
+    const nextBitstreams = this.bitstreamDataService.findAllByBundle(bundle, {
+      currentPage: bitstreamsShown / this.bitstreamSize + 1,
+      elementsPerPage: this.bitstreamSize,
+    }).pipe(getFirstSucceededRemoteDataPayload());
+
+    return combineLatest([bitstreams, nextBitstreams]).subscribe(([existing, next]) => {
+      this.bundleBitstreamsMap.set(bundle.id, {
+        bitstreams: of([...existing, ...next.page]),
+        isCollapsed: this.bundleBitstreamsMap.get(bundle.id).isCollapsed,
+        allBitstreamsLoaded: next.totalElements <= bitstreamsShown + this.bitstreamSize,
         bitstreamsShown: bitstreamsShown + this.bitstreamSize,
-      };
-      this.bundleBitstreamsMap.set(bundle.id, bitstreamMapValues);
+      });
     });
   }
 
