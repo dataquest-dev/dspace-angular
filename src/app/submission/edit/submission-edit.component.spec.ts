@@ -5,6 +5,7 @@ import {
   TestBed,
   waitForAsync,
 } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import {
   ActivatedRoute,
   Router,
@@ -12,7 +13,10 @@ import {
 import { RouterTestingModule } from '@angular/router/testing';
 import { provideMockStore } from '@ngrx/store/testing';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import {
+  of,
+  Subject,
+} from 'rxjs';
 
 import { APP_DATA_SERVICES_MAP } from '../../../config/app-config.interface';
 import { AuthService } from '../../core/auth/auth.service';
@@ -23,7 +27,10 @@ import { XSRFService } from '../../core/xsrf/xsrf.service';
 import { mockSubmissionObject } from '../../shared/mocks/submission.mock';
 import { getMockThemeService } from '../../shared/mocks/theme-service.mock';
 import { NotificationsService } from '../../shared/notifications/notifications.service';
-import { createSuccessfulRemoteDataObject$ } from '../../shared/remote-data.utils';
+import {
+  createSuccessfulRemoteDataObject,
+  createSuccessfulRemoteDataObject$,
+} from '../../shared/remote-data.utils';
 import { ActivatedRouteStub } from '../../shared/testing/active-router.stub';
 import { AuthServiceStub } from '../../shared/testing/auth-service.stub';
 import { NotificationsServiceStub } from '../../shared/testing/notifications-service.stub';
@@ -155,6 +162,49 @@ describe('SubmissionEditComponent Component', () => {
     expect(comp.selfUrl).toBeUndefined();
     expect(comp.sections).toBeUndefined();
     expect(comp.submissionDefinition).toBeUndefined();
+  });
+
+  describe('the form', () => {
+    let submission$: Subject<any>;
+
+    const getForm = () => fixture.debugElement.query(By.css('ds-submission-form'));
+
+    function load(id: string) {
+      submission$.next(createSuccessfulRemoteDataObject({ ...submissionObject, id }));
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      submission$ = new Subject();
+      submissionServiceStub.retrieveSubmission.and.returnValue(submission$);
+      route.testParams = { id: submissionId };
+      fixture.detectChanges();
+    });
+
+    it('should stay open when its submission is loaded', () => {
+      const form = getForm().nativeElement;
+
+      load(submissionId);
+      expect(getForm().nativeElement).toBe(form);
+      expect(getForm().componentInstance.submissionId).toBe(submissionId);
+      expect(submissionJsonPatchOperationsServiceStub.deletePendingJsonPatchOperations).not.toHaveBeenCalled();
+    });
+
+    it('should be a new one without the unsaved changes when the user goes straight to another submission', () => {
+      load(submissionId);
+      const previousForm = getForm().nativeElement;
+
+      route.testParams = { id: '827' };
+      fixture.detectChanges();
+      expect(getForm().nativeElement).not.toBe(previousForm);
+      expect(getForm().componentInstance.submissionId).toBeUndefined();
+      expect(getForm().componentInstance.collectionId).toBeUndefined();
+      expect(submissionJsonPatchOperationsServiceStub.deletePendingJsonPatchOperations).toHaveBeenCalledTimes(1);
+
+      load('827');
+      expect(getForm().componentInstance.submissionId).toBe('827');
+      expect(getForm().componentInstance.collectionId).toBe(submissionObject.collection.id);
+    });
   });
 
   describe('ngOnDestroy', () => {
