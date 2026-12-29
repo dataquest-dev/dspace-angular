@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   NO_ERRORS_SCHEMA,
 } from '@angular/core';
@@ -114,6 +115,7 @@ describe('ItemAuthorizationsComponent test suite', () => {
         { provide: BitstreamDataService, useValue: bitstreamDataService },
         { provide: ActivatedRoute, useValue: routeStub },
         ItemAuthorizationsComponent,
+        ChangeDetectorRef,
       ],
       schemas: [
         NO_ERRORS_SCHEMA,

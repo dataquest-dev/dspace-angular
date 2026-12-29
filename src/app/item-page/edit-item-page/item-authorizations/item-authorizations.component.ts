@@ -1,5 +1,6 @@
 import { AsyncPipe } from '@angular/common';
 import {
+  ChangeDetectorRef,
   Component,
   OnDestroy,
   OnInit,
@@ -129,6 +130,7 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
     protected bitstreamDataService: BitstreamDataService,
     protected route: ActivatedRoute,
     public nameService: DSONameService,
+    protected changeDetectorRef: ChangeDetectorRef,
   ) {
   }
 
@@ -263,6 +265,8 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
         allBitstreamsLoaded: next.totalElements <= bitstreamsShown + this.bitstreamSize,
         bitstreamsShown: bitstreamsShown + this.bitstreamSize,
       });
+      // The edit item page is OnPush
+      this.changeDetectorRef.markForCheck();
     });
   }
 
