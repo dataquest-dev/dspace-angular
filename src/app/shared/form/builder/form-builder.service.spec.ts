@@ -3,6 +3,7 @@ import {
   TestBed,
 } from '@angular/core/testing';
 import {
+  AbstractControl,
   NG_ASYNC_VALIDATORS,
   NG_VALIDATORS,
   ReactiveFormsModule,
@@ -491,6 +492,51 @@ describe('FormBuilderService test suite', () => {
     expect(service.findById('testRating', testModel) instanceof DynamicRatingModel).toBe(true);
     expect(service.findById('testColorPicker', testModel) instanceof DynamicColorPickerModel).toBe(true);
     expect(service.findById('testConcatGroup', testModel) instanceof DynamicConcatModel).toBe(true);
+  });
+
+  describe('the required inputs of a complex field', () => {
+    beforeEach(() => (service as any).validationService = new (DynamicFormValidationService as any)());
+
+    const inputIds = ['type', 'organization', 'identifier'];
+    const createRow = (required: boolean) => {
+      const model = new DynamicComplexModel({
+        id: 'local_sponsor_COMPLEX_GROUP',
+        group: inputIds.map((id) => new DsDynamicInputModel({
+          id,
+          validators: id === 'identifier' ? {} : { required: null },
+        } as any)),
+        required,
+      } as any);
+      return service.createFormGroup([model]).get(model.id);
+    };
+    const missing = (row: AbstractControl) => inputIds.filter((id) => row.get(id).hasError('required'));
+
+    it('should be missing in an empty row of a mandatory field', () => {
+      expect(missing(createRow(true))).toEqual(['type', 'organization']);
+    });
+
+    it('should be missing in a row of an optional field only when another input has a value', () => {
+      const row = createRow(false);
+      expect(missing(row)).toEqual([]);
+      expect(row.valid).toBeTrue();
+
+      row.get('identifier').setValue(new FormFieldMetadataValueObject('info:eu-repo/grantAgreement'));
+      expect(missing(row)).toEqual(['type', 'organization']);
+      expect(row.valid).toBeFalse();
+
+      row.get('type').setValue('EU');
+      expect(missing(row)).toEqual(['organization']);
+
+      row.get('organization').setValue('European Commission');
+      expect(row.valid).toBeTrue();
+
+      row.get('organization').setValue('');
+      expect(missing(row)).toEqual(['organization']);
+
+      row.get('type').setValue(null);
+      row.get('identifier').setValue(new FormFieldMetadataValueObject(''));
+      expect(row.valid).toBeTrue();
+    });
   });
 
   it('should find a complex group model by its base id', () => {
