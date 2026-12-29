@@ -185,6 +185,11 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
   private lastSave: Promise<void> = Promise.resolve();
 
   /**
+   * How many times the user has selected a license. The name is not enough, the same license can be selected again.
+   */
+  private selections = 0;
+
+  /**
    * Initialize instance variables
    *
    * @param {ChangeDetectorRef} changeDetectorRef
@@ -335,11 +340,11 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
     }
 
     this.updateSectionStatus();
-    const selectedLicenseName = this.selectedLicenseName;
+    const selection = this.selections;
     await this.getActualSubmissionItem()
       .then(submissionItemRD => {
         if (!submissionItemRD?.hasSucceeded || !submissionItemRD.payload?._links?.self?.href) {
-          return this.showSaveError('submission.sections.general.save_error_notice', selectedLicenseName);
+          return this.showSaveError('submission.sections.general.save_error_notice', selection);
         }
         const requestId = this.requestService.generateRequestId();
         // Route the PATCH through the `clarin-license` submission step so it
@@ -357,7 +362,7 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
           .toPromise()
           .then((response: RemoteData<SubmissionObject>) => {
             if (!response?.hasSucceeded) {
-              return this.showSaveError('submission.sections.general.save_error_notice', selectedLicenseName);
+              return this.showSaveError('submission.sections.general.save_error_notice', selection);
             }
 
             // show validation errors in every section
@@ -385,11 +390,11 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
    * Tell the user that the license was not saved and show the one that the item really has.
    * A license that the user selected in the meantime stays.
    */
-  private async showSaveError(messageKey: string, notSavedLicenseName: string) {
+  private async showSaveError(messageKey: string, notSavedSelection: number) {
     this.notificationsService.error(null, this.translateService.get(messageKey));
     // The server may have saved the license even when its answer did not come
     const submissionItemRD = await this.getActualSubmissionItem();
-    if (this.selectedLicenseName !== notSavedLicenseName) {
+    if (this.selections !== notSavedSelection) {
       return;
     }
     const savedLicense: any = submissionItemRD?.hasSucceeded
@@ -475,10 +480,11 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
    */
   private async maintainLicenseSelection() {
     const verifiedLicenseName = this.selectedLicenseName;
+    const selection = ++this.selections;
     this.lastSave = this.lastSave
       .then(() => this.isLicenseSupported(verifiedLicenseName))
       .then(isSupported => {
-        if (this.selectedLicenseName !== verifiedLicenseName) {
+        if (this.selections !== selection) {
           // The user has selected another license, which is verified on its own
           return;
         }
@@ -494,7 +500,7 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
         }
         return this.sendRequest(selectedLicenseName);
       })
-      .catch(() => this.showSaveError('submission.sections.clarin-license.verify-error', verifiedLicenseName));
+      .catch(() => this.showSaveError('submission.sections.clarin-license.verify-error', selection));
   }
 
   /**
