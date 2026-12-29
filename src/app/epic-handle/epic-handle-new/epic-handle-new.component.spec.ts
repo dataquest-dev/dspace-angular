@@ -44,6 +44,7 @@ describe('EpicNewHandlePageComponent', () => {
   beforeEach(async () => {
     const epicHandleServiceSpy = jasmine.createSpyObj('EpicHandleDataService', ['create', 'createWithSuffix', 'update', 'findByPrefixAndSuffix']);
     createWithSuffix = epicHandleServiceSpy.createWithSuffix;
+    epicHandleServiceSpy.update.and.returnValue(of({ hasCompleted: true, hasSucceeded: true }));
     const routerSpy = jasmine.createSpyObj('Router', ['navigate']);
     const activatedRoute = {
       snapshot: {
@@ -514,6 +515,21 @@ describe('EpicNewHandlePageComponent', () => {
       expect(router.navigate).toHaveBeenCalledWith(
         ['/epic-handle-table', 'edit-epic-handle'],
         { queryParams: { id: '11148/MY-SUFFIX', url: 'http://old.example.com', prefix: '11148' } },
+      );
+    });
+
+    it('should offer to edit the existing handle also when it has no URL', () => {
+      createWithSuffix.and.returnValue(of({ hasCompleted: true, hasSucceeded: false, hasFailed: true, statusCode: 422 } as any));
+      epicHandleService.findByPrefixAndSuffix.and.returnValue(throwError(() => ({ status: 404 })));
+
+      component.onClickSubmit({ url: 'http://example.com', suffix: 'MY-SUFFIX' });
+      fixture.detectChanges();
+
+      expect(notificationService.error).not.toHaveBeenCalled();
+      fixture.nativeElement.querySelector('.alert button')?.click();
+      expect(router.navigate).toHaveBeenCalledWith(
+        ['/epic-handle-table', 'edit-epic-handle'],
+        { queryParams: { id: '11148/MY-SUFFIX', url: undefined, prefix: '11148' } },
       );
     });
   });

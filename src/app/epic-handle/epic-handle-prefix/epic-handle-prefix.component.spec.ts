@@ -39,6 +39,11 @@ describe('EpicPrefixHandlePageComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('should translate the texts of the form', () => {
+    expect(fixture.nativeElement.querySelector('input').placeholder).toBe('epic-prefix-handle-page.form.prefix-placeholder');
+    expect(fixture.nativeElement.querySelector('button[type="submit"]').textContent).toContain('epic-prefix-handle-page.form.submit-button');
+  });
+
   describe('Form Initialization', () => {
     it('should initialize form with empty prefix', () => {
       expect(component.prefixForm.get('prefix').value).toBe('');

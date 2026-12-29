@@ -129,6 +129,37 @@ describe('EpicHandleDataService', () => {
     });
   });
 
+  describe('a suffix with special characters', () => {
+    const suffix = 'TEST#2?a';
+    const href = `${mockBaseUrl}/${mockPrefix}/TEST%232%3Fa`;
+    let requestService: jasmine.SpyObj<RequestService>;
+
+    beforeEach(() => {
+      requestService = TestBed.inject(RequestService) as jasmine.SpyObj<RequestService>;
+      (TestBed.inject(RemoteDataBuildService) as jasmine.SpyObj<RemoteDataBuildService>).buildFromRequestUUID.and.returnValue(of(null));
+    });
+
+    it('should stay whole when a handle is created', () => {
+      service.createWithSuffix(mockPrefix, suffix, 'http://example.com').subscribe();
+      expect(requestService.send.calls.mostRecent().args[0].href).toBe(`${href}?url=http://example.com`);
+    });
+
+    it('should stay whole when a handle is updated', () => {
+      service.update(mockPrefix, suffix, 'http://example.com').subscribe();
+      expect(requestService.send.calls.mostRecent().args[0].href).toBe(`${href}?url=http://example.com`);
+    });
+
+    it('should stay whole when a handle is deleted', () => {
+      service.delete(mockPrefix, suffix).subscribe();
+      expect(requestService.send.calls.mostRecent().args[0].href).toBe(href);
+    });
+
+    it('should stay whole when a handle is loaded', () => {
+      service.findByPrefixAndSuffix(mockPrefix, suffix).subscribe();
+      httpMock.expectOne(href).flush({ id: `${mockPrefix}/${suffix}`, url: 'http://example.com' });
+    });
+  });
+
   describe('findByPrefixAndSuffix', () => {
     it('builds a namespace-aware fallback self link when _links is missing', (done) => {
       service.findByPrefixAndSuffix(mockPrefix, mockSuffix).subscribe(handle => {
