@@ -117,6 +117,7 @@ describe('BrowseByMetadataComponent', () => {
   const mockBrowseService = {
     getBrowseEntriesFor: (options: BrowseEntrySearchOptions) => toRemoteData(mockEntries),
     getBrowseItemsFor: (value: string, options: BrowseEntrySearchOptions) => toRemoteData(mockItems),
+    getConfiguredSortDirection: () => of(SortDirection.ASC),
   };
 
   const mockDsoService = {
@@ -177,6 +178,12 @@ describe('BrowseByMetadataComponent', () => {
 
   it('should not fetch any items when no value is provided', () => {
     expect(comp.items$).toBeUndefined();
+  });
+
+  it('should sort in the direction configured for the index', () => {
+    spyOn(mockBrowseService, 'getConfiguredSortDirection').and.returnValue(of(SortDirection.DESC));
+    comp.ngOnInit();
+    expect(paginationService.getCurrentSort.calls.mostRecent().args[1].direction).toEqual(SortDirection.DESC);
   });
 
   it('should set embed thumbnail property to true', () => {
