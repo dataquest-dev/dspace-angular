@@ -499,6 +499,26 @@ describe('EditBitstreamPageComponent', () => {
         ]);
       });
 
+      it('should know the new primary bitstream when it can not be read again', () => {
+        bitstreamService.findByHref.and.returnValue(createFailedRemoteDataObject$('Internal Server Error', 500));
+        bitstreamService.patch.and.returnValue(createFailedRemoteDataObject$('Forbidden', 403));
+        (comp as any).primaryBitstreamUUID = null;
+        setNameAndPrimary('New name');
+        comp.onSubmit();
+        expect(primaryBitstreamService.create).toHaveBeenCalled();
+        setNameAndPrimary('New name', false);
+        comp.onSubmit();
+        expect(primaryBitstreamService.delete).toHaveBeenCalled();
+      });
+
+      it('should not send the description of an unknown format when the file keeps a known one', () => {
+        bitstreamService.updateFormat.and.returnValue(createFailedRemoteDataObject$('Forbidden', 403));
+        comp.onChange({ model: { id: 'selectedFormat', value: allFormats[0] } });
+        comp.formGroup.patchValue({ formatContainer: { newFormat: 'New description' } });
+        comp.onSubmit();
+        expect(bitstreamService.patch).not.toHaveBeenCalled();
+      });
+
       it('should send the original format when it is selected again', () => {
         bitstreamService.patch.and.returnValue(createFailedRemoteDataObject$('Forbidden', 403));
         setNameAndPrimary('New name');
