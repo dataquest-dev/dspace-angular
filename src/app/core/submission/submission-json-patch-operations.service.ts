@@ -78,8 +78,10 @@ export class SubmissionJsonPatchOperationsService extends JsonPatchOperationsSer
    *    The function that sends the save
    * @param needsPrevious
    *    True to fail when a save that this one waits for has failed
+   * @param failIfLeft
+   *    True to fail when the user leaves the submission before the save is sent, false to skip it
    */
-  inQueue<T>(submissionId: string, save: () => Observable<T>, needsPrevious = false): Observable<T> {
+  inQueue<T>(submissionId: string, save: () => Observable<T>, { needsPrevious = false, failIfLeft = false } = {}): Observable<T> {
     const getSubmission = (state: any) => state.submission?.objects?.[submissionId];
     const isOpen = (state: any) => hasValue(getSubmission(state));
     const answerBefore = this.lastAnswer;
@@ -99,10 +101,10 @@ export class SubmissionJsonPatchOperationsService extends JsonPatchOperationsSer
       // The answer of the previous save gets into the sections one update later
       observeOn(queueScheduler),
       // The user may have left this submission in the meantime. The changes that wait now belong to another one
-      filter(isOpen),
+      filter((state) => failIfLeft || isOpen(state)),
       // The save has to read the store after the operations it adds
-      mergeMap(() => needsPrevious && this.failures[submissionId] !== failuresBefore
-        ? throwError(() => new Error('A previous save has failed'))
+      mergeMap((state) => !isOpen(state) || (needsPrevious && this.failures[submissionId] !== failuresBefore)
+        ? throwError(() => new Error('The save was not sent'))
         : save().pipe(subscribeOn(queueScheduler))),
       // A save before this one may have sent its changes too. Then this one has no answer of its own and gets the last one
       map((answer) => answer ?? (this.lastAnswer !== answerBefore && this.lastAnswer.submissionId === submissionId ? this.lastAnswer.answer : null)),

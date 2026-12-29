@@ -186,7 +186,7 @@ export class SubmissionFormCollectionComponent implements OnDestroy, OnChanges, 
    */
   onSelect(event) {
     this.processingChange$.next(true);
-    this.subs.push(this.operationsService.inQueue(this.submissionId, () => {
+    const change$ = this.operationsService.inQueue(this.submissionId, () => {
       this.operationsBuilder.replace(this.pathCombiner.getPath(), event.collection.id, true);
       return this.operationsService.jsonPatchByResourceID(
         this.submissionService.getSubmissionObjectLinkName(),
@@ -204,7 +204,10 @@ export class SubmissionFormCollectionComponent implements OnDestroy, OnChanges, 
           return submissionRD.payload;
         }),
       );
-    }).subscribe({
+    }, { failIfLeft: true });
+    // The error has to be shown also when the user has left the submission and this component is gone
+    change$.subscribe({ error: () => this.submissionService.notifySaveError() });
+    this.subs.push(change$.subscribe({
       next: (submissionObject: SubmissionObject) => {
         this.selectedCollectionId = event.collection.id;
         this.selectedCollectionName$ = of(event.collection.name);
@@ -213,10 +216,7 @@ export class SubmissionFormCollectionComponent implements OnDestroy, OnChanges, 
         this.processingChange$.next(false);
         this.cdr.detectChanges();
       },
-      error: () => {
-        this.submissionService.notifySaveError();
-        this.processingChange$.next(false);
-      },
+      error: () => this.processingChange$.next(false),
     }));
   }
 

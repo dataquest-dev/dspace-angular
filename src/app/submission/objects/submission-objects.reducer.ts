@@ -849,7 +849,7 @@ function deleteFile(state: SubmissionObjectState, action: DeleteUploadedFileActi
     const fileIndex: any = findKey(
       filesData.files,
       { uuid: action.payload.fileId });
-    if (isNotNull(fileIndex)) {
+    if (hasValue(fileIndex)) {
       const newData = Array.from(filesData.files);
       newData.splice(fileIndex, 1);
       return Object.assign({}, state, {

@@ -324,7 +324,7 @@ export class SubmissionSectionUploadFileComponent implements OnChanges, OnInit, 
         this.pathCombiner.rootElement,
         this.pathCombiner.subRootElement,
         true);
-    }).subscribe({
+    }, { failIfLeft: true }).subscribe({
       next: () => {
         if (this.uploadService.getFileState(this.submissionId, this.sectionId, this.fileId).isPrimary) {
           this.uploadService.updateFilePrimaryBitstream(this.submissionId, this.sectionId, null);
