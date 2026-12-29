@@ -1,4 +1,8 @@
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  NO_ERRORS_SCHEMA,
+} from '@angular/core';
 import {
   ComponentFixture,
   TestBed,
@@ -16,6 +20,7 @@ import {
 import {
   Observable,
   of,
+  Subject,
   throwError,
 } from 'rxjs';
 import { getMockTranslateService } from 'src/app/shared/mocks/translate.service.mock';
@@ -24,6 +29,19 @@ import { TranslateLoaderMock } from 'src/app/shared/testing/translate-loader.moc
 import { EpicHandleDataService } from '../../core/data/epic-handle-data.service';
 import { NotificationsService } from '../../shared/notifications/notifications.service';
 import { EpicHandleEditComponent } from './epic-handle-edit.component';
+
+/**
+ * The components of the app are inside of an OnPush component, so they are only checked when they are marked
+ */
+@Component({
+  template: '<ds-epic-handle-edit></ds-epic-handle-edit>',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    EpicHandleEditComponent,
+  ],
+})
+class OnPushHostComponent {
+}
 
 describe('EpicEditHandlePageComponent', () => {
   let component: EpicHandleEditComponent;
@@ -91,6 +109,22 @@ describe('EpicEditHandlePageComponent', () => {
     fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#currentUrl').value).toBe('');
+  });
+
+  it('should unlock the form when the change fails later', async () => {
+    const response = new Subject<any>();
+    epicHandleService.update.and.returnValue(response);
+    const host = TestBed.createComponent(OnPushHostComponent);
+    host.detectChanges();
+    await host.whenStable();
+    host.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
+    host.detectChanges();
+    expect(host.nativeElement.querySelector('.spinner-border')).not.toBeNull();
+
+    response.next({ hasCompleted: true, hasSucceeded: false, hasFailed: true, errorMessage: 'error' });
+    host.detectChanges();
+
+    expect(host.nativeElement.querySelector('.spinner-border')).toBeNull();
   });
 
   it('should create', () => {

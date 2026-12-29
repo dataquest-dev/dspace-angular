@@ -1,4 +1,8 @@
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  NO_ERRORS_SCHEMA,
+} from '@angular/core';
 import {
   ComponentFixture,
   TestBed,
@@ -16,6 +20,7 @@ import {
 import {
   Observable,
   of,
+  Subject,
   throwError,
 } from 'rxjs';
 import { getMockTranslateService } from 'src/app/shared/mocks/translate.service.mock';
@@ -25,6 +30,19 @@ import { TranslateLoaderMock } from 'src/app/shared/testing/translate-loader.moc
 import { EpicHandleDataService } from '../../core/data/epic-handle-data.service';
 import { NotificationsService } from '../../shared/notifications/notifications.service';
 import { EpicHandleNewComponent } from './epic-handle-new.component';
+
+/**
+ * The components of the app are inside of an OnPush component, so they are only checked when they are marked
+ */
+@Component({
+  template: '<ds-epic-handle-new></ds-epic-handle-new>',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    EpicHandleNewComponent,
+  ],
+})
+class OnPushHostComponent {
+}
 
 describe('EpicNewHandlePageComponent', () => {
   let component: EpicHandleNewComponent;
@@ -379,6 +397,30 @@ describe('EpicNewHandlePageComponent', () => {
         }, 100);
       });
     });
+  });
+
+  it('should show the existing handle and unlock the form when the answer comes later', async () => {
+    const response = new Subject<any>();
+    createWithSuffix.and.returnValue(response);
+    epicHandleService.findByPrefixAndSuffix.and.returnValue(of(mockHandle as any));
+    const host = TestBed.createComponent(OnPushHostComponent);
+    host.detectChanges();
+    await host.whenStable();
+    const page = host.debugElement.children[0];
+    page.nativeElement.querySelector('#url').value = 'http://example.com';
+    page.nativeElement.querySelector('#url').dispatchEvent(new Event('input'));
+    page.nativeElement.querySelector('#suffix').value = 'TEST-001';
+    page.nativeElement.querySelector('#suffix').dispatchEvent(new Event('input'));
+    page.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
+    host.detectChanges();
+    await host.whenStable();
+    expect(page.nativeElement.querySelector('.spinner-border')).not.toBeNull();
+
+    response.next({ hasCompleted: true, hasSucceeded: false, statusCode: 422 });
+    host.detectChanges();
+
+    expect(page.nativeElement.querySelector('.alert-warning')?.textContent).toContain('epic-handle-table.new-handle.exists');
+    expect(page.nativeElement.querySelector('.spinner-border')).toBeNull();
   });
 
   describe('Field Disabling Logic', () => {
