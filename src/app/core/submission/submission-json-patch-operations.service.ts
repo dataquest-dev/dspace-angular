@@ -54,9 +54,9 @@ export class SubmissionJsonPatchOperationsService extends JsonPatchOperationsSer
   private lastAnswer: { submissionId: string, answer: any } = null;
 
   /**
-   * How many saves in the queue have failed
+   * How many saves in the queue have failed, by the submission id
    */
-  private failures = 0;
+  private failures: Record<string, number> = {};
 
   constructor(
     protected requestService: RequestService,
@@ -83,7 +83,7 @@ export class SubmissionJsonPatchOperationsService extends JsonPatchOperationsSer
     const getSubmission = (state: any) => state.submission?.objects?.[submissionId];
     const isOpen = (state: any) => hasValue(getSubmission(state));
     const answerBefore = this.lastAnswer;
-    const failuresBefore = this.failures;
+    const failuresBefore = this.failures[submissionId];
     const previousSave$ = this.lastInQueue$;
     const answer$ = new ReplaySubject<T>(1);
     this.lastInQueue$ = answer$.pipe(last(null, null), catchError(() => of(null)));
@@ -101,14 +101,14 @@ export class SubmissionJsonPatchOperationsService extends JsonPatchOperationsSer
       // The user may have left this submission in the meantime. The changes that wait now belong to another one
       filter(isOpen),
       // The save has to read the store after the operations it adds
-      mergeMap(() => needsPrevious && this.failures !== failuresBefore
+      mergeMap(() => needsPrevious && this.failures[submissionId] !== failuresBefore
         ? throwError(() => new Error('A previous save has failed'))
         : save().pipe(subscribeOn(queueScheduler))),
       // A save before this one may have sent its changes too. Then this one has no answer of its own and gets the last one
       map((answer) => answer ?? (this.lastAnswer !== answerBefore && this.lastAnswer.submissionId === submissionId ? this.lastAnswer.answer : null)),
       tap({
         next: (answer) => this.lastAnswer = { submissionId, answer: Array.isArray(answer) ? answer : null },
-        error: () => this.failures++,
+        error: () => this.failures[submissionId] = (this.failures[submissionId] ?? 0) + 1,
       }),
       withLatestFrom(this.store),
       filter(([, state]) => isOpen(state)),
