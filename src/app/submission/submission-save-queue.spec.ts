@@ -16,6 +16,7 @@ import {
   of,
   queueScheduler,
   Subject,
+  throwError,
 } from 'rxjs';
 import { take } from 'rxjs/operators';
 
@@ -435,6 +436,22 @@ describe('Changes of a file and of the collection while the submission is being 
       submission$.next(createSuccessfulRemoteDataObject({ id: submissionId }));
       expect(notificationsService.error).not.toHaveBeenCalled();
     });
+  });
+
+  it('should not show an error when the user goes to another page while the collection is being changed', () => {
+    const router: any = TestBed.inject(Router);
+    (TestBed.inject(SubmissionService).retrieveSubmission as jasmine.Spy).and.callThrough();
+    // The server knows only the submission of the page that the user has left
+    Object.assign(TestBed.inject(SubmissionRestService), {
+      getDataById: (linkName: string) => linkName === 'workspaceitems' ? of([{ id: submissionId }]) : throwError(() => new Error('Not found')),
+    });
+    changeCollection();
+    fixture.destroy();
+    store.dispatch(new CancelSubmissionFormAction());
+    router.routerState.snapshot.url = '/mydspace';
+
+    accept(0);
+    expect(notificationsService.error).not.toHaveBeenCalled();
   });
 
   it('should send the delete of a file only when a running deposit fails', () => {
