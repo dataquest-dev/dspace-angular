@@ -11,6 +11,7 @@ import {
 import { TranslateModule } from '@ngx-translate/core';
 import {
   BehaviorSubject,
+  NEVER,
   of,
 } from 'rxjs';
 
@@ -89,6 +90,13 @@ describe('ClarinRefCitationComponent', () => {
     fixture.nativeElement.querySelector('.clarin-ref-box-copy-wrapper').click();
     expect(fixture.componentInstance.tooltipRef.isOpen()).toBeTrue();
     expect(TestBed.inject(NgbTooltipConfig).triggers).toBe('hover focus');
+  });
+
+  it('should offer nothing to copy until the citation is loaded', async () => {
+    rdbService.buildFromRequestUUID.and.returnValue(NEVER);
+    await showCitation();
+    expect(citation.textContent.trim()).toBe('');
+    expect(fixture.nativeElement.querySelector('.clarin-ref-box-copy-wrapper')).toBeNull();
   });
 
   describe('when the server does not return the citation', () => {
