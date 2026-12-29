@@ -27,6 +27,7 @@ import {
   NEVER,
   of,
   Subject,
+  throwError,
 } from 'rxjs';
 import { SubmissionFormsConfigDataService } from 'src/app/core/config/submission-forms-config-data.service';
 
@@ -688,6 +689,19 @@ describe('SubmissionSectionClarinLicenseComponent', () => {
 
       expect(sentLicenses()).toEqual(['Academic License']);
       expect(shownLicense()).toBe('Academic License');
+    }));
+
+    it('should show the saved license and save the next one when the server did not answer at all', fakeAsync(() => {
+      (TestBed.inject(SubmissionService) as any).retrieveSubmission.and.returnValue(throwError(() => new Error()));
+      select(8);
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
+      expect(shownLicense()).toBe('Saved License');
+
+      setLicenseOnServer('Saved License');
+      select(9);
+      expect(sentLicenses()).toEqual(['Restricted License']);
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
+      expect(shownLicense()).toBe('Restricted License');
     }));
 
     it('should save no license without a message when the default option is selected', fakeAsync(() => {
