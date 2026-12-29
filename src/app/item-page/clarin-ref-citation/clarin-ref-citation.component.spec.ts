@@ -1,3 +1,4 @@
+import { Clipboard } from '@angular/cdk/clipboard';
 import { ApplicationRef } from '@angular/core';
 import {
   ComponentFixture,
@@ -92,11 +93,16 @@ describe('ClarinRefCitationComponent', () => {
     expect(TestBed.inject(NgbTooltipConfig).triggers).toBe('hover focus');
   });
 
-  it('should offer nothing to copy until the citation is loaded', async () => {
+  it('should keep the copy button disabled until the citation is loaded', async () => {
+    const copy = spyOn(TestBed.inject(Clipboard), 'copy');
     rdbService.buildFromRequestUUID.and.returnValue(NEVER);
     await showCitation();
-    expect(citation.textContent.trim()).toBe('');
-    expect(fixture.nativeElement.querySelector('.clarin-ref-box-copy-wrapper')).toBeNull();
+    const button = fixture.nativeElement.querySelector('.clarin-ref-box-copy-wrapper');
+    // without the button the browser would not take over the one from the server
+    expect(button?.getAttribute('aria-disabled')).toBe('true');
+    button?.click();
+    expect(copy).not.toHaveBeenCalled();
+    expect(document.querySelector('ngb-tooltip-window')).toBeNull();
   });
 
   describe('when the server does not return the citation', () => {
