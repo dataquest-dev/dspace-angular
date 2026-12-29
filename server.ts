@@ -279,7 +279,6 @@ function serverSideRender(req, res, next, sendToUser: boolean = true) {
       documentFilePath: indexHtml,
       inlineCriticalCss: environment.ssr.inlineCriticalCss,
       url: `${protocol}://${headers.host}${originalUrl}`,
-      publicPath: DIST_FOLDER,
       providers: [
         { provide: APP_BASE_HREF, useValue: baseUrl },
         {
