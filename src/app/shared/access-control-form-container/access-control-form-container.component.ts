@@ -129,6 +129,10 @@ export class AccessControlFormContainerComponent<T extends DSpaceObject> impleme
    * This will create a payload file and execute the script
    */
   submit() {
+    // A disabled button still sends a click of a screen reader
+    if (this.isSelectionMissing()) {
+      return;
+    }
     const bitstreamAccess = this.bitstreamAccessCmp.getValue();
     const itemAccess = this.itemAccessCmp.getValue();
 
