@@ -58,6 +58,7 @@ import {
   SaveAndDepositSubmissionAction,
   SaveSubmissionFormAction,
   SaveSubmissionSectionFormAction,
+  UpdateSectionDataAction,
 } from './objects/submission-objects.actions';
 import { SubmissionObjectEffects } from './objects/submission-objects.effects';
 import { SectionsService } from './sections/sections.service';
@@ -399,6 +400,41 @@ describe('Changes of a file and of the collection while the submission is being 
     accept(1, { id: submissionId, sections: { upload: { files } } });
     accept(2, { id: submissionId, sections: { upload: { files: files.slice(1) } } });
     expect(filesInList().map(({ uuid }) => uuid)).toEqual(['second', 'third']);
+  });
+
+  it('should keep the other files when the deleted one has already left the list', () => {
+    deleteFile(0);
+    // An upload of another file was answered first
+    store.dispatch(new UpdateSectionDataAction(submissionId, 'upload', { files: files.slice(1) } as any, null, null));
+
+    accept(0);
+    expect(filesInList().map(({ uuid }) => uuid)).toEqual(['second', 'third']);
+  });
+
+  [
+    { name: 'the delete of a file', change: () => deleteFile(0) },
+    { name: 'the change of the collection', change: () => changeCollection() },
+  ].forEach(({ name, change }) => {
+    it(`should show an error when the user leaves before ${name} is sent`, () => {
+      saveTitle();
+      change();
+      fixture.destroy();
+      store.dispatch(new CancelSubmissionFormAction());
+
+      accept(0);
+      expect(sentOperations()).toEqual([saveOfTitle]);
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
+    });
+
+    it(`should not show an error when the user leaves after ${name} is sent`, () => {
+      change();
+      fixture.destroy();
+      store.dispatch(new CancelSubmissionFormAction());
+
+      accept(0);
+      submission$.next(createSuccessfulRemoteDataObject({ id: submissionId }));
+      expect(notificationsService.error).not.toHaveBeenCalled();
+    });
   });
 
   it('should send the delete of a file only when a running deposit fails', () => {
