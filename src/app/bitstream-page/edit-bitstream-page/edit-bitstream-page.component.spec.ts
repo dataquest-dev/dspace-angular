@@ -21,12 +21,18 @@ import {
   DynamicFormService,
 } from '@ng-dynamic-forms/core';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { Operation } from 'fast-json-patch';
+import {
+  of,
+  Subject,
+} from 'rxjs';
 
 import { DSONameService } from '../../core/breadcrumbs/dso-name.service';
 import { BitstreamDataService } from '../../core/data/bitstream-data.service';
 import { BitstreamFormatDataService } from '../../core/data/bitstream-format-data.service';
 import { PrimaryBitstreamService } from '../../core/data/primary-bitstream.service';
+import { RemoteData } from '../../core/data/remote-data';
+import { RequestService } from '../../core/data/request.service';
 import { Bitstream } from '../../core/shared/bitstream.model';
 import { BitstreamFormat } from '../../core/shared/bitstream-format.model';
 import { BitstreamFormatSupportLevel } from '../../core/shared/bitstream-format-support-level';
@@ -34,6 +40,7 @@ import { Item } from '../../core/shared/item.model';
 import { MetadataValueFilter } from '../../core/shared/metadata.models';
 import { getEntityEditRoute } from '../../item-page/item-page-routing-paths';
 import { hasValue } from '../../shared/empty.util';
+import { getMockRequestService } from '../../shared/mocks/request.service.mock';
 import {
   INotification,
   Notification,
@@ -41,6 +48,7 @@ import {
 import { NotificationType } from '../../shared/notifications/models/notification-type';
 import { NotificationsService } from '../../shared/notifications/notifications.service';
 import {
+  createFailedRemoteDataObject$,
   createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
 } from '../../shared/remote-data.utils';
@@ -51,11 +59,13 @@ import { EditBitstreamPageComponent } from './edit-bitstream-page.component';
 
 const infoNotification: INotification = new Notification('id', NotificationType.Info, 'info');
 const warningNotification: INotification = new Notification('id', NotificationType.Warning, 'warning');
+const errorNotification: INotification = new Notification('id', NotificationType.Error, 'error');
 const successNotification: INotification = new Notification('id', NotificationType.Success, 'success');
 
 let notificationsService: NotificationsService;
 let formService: DynamicFormService;
-let bitstreamService: BitstreamDataService;
+let bitstreamService: jasmine.SpyObj<BitstreamDataService>;
+let requestService: RequestService;
 let primaryBitstreamService: PrimaryBitstreamService;
 let bitstreamFormatService: BitstreamFormatDataService;
 let dsoNameService: DSONameService;
@@ -133,6 +143,7 @@ describe('EditBitstreamPageComponent', () => {
         info: infoNotification,
         warning: warningNotification,
         success: successNotification,
+        error: errorNotification,
       },
     );
 
@@ -161,6 +172,7 @@ describe('EditBitstreamPageComponent', () => {
   });
 
   describe('EditBitstreamPageComponent no IIIF fields', () => {
+    const changes: Operation[] = [{ op: 'replace', path: '/metadata/dc.title/0/value', value: 'New name' }];
 
     beforeEach(waitForAsync(() => {
       bundle = {
@@ -205,7 +217,8 @@ describe('EditBitstreamPageComponent', () => {
         update: createSuccessfulRemoteDataObject$(bitstream),
         updateFormat: createSuccessfulRemoteDataObject$(bitstream),
         commitUpdates: {},
-        patch: {},
+        createPatchFromCache: of(changes),
+        patch: createSuccessfulRemoteDataObject$(bitstream),
       });
       bitstreamFormatService = jasmine.createSpyObj('bitstreamFormatService', {
         findAll: createSuccessfulRemoteDataObject$(createPaginatedList(allFormats)),
@@ -213,6 +226,7 @@ describe('EditBitstreamPageComponent', () => {
       dsoNameService = jasmine.createSpyObj('dsoNameService', {
         getName: bundleName,
       });
+      requestService = getMockRequestService();
 
       TestBed.configureTestingModule({
         imports: [TranslateModule.forRoot(), RouterTestingModule, EditBitstreamPageComponent, FileSizePipe, VarDirective],
@@ -230,6 +244,7 @@ describe('EditBitstreamPageComponent', () => {
           { provide: DSONameService, useValue: dsoNameService },
           { provide: BitstreamFormatDataService, useValue: bitstreamFormatService },
           { provide: PrimaryBitstreamService, useValue: primaryBitstreamService },
+          { provide: RequestService, useValue: requestService },
           ChangeDetectorRef,
         ],
         schemas: [NO_ERRORS_SCHEMA],
@@ -389,12 +404,14 @@ describe('EditBitstreamPageComponent', () => {
           comp.onSubmit();
         });
 
-        it('should call update', () => {
-          expect(bitstreamService.update).toHaveBeenCalled();
+        it('should send the changes to the server', () => {
+          expect(bitstreamService.patch).toHaveBeenCalledWith(jasmine.objectContaining({ uuid: bitstreamID }), changes as any);
         });
 
-        it('should commit the updates', () => {
-          expect(bitstreamService.commitUpdates).toHaveBeenCalled();
+        it('should report the save, reload the file list of the item page and leave', () => {
+          expect(notificationsService.success).toHaveBeenCalled();
+          expect(requestService.setStaleByHrefSubstring).toHaveBeenCalledWith('metadatabitstreams/search/byHandle');
+          expect(router.navigate).toHaveBeenCalled();
         });
       });
 
@@ -410,19 +427,79 @@ describe('EditBitstreamPageComponent', () => {
           comp.onSubmit();
         });
 
-        it('should call update', () => {
-          expect(bitstreamService.update).toHaveBeenCalled();
+        it('should send the changes to the server', () => {
+          expect(bitstreamService.patch).toHaveBeenCalledWith(jasmine.objectContaining({ uuid: bitstreamID }), changes as any);
         });
 
         it('should call updateFormat', () => {
           expect(bitstreamService.updateFormat).toHaveBeenCalled();
         });
-
-        it('should commit the updates', () => {
-          expect(bitstreamService.commitUpdates).toHaveBeenCalled();
-        });
       });
     });
+    describe('when the server refuses a change', () => {
+      const expectOnlyAnError = () => {
+        expect(notificationsService.error).toHaveBeenCalledTimes(1);
+        expect(notificationsService.success).not.toHaveBeenCalled();
+        expect(router.navigate).not.toHaveBeenCalled();
+      };
+
+      it('should stay on the page when it is the name', () => {
+        bitstreamService.patch.and.returnValue(createFailedRemoteDataObject$('Forbidden', 403));
+        comp.onSubmit();
+        expectOnlyAnError();
+      });
+
+      it('should stay on the page when it is the format', () => {
+        bitstreamService.updateFormat.and.returnValue(createFailedRemoteDataObject$('Forbidden', 403));
+        comp.onChange({ model: { id: 'selectedFormat', value: allFormats[2] } });
+        comp.onSubmit();
+        expectOnlyAnError();
+      });
+
+      it('should stay on the page when it is the primary bitstream', () => {
+        (primaryBitstreamService.create as jasmine.Spy).and.returnValue(createFailedRemoteDataObject$('Forbidden', 403));
+        (comp as any).primaryBitstreamUUID = null;
+        const rawValue = Object.assign(comp.formGroup.getRawValue(), { fileNamePrimaryContainer: { primaryBitstream: true } });
+        spyOn(comp.formGroup, 'getRawValue').and.returnValue(rawValue);
+        comp.onSubmit();
+        expectOnlyAnError();
+      });
+    });
+
+    it('should send the changes only once when Save is clicked twice', () => {
+      const response$ = new Subject<RemoteData<Bitstream>>();
+      bitstreamService.patch.and.returnValue(response$);
+      comp.onSubmit();
+      comp.onSubmit();
+      expect(bitstreamService.patch).toHaveBeenCalledTimes(1);
+
+      response$.next(createSuccessfulRemoteDataObject(bitstream));
+      comp.onSubmit();
+      expect(bitstreamService.patch).toHaveBeenCalledTimes(2);
+    });
+
+    it('should not send an empty change', () => {
+      bitstreamService.createPatchFromCache.and.returnValue(of([]));
+      comp.onSubmit();
+      expect(bitstreamService.patch).not.toHaveBeenCalled();
+      expect(notificationsService.success).toHaveBeenCalled();
+      expect(router.navigate).toHaveBeenCalled();
+    });
+
+    it('should save the name when the format is cleared', () => {
+      comp.onChange({ model: { id: 'selectedFormat', value: undefined } });
+      comp.onSubmit();
+      expect(bitstreamService.updateFormat).not.toHaveBeenCalled();
+      expect(bitstreamService.patch).toHaveBeenCalled();
+    });
+
+    it('should show the form for a format without a MIME type', () => {
+      bitstream.format = createSuccessfulRemoteDataObject$(Object.assign(new BitstreamFormat(), selectedFormat, { mimetype: null }));
+      fixture = TestBed.createComponent(EditBitstreamPageComponent);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.formGroup?.getRawValue().fileNamePrimaryContainer.fileName).toEqual(bitstream.name);
+    });
+
     describe('when the cancel button is clicked', () => {
       it('should call navigateToItemEditBitstreams method', () => {
         spyOn(comp, 'navigateToItemEditBitstreams');
@@ -537,6 +614,7 @@ describe('EditBitstreamPageComponent', () => {
           { provide: BitstreamDataService, useValue: bitstreamService },
           { provide: DSONameService, useValue: dsoNameService },
           { provide: BitstreamFormatDataService, useValue: bitstreamFormatService },
+          { provide: RequestService, useValue: getMockRequestService() },
           { provide: PrimaryBitstreamService, useValue: primaryBitstreamService },
           ChangeDetectorRef,
         ],
@@ -660,6 +738,7 @@ describe('EditBitstreamPageComponent', () => {
           { provide: BitstreamDataService, useValue: bitstreamService },
           { provide: DSONameService, useValue: dsoNameService },
           { provide: BitstreamFormatDataService, useValue: bitstreamFormatService },
+          { provide: RequestService, useValue: getMockRequestService() },
           { provide: PrimaryBitstreamService, useValue: primaryBitstreamService },
           ChangeDetectorRef,
         ],

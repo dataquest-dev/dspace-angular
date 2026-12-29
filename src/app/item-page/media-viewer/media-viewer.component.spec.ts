@@ -20,6 +20,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { BitstreamDataService } from '../../core/data/bitstream-data.service';
 import { AuthorizationDataService } from '../../core/data/feature-authorization/authorization-data.service';
 import { Bitstream } from '../../core/shared/bitstream.model';
+import { BitstreamFormat } from '../../core/shared/bitstream-format.model';
 import { FileService } from '../../core/shared/file.service';
 import { MediaViewerItem } from '../../core/shared/media-viewer-item.model';
 import { MetadataFieldWrapperComponent } from '../../shared/metadata-field-wrapper/metadata-field-wrapper.component';
@@ -124,6 +125,11 @@ describe('MediaViewerComponent', () => {
     fixture = TestBed.createComponent(MediaViewerComponent);
     comp = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('should accept a format without a MIME type', () => {
+    const format = Object.assign(new BitstreamFormat(), { mimetype: null });
+    expect(comp.createMediaViewerItem(mockBitstream, format, undefined).bitstream).toBe(mockBitstream);
   });
 
   describe('when the bitstreams are loading', () => {
