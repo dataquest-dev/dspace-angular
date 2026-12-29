@@ -19,7 +19,6 @@ import { RemoteData } from '../core/data/remote-data';
 import { HardRedirectService } from '../core/services/hard-redirect.service';
 import { Bitstream } from '../core/shared/bitstream.model';
 import { getFirstCompletedRemoteData } from '../core/shared/operators';
-import { hasNoValue } from '../shared/empty.util';
 
 /**
  * Redirects to a bitstream based on the handle of the item, and the sequence id or the filename of the
@@ -39,10 +38,9 @@ export const legacyBitstreamURLRedirectGuard: CanActivateFn = (
   const prefix = route.params.prefix;
   const suffix = route.params.suffix;
   const filename = route.params.filename;
-  let sequenceId = route.params.sequence_id;
-  if (hasNoValue(sequenceId)) {
-    sequenceId = route.queryParams.sequenceId;
-  }
+  const sequence = route.params.sequence_id ?? route.queryParams.sequence ?? route.queryParams.sequenceId;
+  // The server refuses anything that is not a number, the file can still be found by its name
+  const sequenceId = /^\d+$/.test(sequence) ? sequence : undefined;
   return bitstreamDataService.findByItemHandle(
     `${prefix}/${suffix}`,
     sequenceId,

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { cold } from 'jasmine-marbles';
 import {
+  EMPTY,
   Observable,
   of,
 } from 'rxjs';
@@ -16,7 +17,6 @@ import { NotificationsService } from '../../shared/notifications/notifications.s
 import { HALEndpointServiceStub } from '../../shared/testing/hal-endpoint-service.stub';
 import { FollowLinkConfig } from '../../shared/utils/follow-link-config.model';
 import { RemoteDataBuildService } from '../cache/builders/remote-data-build.service';
-import { RequestParam } from '../cache/models/request-param.model';
 import { ObjectCacheService } from '../cache/object-cache.service';
 import { Bitstream } from '../shared/bitstream.model';
 import { BitstreamFormat } from '../shared/bitstream-format.model';
@@ -187,28 +187,24 @@ describe('BitstreamDataService', () => {
   });
 
   describe('findByItemHandle', () => {
-    it('should encode the filename correctly in the search parameters', () => {
-      const handle = '123456789/1234';
-      const sequenceId = '5';
-      const filename = 'file with spaces.pdf';
-      const searchParams = [
-        new RequestParam('handle', handle),
-        new RequestParam('sequenceId', sequenceId),
-        new RequestParam('filename', filename),
-      ];
-      const linksToFollow: FollowLinkConfig<Bitstream>[] = [];
-
-      spyOn(service as any, 'getSearchByHref').and.callThrough();
-
-      service.getSearchByHref('byItemHandle', { searchParams }, ...linksToFollow).subscribe((href) => {
-        expect(service.getSearchByHref).toHaveBeenCalledWith(
-          'byItemHandle',
-          { searchParams },
-          ...linksToFollow,
-        );
-
-        expect(href).toBe(`${url}/bitstreams/search/byItemHandle?handle=123456789%2F1234&sequenceId=5&filename=file%20with%20spaces.pdf`);
+    const hrefOf = (sequence: string, filename: string): string => {
+      let href: string;
+      spyOn(service, 'findByHref').and.callFake((href$: string | Observable<string>) => {
+        (href$ as Observable<string>).subscribe((value) => href = value);
+        return EMPTY;
       });
+      service.findByItemHandle('123456789/1234', sequence, filename);
+      return href;
+    };
+
+    it('should send the number of the file as the parameter the server reads', () => {
+      expect(hrefOf('5', 'file with spaces.pdf'))
+        .toBe(`${url}/bitstreams/search/byItemHandle?handle=123456789%2F1234&sequence=5&filename=file%20with%20spaces.pdf`);
+    });
+
+    it('should encode a percent sign in the filename', () => {
+      expect(hrefOf(undefined, '100%.pdf'))
+        .toBe(`${url}/bitstreams/search/byItemHandle?handle=123456789%2F1234&filename=100%25.pdf`);
     });
   });
 });
