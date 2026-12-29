@@ -10,6 +10,7 @@ import {
   ActivatedRoute,
   Router,
 } from '@angular/router';
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import {
   TranslateModule,
   TranslateService,
@@ -36,6 +37,7 @@ import { NotificationsService } from 'src/app/shared/notifications/notifications
 import { PaginationComponentOptions } from 'src/app/shared/pagination/pagination-component-options.model';
 
 import { BtnDisabledDirective } from '../../shared/btn-disabled.directive';
+import { ConfirmationModalComponent } from '../../shared/confirmation-modal/confirmation-modal.component';
 import {
   hasValue,
   isEmpty,
@@ -70,7 +72,8 @@ export class EpicHandleTableComponent implements OnInit, OnDestroy {
     private translateService: TranslateService,
     private notificationsService: NotificationsService,
     private route: ActivatedRoute,
-    private paginationService: PaginationService) {
+    private paginationService: PaginationService,
+    private modalService: NgbModal) {
   }
 
   handlesRD$: BehaviorSubject<any> = new BehaviorSubject<any>(null);
@@ -203,6 +206,26 @@ export class EpicHandleTableComponent implements OnInit, OnDestroy {
     this.subs.push(editSub);
   }
 
+  /**
+   * Ask for confirmation and delete the selected handle
+   */
+  confirmDeleteHandle() {
+    const modalRef = this.modalService.open(ConfirmationModalComponent, { centered: true });
+    modalRef.componentInstance.name = this.selectedHandle;
+    modalRef.componentInstance.headerLabel = 'epic-handle-table.delete-handle.confirm.title';
+    modalRef.componentInstance.infoLabel = 'epic-handle-table.delete-handle.confirm';
+    modalRef.componentInstance.cancelLabel = 'epic-handle-table.edit-handle.form-button-cancel';
+    modalRef.componentInstance.confirmLabel = 'epic-handle-table.button.delete-handle';
+    modalRef.componentInstance.brandColor = 'danger';
+    modalRef.componentInstance.confirmIcon = 'fas fa-trash';
+
+    this.subs.push(modalRef.componentInstance.response.pipe(take(1)).subscribe((confirm: boolean) => {
+      if (confirm) {
+        this.deleteHandle();
+      }
+    }));
+  }
+
   deleteHandle() {
     if (isEmpty(this.selectedHandle)) {
       return;
@@ -280,15 +303,8 @@ export class EpicHandleTableComponent implements OnInit, OnDestroy {
     ).subscribe(handlesRD => {
       const handles = handlesRD?.payload?.page || [];
 
-      let handle = null;
-      if (raw.includes('/')) {
-        handle = handles.find(h => h.id === raw);
-      } else {
-        handle = handles.find(h => {
-          const parts = h.id.split('/');
-          return parts[1] === raw;
-        });
-      }
+      const [prefix, suffix] = raw.includes('/') ? raw.split('/') : [this.prefix, raw];
+      const handle = handles.find(h => h.id === `${prefix}/${suffix}`);
 
       if (handle) {
         this.switchSelectedHandle(handle.id);
@@ -302,9 +318,8 @@ export class EpicHandleTableComponent implements OnInit, OnDestroy {
           },
         );
       } else {
-        const suffix = raw.includes('/') ? raw.split('/')[1] : raw;
         this.isLoading = true;
-        const findSub = this.epicHandleDataService.findByPrefixAndSuffix(this.prefix, suffix).pipe(take(1)).subscribe(handleResponse => {
+        const findSub = this.epicHandleDataService.findByPrefixAndSuffix(prefix, suffix).pipe(take(1)).subscribe(handleResponse => {
           this.isLoading = false;
           this.cdr.detectChanges();
           if (handleResponse) {
@@ -315,7 +330,7 @@ export class EpicHandleTableComponent implements OnInit, OnDestroy {
                 queryParams: {
                   id: fetchedHandle.id,
                   url: fetchedHandle.url,
-                  prefix: this.prefix,
+                  prefix: prefix,
                 },
               },
             );

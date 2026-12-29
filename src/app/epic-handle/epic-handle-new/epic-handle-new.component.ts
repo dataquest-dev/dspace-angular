@@ -15,11 +15,13 @@ import { EpicHandleDataService } from 'src/app/core/data/epic-handle-data.servic
 import { RemoteData } from 'src/app/core/data/remote-data';
 import { EpicHandle } from 'src/app/core/epicHandle/models/epic-handle.model';
 import { getFirstCompletedRemoteData } from 'src/app/core/shared/operators';
-import { isNull } from 'src/app/shared/empty.util';
 import { NotificationsService } from 'src/app/shared/notifications/notifications.service';
 
 import { BtnDisabledDirective } from '../../shared/btn-disabled.directive';
-import { getEpicHandleTableModulePath } from '../epic-handle-routing-paths';
+import {
+  EPIC_HANDLE_TABLE_EDIT_HANDLE_PATH,
+  getEpicHandleTableModulePath,
+} from '../epic-handle-routing-paths';
 
 @Component({
   imports: [
@@ -38,6 +40,7 @@ export class EpicHandleNewComponent implements OnInit {
   subSuffix: string;
   prefix: string;
   isLoading = false;
+  existingHandle: EpicHandle;
   currentPage: number;
 
   constructor(private notificationService: NotificationsService,
@@ -67,58 +70,47 @@ export class EpicHandleNewComponent implements OnInit {
 
     this.isLoading = true;
 
-    if (value.suffix) {
-      this.epicHandleService.update(this.prefix, value.suffix, value.url.trim()).pipe(getFirstCompletedRemoteData())
-        .subscribe((handleResponse) => {
-          this.isLoading = false;
-          if (isNull(handleResponse)) {
-            this.notificationService.error('', this.translateService.instant('epic-handle-table.edit-handle.notify.error'));
-            return;
-          }
+    this.existingHandle = null;
 
-          if (handleResponse.hasSucceeded) {
-            this.notificationService.success('', this.translateService.instant('epic-handle-table.edit-handle.notify.successful'));
-            this.redirectBack();
-          } else if (handleResponse.hasFailed) {
-            const errorMsg = handleResponse.errorMessage ||
-            this.translateService.instant('epic-handle-table.edit-handle.notify.error');
-            this.notificationService.error('', errorMsg);
-          }
-        }, (error: unknown) => {
-          this.isLoading = false;
-          this.notificationService.error(
-            '',
-            this.translateService.instant('epic-handle-table.edit-handle.notify.error'),
-          );
-        });
-    } else {
-      this.epicHandleService.create(
-        this.prefix,
-        value.url.trim(),
-        value.subPrefix?.trim(),
-        value.subSuffix?.trim(),
-      ).pipe(getFirstCompletedRemoteData())
-        .subscribe((handleResponse: RemoteData<EpicHandle>) => {
-          this.isLoading = false;
-          if (isNull(handleResponse)) {
-            this.notificationService.error(
-              '', this.translateService.instant('epic-handle-table.new-handle.notify.error'),
-            );
-            return;
-          }
+    const url = value.url.trim();
+    const suffix = value.suffix?.trim();
+    const response$ = suffix
+      ? this.epicHandleService.createWithSuffix(this.prefix, suffix, url)
+      : this.epicHandleService.create(this.prefix, url, value.subPrefix?.trim(), value.subSuffix?.trim());
 
-          if (handleResponse.hasSucceeded) {
-            this.notificationService.success('', this.translateService.instant('epic-handle-table.new-handle.notify.successful'));
-            this.redirectBack();
-          } else if (handleResponse.hasFailed) {
-            const errorMsg = handleResponse.errorMessage || this.translateService.instant('epic-handle-table.new-handle.notify.error');
-            this.notificationService.error('', errorMsg);
-          }
-        }, (error: unknown) => {
-          this.isLoading = false;
-          this.notificationService.error('', this.translateService.instant('epic-handle-table.new-handle.notify.error'));
-        });
-    }
+    response$.pipe(getFirstCompletedRemoteData())
+      .subscribe((handleResponse: RemoteData<EpicHandle>) => {
+        this.isLoading = false;
+        if (handleResponse?.hasSucceeded) {
+          this.notificationService.success('', this.translateService.instant('epic-handle-table.new-handle.notify.successful'));
+          this.redirectBack();
+        } else if (suffix && handleResponse?.statusCode === 422) {
+          this.showExistingHandle(suffix);
+        } else {
+          this.showError(handleResponse?.errorMessage);
+        }
+      }, () => {
+        this.isLoading = false;
+        this.showError();
+      });
+  }
+
+  /**
+   * Show the handle that has the chosen suffix, the user can go and edit it
+   */
+  private showExistingHandle(suffix: string) {
+    this.epicHandleService.findByPrefixAndSuffix(this.prefix, suffix)
+      .subscribe((handle: EpicHandle) => this.existingHandle = handle, () => this.showError());
+  }
+
+  private showError(message?: string) {
+    this.notificationService.error('', message || this.translateService.instant('epic-handle-table.new-handle.notify.error'));
+  }
+
+  editExistingHandle() {
+    this.router.navigate([getEpicHandleTableModulePath(), EPIC_HANDLE_TABLE_EDIT_HANDLE_PATH], {
+      queryParams: { id: this.existingHandle.id, url: this.existingHandle.url, prefix: this.prefix },
+    });
   }
 
   redirectBack() {

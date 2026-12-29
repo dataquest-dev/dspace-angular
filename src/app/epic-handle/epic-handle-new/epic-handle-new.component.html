@@ -26,6 +26,15 @@
         [disabled]="isSuffixDisabled">
     </div>
 
+    @if (existingHandle) {
+      <div class="alert alert-warning" role="alert">
+        {{ 'epic-handle-table.new-handle.exists' | translate: {handle: existingHandle.id} }}
+        <button type="button" class="btn btn-link p-0 align-baseline" (click)="editExistingHandle()">
+          {{ 'epic-handle-table.edit-handle' | translate }}
+        </button>
+      </div>
+    }
+
     <div class="form-group mb-3">
       <label for="subPrefix" class="form-label">
         {{ 'epic-handle-table.new-handle.form-subprefix-input-text' | translate }}
@@ -49,7 +58,7 @@
         @if (isLoading) {
           <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
         }
-        {{  hasSuffix ? ('epic-handle-table.edit-handle.form-button-submit' | translate)   : ('epic-handle-table.new-handle.form-button-submit' | translate) }}
+        {{ 'epic-handle-table.new-handle.form-button-submit' | translate }}
       </button>
       <button type="button" class="btn btn-secondary ms-2" (click)="onCancel()" [dsBtnDisabled]="isLoading">
         {{  'epic-handle-table.new-handle.form-button-cancel' | translate }}

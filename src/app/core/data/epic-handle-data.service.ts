@@ -152,6 +152,20 @@ export class EpicHandleDataService {
     );
   }
 
+  /**
+   * Create a handle with the given suffix. The server refuses it with 422 when the handle already exists.
+   */
+  createWithSuffix(prefix: string, suffix: string, url: string): Observable<RemoteData<EpicHandle>> {
+    return this.halService.getEndpoint(this.linkPath).pipe(
+      mergeMap(baseUrl => {
+        const requestId = this.requestService.generateRequestId();
+        const params = new HttpParams().set('url', url);
+        this.requestService.send(new PostRequest(requestId, `${baseUrl}/${prefix}/${suffix}?${params.toString()}`, null));
+        return this.rdbService.buildFromRequestUUID<EpicHandle>(requestId);
+      }),
+    );
+  }
+
   update(
     prefix: string,
     suffix: string,

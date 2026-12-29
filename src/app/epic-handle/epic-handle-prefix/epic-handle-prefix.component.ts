@@ -9,6 +9,9 @@ import { TranslateModule } from '@ngx-translate/core';
 
 import { EpicHandleDataService } from '../../core/data/epic-handle-data.service';
 
+// The parts of a prefix can be separated by a dot, for example 21.T11148
+const PREFIX_PATTERN = /^[a-zA-Z0-9]+(\.[a-zA-Z0-9]+)*$/;
+
 @Component({
   imports: [
     ReactiveFormsModule,
@@ -24,7 +27,7 @@ export class EpicHandlePrefixComponent {
 
   constructor(private formBuilder: UntypedFormBuilder, private router: Router, private epicHandleDataService: EpicHandleDataService) {
     this.prefixForm = this.formBuilder.group(({
-      prefix: ['', [Validators.required, Validators.pattern('^[a-zA-Z0-9]+$')]],
+      prefix: ['', [Validators.required, Validators.pattern(PREFIX_PATTERN)]],
     }));
   }
 
@@ -34,7 +37,7 @@ export class EpicHandlePrefixComponent {
     }
 
     const trimmedPrefix = (data.prefix || '').trim();
-    const isValidTrimmed = /^[a-zA-Z0-9]+$/.test(trimmedPrefix);
+    const isValidTrimmed = PREFIX_PATTERN.test(trimmedPrefix);
 
     if (isValidTrimmed) {
       this.router.navigate(['/epic-handle-table'], { queryParams: { prefix: trimmedPrefix } });
