@@ -5,15 +5,17 @@ rest:
   port: 8080
   nameSpace: /server
 
-# Keep more server-rendered pages in memory (the defaults are 1000 for bots and 0 for anonymous users).
-# Each UI process has its own cache. One item page takes 1.5 to 2 MB of memory.
+# Pages rendered by the server that are kept in memory (the defaults are 1000 for bots and 0 for anonymous users).
+# Each UI process has its own cache. One item page takes 1.5 to 2 MB of memory, so a bigger cache
+# needs a bigger memory limit of the process in docker/dspace-ui.json.
+# With allowStale: true, the page rendered after a stale copy is not saved and the next visitor waits again.
 cache:
   serverSide:
     botCache:
-      max: 2000
+      max: 300
+      allowStale: false
     anonymousCache:
-      max: 200
-      # With true, the page rendered after a stale copy is not saved and the next visitor waits again
+      max: 100
       allowStale: false
 
 # This list replaces the default one, which has 32 active languages
