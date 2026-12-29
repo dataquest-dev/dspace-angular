@@ -671,7 +671,8 @@ export class ItemEditBitstreamBundleComponent implements OnInit, OnDestroy {
 
     this.checksums.set(entry.id, null);
     this.subscriptions.push(
-      this.bitstreamChecksumDataService.findByHref(href).pipe(
+      // Not from the cache, it would give the same error again
+      this.bitstreamChecksumDataService.findByHref(href, false).pipe(
         getFirstCompletedRemoteData(),
       ).subscribe((response: RemoteData<BitstreamChecksum>) => {
         if (response.hasSucceeded) {

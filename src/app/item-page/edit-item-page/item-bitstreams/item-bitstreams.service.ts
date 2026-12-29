@@ -271,15 +271,7 @@ export class ItemBitstreamsService {
     const originalPosition = selected.currentPosition;
     if (originalPosition > 0) {
       const newPosition = originalPosition - 1;
-
-      const onMoved = () => {
-        this.announceMove(selected.bitstream.name, newPosition);
-        if (this.getSelectedBitstream()?.bitstream === selected.bitstream) {
-          this.updateSelectionAction({ action: 'Moved', selectedEntry: { ...selected, currentPosition: newPosition } });
-        }
-      };
-
-      this.performBitstreamMoveRequest(selected.bundle, originalPosition, newPosition, onMoved);
+      this.performBitstreamMoveRequest(selected.bundle, originalPosition, newPosition, () => this.onMoved(selected, newPosition));
     }
   }
 
@@ -297,15 +289,22 @@ export class ItemBitstreamsService {
     const originalPosition = selected.currentPosition;
     if (originalPosition < selected.bundleSize - 1) {
       const newPosition = originalPosition + 1;
+      this.performBitstreamMoveRequest(selected.bundle, originalPosition, newPosition, () => this.onMoved(selected, newPosition));
+    }
+  }
 
-      const onMoved = () => {
-        this.announceMove(selected.bitstream.name, newPosition);
-        if (this.getSelectedBitstream()?.bitstream === selected.bitstream) {
-          this.updateSelectionAction({ action: 'Moved', selectedEntry: { ...selected, currentPosition: newPosition } });
-        }
-      };
-
-      this.performBitstreamMoveRequest(selected.bundle, originalPosition, newPosition, onMoved);
+  /**
+   * Updates the position of the selected bitstream after the server has moved it. When the selection was cleared in the
+   * meantime, only a notification is shown.
+   * @param selected    The bitstream which was selected when the move started
+   * @param newPosition The position the bitstream has now
+   */
+  private onMoved(selected: SelectedBitstreamTableEntry, newPosition: number) {
+    this.announceMove(selected.bitstream.name, newPosition);
+    if (this.getSelectedBitstream()?.bitstream === selected.bitstream) {
+      this.updateSelectionAction({ action: 'Moved', selectedEntry: { ...selected, currentPosition: newPosition } });
+    } else {
+      this.displaySuccessNotification(MOVE_KEY);
     }
   }
 
