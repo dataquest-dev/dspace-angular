@@ -38,7 +38,9 @@ export const legacyBitstreamURLRedirectGuard: CanActivateFn = (
   const prefix = route.params.prefix;
   const suffix = route.params.suffix;
   const filename = route.params.filename;
-  const sequenceId = route.params.sequence_id ?? route.queryParams.sequence ?? route.queryParams.sequenceId;
+  const sequence = route.params.sequence_id ?? route.queryParams.sequence ?? route.queryParams.sequenceId;
+  // The server refuses anything that is not a number, the file can still be found by its name
+  const sequenceId = /^\d+$/.test(sequence) ? sequence : undefined;
   return bitstreamDataService.findByItemHandle(
     `${prefix}/${suffix}`,
     sequenceId,
