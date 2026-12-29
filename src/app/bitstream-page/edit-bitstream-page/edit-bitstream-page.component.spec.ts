@@ -44,6 +44,7 @@ import { MetadataValueFilter } from '../../core/shared/metadata.models';
 import { getEntityEditRoute } from '../../item-page/item-page-routing-paths';
 import { hasValue } from '../../shared/empty.util';
 import { getMockRequestService } from '../../shared/mocks/request.service.mock';
+import { getMockThemeService } from '../../shared/mocks/theme-service.mock';
 import {
   INotification,
   Notification,
@@ -57,6 +58,7 @@ import {
   createSuccessfulRemoteDataObject$,
 } from '../../shared/remote-data.utils';
 import { createPaginatedList } from '../../shared/testing/utils.test';
+import { ThemeService } from '../../shared/theme-support/theme.service';
 import { FileSizePipe } from '../../shared/utils/file-size-pipe';
 import { VarDirective } from '../../shared/utils/var.directive';
 import { EditBitstreamPageComponent } from './edit-bitstream-page.component';
@@ -249,6 +251,7 @@ describe('EditBitstreamPageComponent', () => {
           { provide: BitstreamFormatDataService, useValue: bitstreamFormatService },
           { provide: PrimaryBitstreamService, useValue: primaryBitstreamService },
           { provide: RequestService, useValue: requestService },
+          { provide: ThemeService, useValue: getMockThemeService() },
           ChangeDetectorRef,
         ],
         schemas: [NO_ERRORS_SCHEMA],
