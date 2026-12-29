@@ -9,7 +9,10 @@ import {
   NgbTooltipModule,
 } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import {
+  BehaviorSubject,
+  of,
+} from 'rxjs';
 
 import { RemoteDataBuildService } from '../../core/cache/builders/remote-data-build.service';
 import { ConfigurationDataService } from '../../core/data/configuration-data.service';
@@ -90,7 +93,8 @@ describe('ClarinRefCitationComponent', () => {
 
   describe('when the server does not return the citation', () => {
     beforeEach(async () => {
-      rdbService.buildFromRequestUUID.and.returnValue(of(createFailedRemoteDataObject('Internal Server Error', 500)));
+      // the answer stays open like in the app, so a wait for a success never ends
+      rdbService.buildFromRequestUUID.and.returnValue(new BehaviorSubject(createFailedRemoteDataObject('Internal Server Error', 500)));
       await showCitation();
     });
 
