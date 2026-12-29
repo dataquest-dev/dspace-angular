@@ -1,6 +1,7 @@
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { APP_BASE_HREF } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   Component,
   NO_ERRORS_SCHEMA,
   ViewContainerRef,
@@ -444,30 +445,32 @@ describe('ItemEditBitstreamBundleComponent', () => {
   });
 });
 
-describe('ItemEditBitstreamBundleComponent with two bundles on one page', () => {
-  @Component({
-    template: `
-      @for (bundle of bundles; track bundle.id) {
-        <ds-item-edit-bitstream-bundle [item]="item" [bundle]="bundle" [columnSizes]="columnSizes"></ds-item-edit-bitstream-bundle>
-      }`,
-    imports: [
-      ItemEditBitstreamBundleComponent,
-    ],
-  })
-  class TwoBundlesHostComponent {
-    item = Object.assign(new Item(), { id: 'item-1', uuid: 'item-1' });
-    columnSizes = getItemBitstreamsServiceStub().getColumnSizes();
-    bundles = ['ORIGINAL', 'LICENSE'].map((name: string) => Object.assign(new Bundle(), {
-      id: name,
-      uuid: name,
-      metadata: { 'dc.title': [{ value: name }] },
-      _links: { self: { href: `${name}-selflink` } },
-    }));
-  }
+/** Draws again only after an event or a call of markForCheck, like the edit item page */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @for (bundle of bundles; track bundle.id) {
+      <ds-item-edit-bitstream-bundle [item]="item" [bundle]="bundle" [columnSizes]="columnSizes"></ds-item-edit-bitstream-bundle>
+    }`,
+  imports: [
+    ItemEditBitstreamBundleComponent,
+  ],
+})
+class BundlesHostComponent {
+  item = Object.assign(new Item(), { id: 'item-1', uuid: 'item-1' });
+  columnSizes = getItemBitstreamsServiceStub().getColumnSizes();
+  bundles = ['ORIGINAL', 'LICENSE'].map((name: string) => Object.assign(new Bundle(), {
+    id: name,
+    uuid: name,
+    metadata: { 'dc.title': [{ value: name }] },
+    _links: { self: { href: `${name}-selflink` } },
+  }));
+}
 
+describe('ItemEditBitstreamBundleComponent with two bundles on one page', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot(), RouterModule.forRoot([]), TwoBundlesHostComponent],
+      imports: [TranslateModule.forRoot(), RouterModule.forRoot([]), BundlesHostComponent],
       providers: [
         {
           provide: BundleDataService, useValue: jasmine.createSpyObj('bundleService', {
@@ -495,7 +498,7 @@ describe('ItemEditBitstreamBundleComponent with two bundles on one page', () => 
   });
 
   it('should not repeat the pagination control ids of the other bundle', () => {
-    const fixture = TestBed.createComponent(TwoBundlesHostComponent);
+    const fixture = TestBed.createComponent(BundlesHostComponent);
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
 
@@ -511,11 +514,11 @@ describe('ItemEditBitstreamBundleComponent with two bundles on one page', () => 
 });
 
 describe('ItemEditBitstreamBundleComponent with two files', () => {
-  let fixture: ComponentFixture<ItemEditBitstreamBundleComponent>;
+  let fixture: ComponentFixture<BundlesHostComponent>;
   let itemBitstreamsService: ItemBitstreamsServiceStub;
   let checksum$: Subject<RemoteData<BitstreamChecksum>>;
 
-  const rows = (): HTMLElement[] => Array.from(fixture.nativeElement.parentElement.querySelectorAll('.bitstream-row'));
+  const rows = (): HTMLElement[] => Array.from(fixture.nativeElement.querySelectorAll('.bitstream-row'));
   const checksumCell = (row: HTMLElement): Element => row.querySelector('td:last-child div.ps-1 + .d-flex');
   const computeChecksum = (row: HTMLElement) => {
     checksumCell(row).querySelector<HTMLElement>('a.btn').click();
@@ -540,7 +543,7 @@ describe('ItemEditBitstreamBundleComponent with two files', () => {
     })));
 
     await TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot(), RouterModule.forRoot([]), ItemEditBitstreamBundleComponent],
+      imports: [TranslateModule.forRoot(), RouterModule.forRoot([]), BundlesHostComponent],
       providers: [
         { provide: APP_BASE_HREF, useValue: '/repository/' },
         {
@@ -571,10 +574,8 @@ describe('ItemEditBitstreamBundleComponent with two files', () => {
       })
       .compileComponents();
 
-    fixture = TestBed.createComponent(ItemEditBitstreamBundleComponent);
-    fixture.componentInstance.item = Object.assign(new Item(), { id: 'item-1', uuid: 'item-1' });
-    fixture.componentInstance.bundle = Object.assign(new Bundle(), { id: 'ORIGINAL', _links: { self: { href: 'ORIGINAL-selflink' } } });
-    fixture.componentInstance.columnSizes = itemBitstreamsService.getColumnSizes();
+    fixture = TestBed.createComponent(BundlesHostComponent);
+    fixture.componentInstance.bundles.pop();
     fixture.detectChanges();
   });
 
