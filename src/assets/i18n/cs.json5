@@ -11537,6 +11537,9 @@
   // "access-control-bitstreams-selected": "bitstreams selected",
   "access-control-bitstreams-selected": "vybrané soubory",
 
+  // "access-control-bitstreams-none-selected": "Select at least one bitstream, or update all of them.",
+  "access-control-bitstreams-none-selected": "Vyberte alespoň jeden soubor, nebo aktualizujte všechny.",
+
   // "access-control-bitstreams-select": "Select bitstreams",
   "access-control-bitstreams-select": "Vybrat soubory",
 
