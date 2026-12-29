@@ -155,8 +155,10 @@ describe('EpicHandleDataService', () => {
     });
 
     it('should stay whole when a handle is loaded', () => {
-      service.findByPrefixAndSuffix(mockPrefix, suffix).subscribe();
+      let handle: EpicHandle;
+      service.findByPrefixAndSuffix(mockPrefix, suffix).subscribe((result) => handle = result);
       httpMock.expectOne(href).flush({ id: `${mockPrefix}/${suffix}`, url: 'http://example.com' });
+      expect(handle.id).toBe(`${mockPrefix}/${suffix}`);
     });
   });
 

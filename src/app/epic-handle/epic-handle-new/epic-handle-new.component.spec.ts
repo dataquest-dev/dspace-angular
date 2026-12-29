@@ -518,9 +518,10 @@ describe('EpicNewHandlePageComponent', () => {
       );
     });
 
-    it('should hide the existing handle when the user changes the suffix', () => {
+    it('should hide the existing handle when the user changes the suffix', async () => {
       component.existingHandle = { id: '11148/MY-SUFFIX' } as any;
       fixture.detectChanges();
+      await fixture.whenStable();
 
       const input = fixture.nativeElement.querySelector('#suffix');
       input.value = 'OTHER';
