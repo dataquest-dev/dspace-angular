@@ -1,6 +1,7 @@
 import { AsyncPipe } from '@angular/common';
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import { GrantRequestCopyComponent as BaseComponent } from 'src/app/request-copy/grant-request-copy/grant-request-copy.component';
 
@@ -17,6 +18,7 @@ import { VarDirective } from '../../../../../app/shared/utils/var.directive';
   imports: [
     AsyncPipe,
     FormsModule,
+    RouterLink,
     ThemedEmailRequestCopyComponent,
     ThemedLoadingComponent,
     TranslatePipe,

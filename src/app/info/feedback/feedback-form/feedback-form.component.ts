@@ -56,7 +56,7 @@ export class FeedbackFormComponent implements OnInit {
    * Form builder created used from the feedback from
    */
   feedbackForm = this.fb.group({
-    email: ['', [Validators.required, Validators.pattern('^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,4}$')]],
+    email: ['', [Validators.required, Validators.email, Validators.pattern('^[^@]+@.+\\..+$')]],
     message: ['', Validators.required],
     page: [''],
   });

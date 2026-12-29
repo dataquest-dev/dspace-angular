@@ -39,6 +39,11 @@ describe('EmailRequestCopyComponent', () => {
     fixture.detectChanges();
   });
 
+  it('should open without access periods, a denied request has none', () => {
+    fixture = TestBed.createComponent(EmailRequestCopyComponent);
+    expect(() => fixture.detectChanges()).not.toThrow();
+  });
+
   it('return should navigate to the previous page', () => {
     component.return();
     expect(location.back).toHaveBeenCalled();

@@ -82,6 +82,19 @@ describe('FeedbackFormComponent', () => {
     expect(component.feedbackForm.controls.email.value).toEqual('test@test.com');
   });
 
+  [
+    { email: 'Jan.Novak@example.com', valid: true },
+    { email: 'name@example.museum', valid: true },
+    { email: 'o\'brien@example.com', valid: true },
+    { email: 'name@example', valid: false },
+    { email: 'jan novak@example.com', valid: false },
+  ].forEach(({ email, valid }) => {
+    it(`should ${valid ? 'accept' : 'refuse'} the e-mail ${email}`, () => {
+      component.feedbackForm.patchValue({ email });
+      expect(component.feedbackForm.controls.email.valid).toBe(valid);
+    });
+  });
+
   it('should have disabled button', () => {
     expect(de.query(By.css('button')).nativeElement.getAttribute('aria-disabled')).toBe('true');
     expect(de.query(By.css('button')).nativeElement.classList.contains('disabled')).toBeTrue();

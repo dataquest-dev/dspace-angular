@@ -17,7 +17,7 @@
             @if (feedbackForm.controls.email.errors?.required) {
               <ds-error message="{{'info.feedback.error.email.required' | translate}}"></ds-error>
             }
-            @if (feedbackForm.controls.email.errors?.pattern) {
+            @if (feedbackForm.controls.email.errors?.email || feedbackForm.controls.email.errors?.pattern) {
               <ds-error message="{{'info.feedback.error.email.required' | translate}}"></ds-error>
             }
           </div>
