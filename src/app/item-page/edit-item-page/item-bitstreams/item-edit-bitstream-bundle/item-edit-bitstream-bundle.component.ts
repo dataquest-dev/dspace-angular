@@ -5,6 +5,7 @@ import {
 } from '@angular/cdk/drag-drop';
 import { CommonModule } from '@angular/common';
 import {
+  ChangeDetectorRef,
   Component,
   Input,
   OnDestroy,
@@ -229,6 +230,7 @@ export class ItemEditBitstreamBundleComponent implements OnInit, OnDestroy {
     protected requestService: RequestService,
     protected itemBitstreamsService: ItemBitstreamsService,
     protected bitstreamChecksumDataService: BitstreamChecksumDataService,
+    protected changeDetectorRef: ChangeDetectorRef,
   ) {
   }
 
@@ -681,6 +683,8 @@ export class ItemEditBitstreamBundleComponent implements OnInit, OnDestroy {
           this.checksums.delete(entry.id);
           this.itemBitstreamsService.displayFailedResponseNotifications('item.edit.bitstreams.notifications.checksum', [response]);
         }
+        // The edit item page is OnPush
+        this.changeDetectorRef.markForCheck();
       }),
     );
   }
