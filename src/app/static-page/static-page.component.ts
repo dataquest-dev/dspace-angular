@@ -1,9 +1,15 @@
-import { CommonModule } from '@angular/common';
+import {
+  CommonModule,
+  isPlatformServer,
+} from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
   Inject,
+  makeStateKey,
   OnInit,
+  PLATFORM_ID,
+  TransferState,
 } from '@angular/core';
 import {
   Router,
@@ -28,6 +34,11 @@ import { HtmlContentService } from '../shared/html-content.service';
 import { ThemedLoadingComponent } from '../shared/loading/themed-loading.component';
 import { ClarinSafeHtmlPipe } from '../shared/utils/clarin-safehtml.pipe';
 import { STATIC_PAGE_PATH } from './static-page-routing-paths';
+
+/**
+ * The content that the server hands over to the browser
+ */
+const STATIC_PAGE_HTML_KEY = makeStateKey<string>('static-page-html');
 
 /**
  * Component which load and show static files from the `static-files` folder.
@@ -55,9 +66,20 @@ export class StaticPageComponent implements OnInit {
               private responseService: ServerResponseService,
               private changeDetector: ChangeDetectorRef,
               private configurationService: ConfigurationDataService,
+              private transferState: TransferState,
+              @Inject(PLATFORM_ID) private platformId: object,
               @Inject(APP_CONFIG) protected appConfig?: AppConfig) { }
 
   async ngOnInit(): Promise<void> {
+    // The page from the server is already on the screen, so do not load it again and do not show the loading animation
+    const serverHtml = this.transferState.get(STATIC_PAGE_HTML_KEY, null);
+    if (serverHtml !== null) {
+      this.transferState.remove(STATIC_PAGE_HTML_KEY);
+      this.htmlContent.next(serverHtml);
+      this.contentState = 'found';
+      return;
+    }
+
     try {
       this.contentState = 'loading';
       this.htmlContent.next('');
@@ -74,6 +96,9 @@ export class StaticPageComponent implements OnInit {
 
         this.htmlContent.next(htmlContent);
         this.contentState = 'found';
+        if (isPlatformServer(this.platformId)) {
+          this.transferState.set(STATIC_PAGE_HTML_KEY, htmlContent);
+        }
         this.changeDetector.detectChanges();
         return;
       }

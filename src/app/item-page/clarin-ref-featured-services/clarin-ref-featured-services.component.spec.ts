@@ -86,10 +86,7 @@ describe('ClarinRefFeaturedServicesComponent', () => {
       ],
       providers: [
         { provide: RequestService, useValue: { generateRequestId: () => 'req-1', send } },
-        { provide: RemoteDataBuildService, useValue: {
-          buildFromHref: () => createSuccessfulRemoteDataObject$(FEATURED_SERVICES),
-          buildFromRequestUUID: () => createSuccessfulRemoteDataObject$(FEATURED_SERVICES),
-        } },
+        { provide: RemoteDataBuildService, useValue: { buildFromHref: () => createSuccessfulRemoteDataObject$(FEATURED_SERVICES) } },
         { provide: HALEndpointService, useValue: { getRootHref: () => 'https://example.org/server/api' } },
         { provide: HardRedirectService, useValue: {} },
       ],

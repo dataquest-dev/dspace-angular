@@ -76,14 +76,13 @@ export class ClarinRefFeaturedServicesComponent implements OnInit {
    * Get the Featured Services for this Item based on the Item metadata and the DSpace configuration.
    */
   loadFeaturedServices() {
-    const requestId = this.requestService.generateRequestId();
-    const getRequest = new GetRequest(requestId, this.halService.getRootHref() + '/core/refbox/services?id=' +
-      this.item.id);
-    // Call get request
-    this.requestService.send(getRequest);
+    const href = this.halService.getRootHref() + '/core/refbox/services?id=' + this.item.id;
+    // Use the response that the server has already loaded. With a new request the buttons
+    // disappear until the answer comes, and the page moves.
+    this.requestService.send(new GetRequest(this.requestService.generateRequestId(), href), true);
 
     // Process the response
-    this.rdbService.buildFromRequestUUID(requestId)
+    this.rdbService.buildFromHref(href)
       .pipe(getFirstSucceededRemoteDataPayload())
       .subscribe(res => {
         // Parse the ClarinFeatureService objects from the `res.content`
