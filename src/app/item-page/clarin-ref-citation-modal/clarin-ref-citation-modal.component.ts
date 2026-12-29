@@ -35,6 +35,12 @@ export class ClarinRefCitationModalComponent implements AfterViewInit {
   citationText = '';
 
   /**
+   * Whether the server did not return the citation
+   */
+  @Input()
+  citationFailed = false;
+
+  /**
    * The name of the showed Item
    */
   @Input()

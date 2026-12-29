@@ -564,6 +564,13 @@ describe('ItemComponent', () => {
         expect(val).toBeTrue();
       });
     });
+    it('should show back button for a community', () => {
+      spyOn(mockRouteService, 'getPreviousUrl').and.returnValue(of('/communities/0cc'));
+      comp.ngOnInit();
+      comp.showBackButton$.subscribe((val) => {
+        expect(val).toBeTrue();
+      });
+    });
     it('should show back button for recent submissions', () => {
       spyOn(mockRouteService, 'getPreviousUrl').and.returnValue(of(recentSubmissionsUrl));
       comp.ngOnInit();

@@ -84,4 +84,15 @@ describe('ClarinIdentifierItemFieldComponent', () => {
     button.click();
     expect(copy).toHaveBeenCalledWith(DOI_VALUE);
   });
+
+  it('should say that the identifier is copied only after a click', async () => {
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const button: HTMLElement = fixture.nativeElement.querySelector('button');
+    button.dispatchEvent(new Event('mouseenter'));
+    expect(component.copyButtonRef.isOpen()).toBeFalse();
+    button.click();
+    expect(component.copyButtonRef.isOpen()).toBeTrue();
+  });
 });

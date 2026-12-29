@@ -9,7 +9,6 @@ import {
 import {
   NgbModal,
   NgbTooltip,
-  NgbTooltipConfig,
   NgbTooltipModule,
 } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
@@ -21,7 +20,8 @@ import { GetRequest } from '../../core/data/request.models';
 import { RequestService } from '../../core/data/request.service';
 import { HALEndpointService } from '../../core/shared/hal-endpoint.service';
 import { Item } from '../../core/shared/item.model';
-import { getFirstSucceededRemoteData } from '../../core/shared/operators';
+import { getFirstCompletedRemoteData } from '../../core/shared/operators';
+import { BtnDisabledDirective } from '../../shared/btn-disabled.directive';
 import { ClarinRefCitationModalComponent } from '../clarin-ref-citation-modal/clarin-ref-citation-modal.component';
 
 
@@ -33,6 +33,7 @@ import { ClarinRefCitationModalComponent } from '../clarin-ref-citation-modal/cl
 @Component({
   imports: [
     AsyncPipe,
+    BtnDisabledDirective,
     ClarinRefCitationModalComponent,
     NgbTooltipModule,
     TranslateModule,
@@ -61,6 +62,7 @@ export class ClarinRefCitationComponent implements OnInit {
   /**
    * The content of the reference box, which will be displayed in the tooltip.
    * This content is fetched from the RefBox Controller and sanitized by Angular when rendered.
+   * It is empty when the server does not return the citation.
    */
   refboxContent: BehaviorSubject<string> = new BehaviorSubject<string>(null);
 
@@ -69,20 +71,12 @@ export class ClarinRefCitationComponent implements OnInit {
    */
   refboxCopyContent = '';
 
-  /**
-   * The text to be displayed when the ref box content is empty or cannot be fetched.
-   */
-  EMPTY_CONTENT = 'Cannot fetch the ref box content';
-
   constructor(private configurationService: ConfigurationDataService,
               private clipboard: Clipboard,
-              public config: NgbTooltipConfig,
               private modalService: NgbModal,
               private requestService: RequestService,
               protected rdbService: RemoteDataBuildService,
               protected halService: HALEndpointService) {
-    // Configure the tooltip to show on click - `Copied` message
-    config.triggers = 'click';
   }
 
   ngOnInit(): void {
@@ -92,8 +86,7 @@ export class ClarinRefCitationComponent implements OnInit {
         this.refboxContent.next(content);
       }).catch((error) => {
         console.error('Failed to fetch refbox content:', error);
-        this.refboxCopyContent = this.EMPTY_CONTENT;
-        this.refboxContent.next(this.EMPTY_CONTENT);
+        this.refboxContent.next('');
       });
     this.itemNameText = this.item?.firstMetadataValue('dc.title');
   }
@@ -103,13 +96,12 @@ export class ClarinRefCitationComponent implements OnInit {
    * Remove the html tags from the text and copy only the plain text.
    */
   copyText() {
-    let plainText = this.EMPTY_CONTENT;
-    if (this.refboxCopyContent) {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(this.refboxCopyContent, 'text/html');
-      plainText = doc.body.textContent || '';
+    // The disabled button does not stop every click
+    if (!this.refboxCopyContent) {
+      return;
     }
-    this.clipboard.copy(plainText);
+    const doc = new DOMParser().parseFromString(this.refboxCopyContent, 'text/html');
+    this.clipboard.copy(doc.body.textContent || '');
     setTimeout(() => {
       this.tooltipRef.close();
     }, 700);
@@ -128,10 +120,10 @@ export class ClarinRefCitationComponent implements OnInit {
 
     try {
       const res: any = await this.rdbService.buildFromRequestUUID(requestId)
-        .pipe(getFirstSucceededRemoteData()).toPromise();
-      return res?.payload?.displayText || this.EMPTY_CONTENT;
+        .pipe(getFirstCompletedRemoteData()).toPromise();
+      return res?.payload?.displayText || '';
     } catch (error) {
-      return this.EMPTY_CONTENT;
+      return '';
     }
   }
 
@@ -155,6 +147,7 @@ export class ClarinRefCitationComponent implements OnInit {
       .then(res => {
         citationText = res.payload?.metadata || ''; // Fallback to empty string if metadata is undefined
         modal.componentInstance.citationText = citationText; // Set citationText after fetching
+        modal.componentInstance.citationFailed = !citationText;
       });
 
     // Ensure the modal content is selected after rendering
@@ -175,6 +168,6 @@ export class ClarinRefCitationComponent implements OnInit {
 
     // Process and return the response
     return this.rdbService.buildFromRequestUUID(requestId)
-      .pipe(getFirstSucceededRemoteData()).toPromise();
+      .pipe(getFirstCompletedRemoteData()).toPromise();
   }
 }

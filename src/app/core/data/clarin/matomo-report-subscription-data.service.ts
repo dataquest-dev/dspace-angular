@@ -33,14 +33,14 @@ export class MatomoReportSubscriptionDataService extends IdentifiableDataService
   }
 
   /**
-   * Get subscription status for an item
+   * Get subscription status for an item, always from the server because subscribe and unsubscribe change it
    */
   getSubscriptionStatus(itemId: string): Observable<RemoteData<MatomoReportSubscription>> {
     const endpoint$ = this.halService.getEndpoint(this.linkPath).pipe(
       map(endpoint => `${endpoint}/item/${itemId}`),
     );
 
-    return this.findByHref(endpoint$);
+    return this.findByHref(endpoint$, false);
   }
 
   /**

@@ -107,16 +107,16 @@ export class ViewsDownloadsStatisticsService {
       const months = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
       return months.map((m) => ({
         period: m,
-        views: response.response.views.total[year][m]?.nb_hits || 0,
-        downloads: response.response.downloads.total[year][m]?.nb_hits || 0,
+        views: response.response.views.total[year]?.[m]?.nb_hits || 0,
+        downloads: response.response.downloads.total[year]?.[m]?.nb_hits || 0,
       })).sort((a, b) => Number(a.period) - Number(b.period));
     }
 
     const days = [...Array(new Date(Number(year), Number(month), 0).getDate()).keys()].map((x) => ((x + 1) + ''));
     return days.map((d) => ({
       period: d,
-      views: response.response.views.total[year][month][d]?.nb_hits || 0,
-      downloads: response.response.downloads.total[year][month][d]?.nb_hits || 0,
+      views: response.response.views.total[year]?.[month]?.[d]?.nb_hits || 0,
+      downloads: response.response.downloads.total[year]?.[month]?.[d]?.nb_hits || 0,
     })).sort((a, b) => Number(a.period) - Number(b.period));
   }
 

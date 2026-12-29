@@ -5905,6 +5905,9 @@
   // "item.refbox.citation.copy.button": "Copy citation",
   "item.refbox.citation.copy.button": "Kopírovat citaci",
 
+  // "item.refbox.citation.error": "The citation could not be loaded. Please try again later.",
+  "item.refbox.citation.error": "Citaci se nepodařilo načíst. Zkuste to prosím později.",
+
   // "item.page.identifier.copy.button": "Copy identifier",
   "item.page.identifier.copy.button": "Kopírovat identifikátor",
 
