@@ -199,6 +199,6 @@ export class StaticPageComponent implements OnInit {
     }
 
     // If the url is too long take just the first string after `/static` prefix.
-    return urlInList[1]?.split('#')?.[0];
+    return urlInList[1].split(/[?#]/)[0];
   }
 }

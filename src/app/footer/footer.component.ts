@@ -4,6 +4,7 @@ import {
   OnInit,
   Optional,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 
 import {
@@ -21,6 +22,7 @@ import { OrejimeService } from '../shared/cookies/orejime.service';
   styleUrls: ['footer.component.scss'],
   templateUrl: 'footer.component.html',
   imports: [
+    RouterLink,
     TranslateModule,
   ],
 })

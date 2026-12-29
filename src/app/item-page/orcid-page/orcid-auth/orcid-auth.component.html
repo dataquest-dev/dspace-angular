@@ -35,7 +35,7 @@
                   <ds-alert [type]="AlertType.Warning" data-test="missingOrcidAuthorizations">
                     {{'person.page.orcid.missing-authorizations-message' | translate}}
                     <ul>
-                      @for (auth of (profileAuthorizationScopes$ | async); track auth) {
+                      @for (auth of (missingAuthorizationScopes | async); track auth) {
                         <li data-test="missingOrcidAuthorization">
                           {{getAuthorizationDescription(auth) | translate }}
                         </li>

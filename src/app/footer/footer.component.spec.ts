@@ -4,6 +4,7 @@ import {
   TestBed,
   waitForAsync,
 } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 
 import {
@@ -29,6 +30,7 @@ describe('Footer component', () => {
       ],
       providers: [
         FooterComponent,
+        provideRouter([]),
         { provide: APP_CONFIG, useValue: appConfig },
         { provide: OrejimeService, useValue: cookies },
       ],
@@ -50,6 +52,11 @@ describe('Footer component', () => {
     fixture.detectChanges();
     const lindatFooter = fixture.nativeElement.querySelector('.lindat-common-footer');
     expect(lindatFooter).toBeTruthy();
+  });
+
+  it('should link to the accessibility settings', () => {
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#about-website a[href="/info/accessibility"]')).toBeTruthy();
   });
 
   it('should open the cookie settings', () => {

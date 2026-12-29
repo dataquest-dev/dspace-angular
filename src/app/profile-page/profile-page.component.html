@@ -37,6 +37,13 @@
       </div>
 
       <div class="card mb-4">
+        <div class="card-header">{{'subscriptions.title' | translate}}</div>
+        <div class="card-body">
+          <a [routerLink]="'/subscriptions'">{{'nav.subscriptions' | translate}}</a>
+        </div>
+      </div>
+
+      <div class="card mb-4">
         <div class="card-header">{{'profile.card.accessibility.header' | translate}}</div>
         <div class="card-body">
           <ds-alert class="mb-4" [type]="'alert-info'">{{'profile.card.accessibility.content' | translate}}</ds-alert>

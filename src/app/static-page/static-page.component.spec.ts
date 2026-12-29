@@ -142,6 +142,15 @@ describe('StaticPageComponent', () => {
     expect(htmlContentService.getHmtlContentByPathAndLocale).toHaveBeenCalledWith('license-ud-1.0.html');
   });
 
+  ['/static/about?utm_source=x', '/static/about?utm_source=a/b#top', '/static/about#top?', '/static/about'].forEach((url) => {
+    it(`should load the file about for ${url}`, async () => {
+      const { component, htmlContentService } = await setupTest('<div>TEST MESSAGE</div>', undefined, undefined, url);
+      await component.ngOnInit();
+
+      expect(htmlContentService.getHmtlContentByPathAndLocale).toHaveBeenCalledWith('about');
+    });
+  });
+
   it('should rewrite OAI link with rest.baseUrl', async () => {
     const oaiHtml = '<a href="/server/oai/request?verb=ListSets">OAI</a>';
     const { fixture, component } = await setupTest(oaiHtml, 'https://api.example.org/server');

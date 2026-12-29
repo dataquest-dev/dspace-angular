@@ -373,6 +373,16 @@ describe('accessibilitySettingsService', () => {
       expect(cookieService.set).not.toHaveBeenCalled();
     }));
 
+    it('should fail to store settings in the cookie when the user has not answered the cookie banner', () => {
+      orejimeService.getSavedPreferences.and.returnValue(of(undefined));
+      let result: string;
+
+      service.setSettingsInCookie({ ['liveRegionTimeOut']: '500' }).subscribe({ next: value => result = value, error: () => result = 'error' });
+
+      expect(result).toEqual('failed');
+      expect(cookieService.set).not.toHaveBeenCalled();
+    });
+
     it('should store the settings in a cookie', fakeAsync(() => {
       service.setSettingsInCookie({ ['liveRegionTimeOut']: '500' }).subscribe(value => {
         expect(value).toEqual('cookie');
