@@ -70,6 +70,7 @@ import { SubmissionService } from './submission.service';
 describe('Changes of a file and of the collection while the submission is being saved', () => {
 
   const submissionId = mockSubmissionId;
+  const nextSubmissionId = '827';
   const files = ['first', 'second', 'third'].map((uuid) => ({ uuid, metadata: {} }));
   const newCollection = { id: 'new-collection', name: 'New collection' };
   const form = new JsonPatchOperationPathCombiner('sections', 'traditionalpageone');
@@ -102,7 +103,12 @@ describe('Changes of a file and of the collection while the submission is being 
         }, {
           ...storeModuleConfig,
           initialState: {
-            submission: { objects: { [submissionId]: { ...submission, sections: { ...submission.sections, upload: { ...submission.sections.upload, sectionType: SectionsType.Upload, data: { files } } } } } },
+            submission: {
+              objects: {
+                [submissionId]: { ...submission, sections: { ...submission.sections, upload: { ...submission.sections.upload, sectionType: SectionsType.Upload, data: { files } } } },
+                [nextSubmissionId]: submission,
+              },
+            },
           } as any,
         }),
         EffectsModule.forRoot([JsonPatchOperationsEffects, SubmissionObjectEffects]),
@@ -432,6 +438,15 @@ describe('Changes of a file and of the collection while the submission is being 
         refuse(0);
         expect(deposit).not.toHaveBeenCalled();
       });
+    });
+
+    it('should still deposit another submission that is opened in the meantime', () => {
+      const deposit = spyOn(TestBed.inject(SubmissionService), 'depositSubmission').and.returnValue(new Subject<any>());
+      deleteFile(0);
+      store.dispatch(new SaveAndDepositSubmissionAction(nextSubmissionId));
+
+      refuse(0);
+      expect(deposit).toHaveBeenCalledTimes(1);
     });
 
     it('should show it to the user when the submission can not be loaded after the change of the collection', () => {
