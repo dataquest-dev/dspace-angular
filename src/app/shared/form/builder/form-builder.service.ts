@@ -4,8 +4,10 @@ import {
 } from '@angular/core';
 import {
   AbstractControl,
+  AbstractControlOptions,
   UntypedFormControl,
   UntypedFormGroup,
+  Validators,
 } from '@angular/forms';
 import {
   DYNAMIC_FORM_CONTROL_TYPE_ARRAY,
@@ -502,6 +504,34 @@ export class FormBuilderService extends DynamicFormService {
    */
   public isComplexGroup(model: DynamicFormControlModel): boolean {
     return this.isCustomGroup(model) && (model.id.indexOf(COMPLEX_GROUP_SUFFIX) !== -1);
+  }
+
+  createFormGroup(formModel: DynamicFormControlModel[], options: AbstractControlOptions = null, parent: DynamicPathable = null): UntypedFormGroup {
+    const formGroup = super.createFormGroup(formModel, options, parent);
+    if (parent instanceof DynamicComplexModel && !parent.required) {
+      this.requireInputsOfStartedRow(formGroup);
+    }
+    return formGroup;
+  }
+
+  /**
+   * An empty row of an optional complex field is valid, so its inputs are required only when one of them has a value.
+   */
+  private requireInputsOfStartedRow(row: UntypedFormGroup) {
+    const requiredInputs = Object.values(row.controls).filter((input) => input.hasValidator(Validators.required));
+    row.addValidators(() => {
+      const isStarted = Object.values(row.value).some((value: any) => isNotEmpty(typeof value === 'string' ? value : value?.value));
+      requiredInputs.forEach((input) => {
+        if (isStarted) {
+          input.addValidators(Validators.required);
+        } else {
+          input.removeValidators(Validators.required);
+        }
+        input.updateValueAndValidity({ onlySelf: true, emitEvent: false });
+      });
+      return null;
+    });
+    row.updateValueAndValidity({ emitEvent: false });
   }
 
   isRowGroup(model: DynamicFormControlModel): boolean {
