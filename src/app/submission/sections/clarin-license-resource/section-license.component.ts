@@ -265,7 +265,8 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
         this.itemService.findByHref(submissionItemRD.payload._links.item.href)
           .pipe(getFirstCompletedRemoteData())
           .subscribe((itemRD: RemoteData<Item>) => {
-            if (!itemRD?.hasSucceeded || !itemRD.payload) {
+            // A license that the user has already selected stays
+            if (this.selections > 0 || !itemRD?.hasSucceeded || !itemRD.payload) {
               return;
             }
             // Load the metadata where is store clarin license name (`dc.rights`).
