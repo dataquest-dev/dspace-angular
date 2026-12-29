@@ -456,7 +456,7 @@ describe('ItemEditBitstreamBundleComponent', () => {
     ItemEditBitstreamBundleComponent,
   ],
 })
-class BundlesHostComponent {
+class TwoBundlesHostComponent {
   item = Object.assign(new Item(), { id: 'item-1', uuid: 'item-1' });
   columnSizes = getItemBitstreamsServiceStub().getColumnSizes();
   bundles = ['ORIGINAL', 'LICENSE'].map((name: string) => Object.assign(new Bundle(), {
@@ -470,7 +470,7 @@ class BundlesHostComponent {
 describe('ItemEditBitstreamBundleComponent with two bundles on one page', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot(), RouterModule.forRoot([]), BundlesHostComponent],
+      imports: [TranslateModule.forRoot(), RouterModule.forRoot([]), TwoBundlesHostComponent],
       providers: [
         {
           provide: BundleDataService, useValue: jasmine.createSpyObj('bundleService', {
@@ -498,7 +498,7 @@ describe('ItemEditBitstreamBundleComponent with two bundles on one page', () => 
   });
 
   it('should not repeat the pagination control ids of the other bundle', () => {
-    const fixture = TestBed.createComponent(BundlesHostComponent);
+    const fixture = TestBed.createComponent(TwoBundlesHostComponent);
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
 
@@ -514,7 +514,7 @@ describe('ItemEditBitstreamBundleComponent with two bundles on one page', () => 
 });
 
 describe('ItemEditBitstreamBundleComponent with two files', () => {
-  let fixture: ComponentFixture<BundlesHostComponent>;
+  let fixture: ComponentFixture<TwoBundlesHostComponent>;
   let itemBitstreamsService: ItemBitstreamsServiceStub;
   let checksum$: Subject<RemoteData<BitstreamChecksum>>;
 
@@ -543,7 +543,7 @@ describe('ItemEditBitstreamBundleComponent with two files', () => {
     })));
 
     await TestBed.configureTestingModule({
-      imports: [TranslateModule.forRoot(), RouterModule.forRoot([]), BundlesHostComponent],
+      imports: [TranslateModule.forRoot(), RouterModule.forRoot([]), TwoBundlesHostComponent],
       providers: [
         { provide: APP_BASE_HREF, useValue: '/repository/' },
         {
@@ -574,7 +574,7 @@ describe('ItemEditBitstreamBundleComponent with two files', () => {
       })
       .compileComponents();
 
-    fixture = TestBed.createComponent(BundlesHostComponent);
+    fixture = TestBed.createComponent(TwoBundlesHostComponent);
     fixture.componentInstance.bundles.pop();
     fixture.detectChanges();
   });
