@@ -237,10 +237,11 @@ export class EPeopleRegistryComponent implements OnInit, OnDestroy {
           this.paginationService.resetPage(this.config.id);
 
         }
+        // The cache finds a user also by the e-mail from before the last change, so this search always asks the server
         return this.epersonService.searchByScope(this.currentSearchScope, this.currentSearchQuery, {
           currentPage: findListOptions.currentPage,
           elementsPerPage: findListOptions.pageSize,
-        });
+        }, this.currentSearchScope !== 'email');
       },
       ),
       getAllSucceededRemoteData(),
