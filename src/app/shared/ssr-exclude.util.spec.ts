@@ -17,6 +17,18 @@ describe('getSsrExcludePatterns', () => {
     expect(pattern.test('/Search')).toBeTrue();
   });
 
+  it('should not fail when the flag is empty', () => {
+    const [pattern] = getSsrExcludePatterns(config('^/search$', null));
+    expect(pattern.test('/search')).toBeTrue();
+  });
+
+  it('should match the same path again when the pattern has the flag "g" or "y"', () => {
+    ['g', 'y', 'gi'].forEach((flag: string) => {
+      const [pattern] = getSsrExcludePatterns(config('^/search$', flag));
+      expect([1, 2, 3].map(() => pattern.test('/search'))).toEqual([true, true, true]);
+    });
+  });
+
   it('should not fail on a wrong pattern when SSR is disabled', () => {
     expect(getSsrExcludePatterns(config('(', undefined, false))).toEqual([]);
   });
