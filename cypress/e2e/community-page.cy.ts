@@ -11,4 +11,10 @@ describe('Community Page', () => {
     // Analyze <ds-community-page> for accessibility issues
     testA11y('ds-community-page');
   });
+
+  it('should have no raw translation keys in the HTML from the server', () => {
+    cy.request('/communities/'.concat(Cypress.env('DSPACE_TEST_COMMUNITY'), '?f.author=Novak,equals')).its('body')
+      .should('contain', '</ds-search-label>')
+      .and('not.contain', 'search.filters.author.');
+  });
 });

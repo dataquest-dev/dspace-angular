@@ -11,4 +11,10 @@ describe('Collection Page', () => {
     // Analyze <ds-collection-page> for accessibility issues
     testA11y('ds-collection-page');
   });
+
+  it('should have no raw translation keys in the HTML from the server', () => {
+    cy.request('/collections/'.concat(Cypress.env('DSPACE_TEST_COLLECTION'), '?f.author=Novak,equals')).its('body')
+      .should('contain', '</ds-search-label>')
+      .and('not.contain', 'search.filters.author.');
+  });
 });
