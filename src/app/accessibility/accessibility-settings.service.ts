@@ -248,7 +248,7 @@ export class AccessibilitySettingsService {
     }
 
     return this.orejimeService.getSavedPreferences().pipe(
-      map(preferences => preferences.accessibility),
+      map(preferences => preferences?.accessibility),
       map((accessibilityCookieAccepted: boolean) => {
         if (accessibilityCookieAccepted) {
           if (isNotEmpty(settings)) {
