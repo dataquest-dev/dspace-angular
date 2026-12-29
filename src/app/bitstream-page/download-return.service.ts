@@ -65,6 +65,9 @@ export class DownloadReturnService {
   private _window = inject(NativeWindowService);
   private applicationRef = inject(ApplicationRef);
   private zone = inject(NgZone);
+  // a timer in the zone would keep the page from being stable
+  private outsideZone = new LeaveZoneScheduler(this.zone, asyncScheduler);
+  private insideZone = new EnterZoneScheduler(this.zone, queueScheduler);
 
   private hasPreviousPage = false;
   private nextFileTime = 0;
@@ -84,6 +87,7 @@ export class DownloadReturnService {
     const left$ = canGoBack ? this.goBack(navigation.previousNavigation.finalUrl) : this.openItem(item$, navigation);
     return this.waitForPage(MAX_PAGE_LOAD_TIME, left$).pipe(
       switchMap(() => this.waitForPreviousFile()),
+      observeOn(this.insideZone),
     );
   }
 
@@ -112,10 +116,9 @@ export class DownloadReturnService {
       timeout({
         first: maxTime,
         with: () => of(true),
-        // a timer in the zone would keep the page from being stable
-        scheduler: new LeaveZoneScheduler(this.zone, asyncScheduler),
+        scheduler: this.outsideZone,
       }),
-      observeOn(new EnterZoneScheduler(this.zone, queueScheduler)),
+      observeOn(this.insideZone),
     );
   }
 
@@ -123,10 +126,13 @@ export class DownloadReturnService {
    * The browser opens one address at a time, so a file opened right after another one would stop it.
    */
   private waitForPreviousFile(): Observable<unknown> {
-    const now = Date.now();
-    const openTime = Math.max(now, this.nextFileTime);
-    this.nextFileTime = openTime + FILE_INTERVAL;
-    return openTime > now ? timer(openTime - now) : of(true);
+    const waitTime = this.nextFileTime - Date.now();
+    if (waitTime > 0) {
+      // the previous file may be opened later, so check the time again
+      return timer(waitTime, this.outsideZone).pipe(switchMap(() => this.waitForPreviousFile()));
+    }
+    this.delayNextFile();
+    return of(true);
   }
 
   /**
