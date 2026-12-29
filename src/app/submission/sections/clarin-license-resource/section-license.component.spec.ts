@@ -674,6 +674,22 @@ describe('SubmissionSectionClarinLicenseComponent', () => {
       expect(shownLicense()).toBe('Academic License');
     }));
 
+    it('should keep a license selected before the saved one is loaded', fakeAsync(() => {
+      const item$ = new Subject<any>();
+      mockItemDataService.findByHref.and.returnValue(item$);
+      fixture.destroy();
+      fixture = TestBed.createComponent(SubmissionSectionClarinLicenseComponent);
+      fixture.detectChanges();
+      flush();
+      select(8);
+      item$.next(createSuccessfulRemoteDataObject({ metadata: { 'dc.rights': [{ value: 'Saved License' }] } }));
+      flush();
+      fixture.detectChanges();
+
+      expect(sentLicenses()).toEqual(['Academic License']);
+      expect(shownLicense()).toBe('Academic License');
+    }));
+
     it('should save no license without a message when the default option is selected', fakeAsync(() => {
       mockClarinDataService.searchBy.and.returnValue(createSuccessfulRemoteDataObject$(createPaginatedList([])));
       select(0);
