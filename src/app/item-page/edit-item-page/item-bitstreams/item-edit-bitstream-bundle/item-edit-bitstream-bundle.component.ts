@@ -56,8 +56,7 @@ import { Bundle } from '../../../../core/shared/bundle.model';
 import { Item } from '../../../../core/shared/item.model';
 import {
   getAllSucceededRemoteData,
-  getFirstSucceededRemoteData,
-  getRemoteDataPayload,
+  getFirstCompletedRemoteData,
   paginatedListToArray,
 } from '../../../../core/shared/operators';
 import { BtnDisabledDirective } from '../../../../shared/btn-disabled.directive';
@@ -217,19 +216,9 @@ export class ItemEditBitstreamBundleComponent implements OnInit, OnDestroy {
   showChecksumValues = false;
 
   /**
-   * Object containing all checksums
+   * The checksums by the id of the bitstream, null while the server downloads the file to compute them
    */
-  checkSum$: Observable<BitstreamChecksum>;
-
-  /**
-   * Compute checksum - the whole file must be downloaded to compute the checksum
-   */
-  computedChecksum = false;
-
-  /**
-   * True if the bitstream is being downloaded and the checksum is being computed
-   */
-  loading = false;
+  checksums = new Map<string, BitstreamChecksum>();
 
   constructor(
     protected viewContainerRef: ViewContainerRef,
@@ -680,18 +669,19 @@ export class ItemEditBitstreamBundleComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.loading = true;
-    // Send request to get bitstream checksum
-    this.checkSum$ = this.bitstreamChecksumDataService.findByHref(href)
-      .pipe(
-        getFirstSucceededRemoteData(),
-        getRemoteDataPayload(),
-        map(value => {
-          this.computedChecksum = true;
-          this.loading = false;
-          return value;
-        }),
-      );
+    this.checksums.set(entry.id, null);
+    this.subscriptions.push(
+      this.bitstreamChecksumDataService.findByHref(href).pipe(
+        getFirstCompletedRemoteData(),
+      ).subscribe((response: RemoteData<BitstreamChecksum>) => {
+        if (response.hasSucceeded) {
+          this.checksums.set(entry.id, response.payload);
+        } else {
+          this.checksums.delete(entry.id);
+          this.itemBitstreamsService.displayFailedResponseNotifications('item.edit.bitstreams.notifications.checksum', [response]);
+        }
+      }),
+    );
   }
 
 }

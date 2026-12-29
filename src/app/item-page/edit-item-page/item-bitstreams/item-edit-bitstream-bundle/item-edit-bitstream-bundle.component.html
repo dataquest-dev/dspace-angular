@@ -101,7 +101,7 @@
                     headers="{{ entry.nameStripped }} {{ bundleName }} actions-{{ sanitizedBundleName }}">
                     <div class="text-center w-100">
                       <div class="btn-group relationship-action-buttons">
-                        <a [href]="entry.downloadUrl"
+                        <a [routerLink]="entry.downloadUrl"
                           [attr.aria-label]="'item.edit.bitstreams.edit.buttons.download' | translate"
                           class="btn btn-outline-primary btn-sm"
                           title="{{'item.edit.bitstreams.edit.buttons.download' | translate}}"
@@ -156,12 +156,11 @@
   <div class="d-flex align-items-center"
     (mouseenter)="showChecksumValues = true"
     (mouseleave)="showChecksumValues = false"
-    *ngVar="(checkSum$ | async) as bitstreamChecksum">
-    @if (!computedChecksum) {
-      @if (loading) {
+    *ngVar="checksums.get(entry.id) as bitstreamChecksum">
+    @if (!bitstreamChecksum) {
+      @if (checksums.has(entry.id)) {
         <i class="fas fa-spinner fa-spin"></i>
-      }
-      @if (!loading) {
+      } @else {
         <i class="fas fa-question"
           triggers="mouseenter:mouseleave"
           [ngbPopover]="checksumWarning"></i>
@@ -172,7 +171,7 @@
         <i class="fas fa-download"></i>
       </a>
     }
-    @if (computedChecksum) {
+    @if (bitstreamChecksum) {
       <i [class]="checksumsAreEqual(bitstreamChecksum, entry) ? 'fas fa-check' : 'fas fa-times'"></i>
       <i class="ps-2 fas fa-info-circle"
         triggers="mouseenter:mouseleave"
@@ -199,7 +198,7 @@
 </ng-template>
 
 <ng-template #checksumPopover let-entry="entry">
-  <div *ngVar="(checkSum$ | async) as bitstreamChecksum">
+  <div *ngVar="checksums.get(entry.id) as bitstreamChecksum">
     <div>
       <div class="fw-bold text-decoration-underline">
         {{'item.edit.bitstreams.checksum.database' | translate}}

@@ -4471,6 +4471,9 @@
   // "item.edit.bitstreams.headers.synchronized": "Sync | Checksum",
   "item.edit.bitstreams.headers.synchronized": "Synchronizace | Checksum",
 
+  // "item.edit.bitstreams.notifications.checksum.failed.title": "Error computing the checksum",
+  "item.edit.bitstreams.notifications.checksum.failed.title": "Chyba při výpočtu kontrolního součtu",
+
   // "item.edit.bitstreams.notifications.discarded.content": "Your changes were discarded. To reinstate your changes click the 'Undo' button",
   "item.edit.bitstreams.notifications.discarded.content": "Vaše změny byly zahozeny. Pro obnovení změn klikněte na tlačítko 'Vrátit změny'",
 

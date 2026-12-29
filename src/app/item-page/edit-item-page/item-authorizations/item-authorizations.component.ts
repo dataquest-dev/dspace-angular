@@ -24,6 +24,7 @@ import {
 
 import { DSONameService } from '../../../core/breadcrumbs/dso-name.service';
 import { LinkService } from '../../../core/cache/builders/link.service';
+import { MAX_PAGE_SIZE } from '../../../core/data/find-list-options.model';
 import {
   buildPaginatedList,
   PaginatedList,
@@ -118,12 +119,6 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
    */
   bitstreamSize = 4;
 
-  /**
-   * The size of the loaded bitstremas at a certain moment
-   * @private
-   */
-  private bitstreamPageSize = 4;
-
   itemName$: Observable<string>;
 
   readonly AlertType = AlertType;
@@ -163,7 +158,8 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
       getFirstSucceededRemoteDataWithNotEmptyPayload(),
       map((item: Item) => this.linkService.resolveLink(
         item,
-        followLink('bundles', { findListOptions: { currentPage : page, elementsPerPage: this.bundlesPerPage } }, followLink('bitstreams')),
+        followLink('bundles', { findListOptions: { currentPage : page, elementsPerPage: this.bundlesPerPage } },
+          followLink('bitstreams', { findListOptions: { elementsPerPage: MAX_PAGE_SIZE } })),
       )),
     ) as Observable<Item>;
 
@@ -200,10 +196,11 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
           isCollapsed: true,
           allBitstreamsLoaded: false,
           bitstreams: null,
+          bitstreamsShown: this.bitstreamSize,
         };
         bitstreamMapValues.bitstreams = entry.bitstreams.pipe(
           map((b: PaginatedList<Bitstream>) => {
-            bitstreamMapValues.allBitstreamsLoaded = b?.page.length < this.bitstreamSize;
+            bitstreamMapValues.allBitstreamsLoaded = b?.page.length <= this.bitstreamSize;
             return [...b.page.slice(0, this.bitstreamSize)];
           }),
         );
@@ -251,17 +248,18 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
    */
   onBitstreamsLoad(bundle: Bundle) {
     return this.getBundleBitstreams(bundle).subscribe((res: PaginatedList<Bitstream>) => {
-      const nextBitstreams = res?.page.slice(this.bitstreamPageSize, this.bitstreamPageSize + this.bitstreamSize);
-      const bitstreamsToShow = this.bundleBitstreamsMap.get(bundle.id).bitstreams.pipe(
+      const { bitstreams, bitstreamsShown, isCollapsed } = this.bundleBitstreamsMap.get(bundle.id);
+      const nextBitstreams = res?.page.slice(bitstreamsShown, bitstreamsShown + this.bitstreamSize);
+      const bitstreamsToShow = bitstreams.pipe(
         map((existingBits: Bitstream[])=> {
           return [... existingBits, ...nextBitstreams];
         }),
       );
-      this.bitstreamPageSize = this.bitstreamPageSize + this.bitstreamSize;
       const bitstreamMapValues: BitstreamMapValue = {
         bitstreams: bitstreamsToShow ,
-        isCollapsed: this.bundleBitstreamsMap.get(bundle.id).isCollapsed,
-        allBitstreamsLoaded: res?.page.length <= this.bitstreamPageSize,
+        isCollapsed,
+        allBitstreamsLoaded: res?.page.length <= bitstreamsShown + this.bitstreamSize,
+        bitstreamsShown: bitstreamsShown + this.bitstreamSize,
       };
       this.bundleBitstreamsMap.set(bundle.id, bitstreamMapValues);
     });
@@ -281,4 +279,5 @@ export interface BitstreamMapValue {
   bitstreams: Observable<Bitstream[]>;
   isCollapsed: boolean;
   allBitstreamsLoaded: boolean;
+  bitstreamsShown: number;
 }

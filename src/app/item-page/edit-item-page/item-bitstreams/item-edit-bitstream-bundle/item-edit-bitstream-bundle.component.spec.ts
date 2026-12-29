@@ -431,12 +431,7 @@ describe('ItemEditBitstreamBundleComponent', () => {
         .toHaveBeenCalledWith('https://rest/api/core/bitstreams/bitstream-1/checksum');
       expect(itemBitstreamsService.getSelectedBitstream).not.toHaveBeenCalled();
 
-      let emitted: BitstreamChecksum = null;
-      comp.checkSum$.subscribe((value) => emitted = value);
-
-      expect(emitted).toBe(checksumAllEqual);
-      expect(comp.computedChecksum).toBeTrue();
-      expect(comp.loading).toBeFalse();
+      expect(comp.checksums.get(entry.id)).toBe(checksumAllEqual);
     });
 
     it('should do nothing when the row has no checksum link', () => {
@@ -444,7 +439,7 @@ describe('ItemEditBitstreamBundleComponent', () => {
 
       expect(() => comp.computeChecksum(entry)).not.toThrow();
       expect(bitstreamChecksumService.findByHref).not.toHaveBeenCalled();
-      expect(comp.loading).toBeFalse();
+      expect(comp.checksums.size).toBe(0);
     });
   });
 });

@@ -2417,6 +2417,8 @@
 
   "item.edit.bitstreams.headers.name": "Name",
 
+  "item.edit.bitstreams.notifications.checksum.failed.title": "Error computing the checksum",
+
   "item.edit.bitstreams.notifications.discarded.content": "Your changes were discarded. To reinstate your changes click the 'Undo' button",
 
   "item.edit.bitstreams.notifications.discarded.title": "Changes discarded",
