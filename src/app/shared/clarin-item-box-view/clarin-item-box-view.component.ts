@@ -191,7 +191,7 @@ export class ClarinItemBoxViewComponent implements OnInit {
 
     // Load Items metadata
     this.itemType = this.item?.firstMetadataValue('dc.type');
-    this.itemName = this.item?.firstMetadataValue('dc.title');
+    this.itemName = this.dsoNameService.getName(this.item);
     this.itemUri = getItemPageRoute(this.item);
     const descMeta = this.item?.firstMetadata('dc.description');
     this.itemDescription = descMeta?.value || null;
@@ -230,7 +230,7 @@ export class ClarinItemBoxViewComponent implements OnInit {
         bundle.bitstreams
           .pipe(getFirstSucceededRemoteListPayload())
           .subscribe((bitstreams: Bitstream[]) => {
-            let sizeOfAllBitstreams = -1;
+            let sizeOfAllBitstreams = 0;
             bitstreams.forEach(bitstream => {
               sizeOfAllBitstreams += bitstream.sizeBytes;
             });

@@ -105,7 +105,7 @@ export abstract class MyDSpaceActionsComponent<T extends DSpaceObject, TService 
     this.router.routeReuseStrategy.shouldReuseRoute = () => {
       return false;
     };
-    // This assures that the search cache is empty before reloading mydspace.
+    // This assures that the cached results and filters are gone before reloading mydspace.
     // See https://github.com/DSpace/dspace-angular/pull/468
     this.invalidateCacheForCurrentSearchUrl(true);
   }
@@ -114,7 +114,7 @@ export abstract class MyDSpaceActionsComponent<T extends DSpaceObject, TService 
     const url = decodeURIComponent(this.router.url);
     this.searchService.getEndpoint().pipe(
       take(1),
-      tap((cachedHref: string) => this.requestService.removeByHrefSubstring(cachedHref)),
+      tap(() => this.requestService.removeByHrefSubstring('/discover/')),
     ).subscribe(() => {
       if (shouldNavigate) {
         this.router.navigateByUrl(url);
