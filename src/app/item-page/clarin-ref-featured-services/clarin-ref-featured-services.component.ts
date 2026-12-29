@@ -164,7 +164,7 @@ export class ClarinRefFeaturedServicesComponent implements OnInit {
     }
 
     // Compose the URL
-    const redirectURL = this.fbShareURL + '?u=' + itemHandle;
+    const redirectURL = this.fbShareURL + '?u=' + encodeURIComponent(itemHandle);
     this.fbRedirectURL.next(redirectURL);
   }
 
@@ -179,8 +179,8 @@ export class ClarinRefFeaturedServicesComponent implements OnInit {
     }
 
     // Compose the URL
-    let redirectURL = this.twtrShareURL + '?url=' + itemHandle;
-    redirectURL = isNull(itemName) ? redirectURL : redirectURL + '&text=' + itemName;
+    let redirectURL = this.twtrShareURL + '?url=' + encodeURIComponent(itemHandle);
+    redirectURL = isNull(itemName) ? redirectURL : redirectURL + '&text=' + encodeURIComponent(itemName);
     this.twitterRedirectURL.next(redirectURL);
   }
 

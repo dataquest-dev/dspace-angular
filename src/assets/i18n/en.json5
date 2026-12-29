@@ -7644,6 +7644,7 @@
   "item.refbox.citation.bibtex.button": "bibtex",
   "item.refbox.citation.cmdi.button": "cmdi",
   "item.refbox.citation.copy.button": "Copy citation",
+  "item.refbox.citation.error": "The citation could not be loaded. Please try again later.",
   "item.page.identifier.copy.button": "Copy identifier",
   "item.refbox.featured-service.heading": "This resource is also integrated in following services:",
   "item.refbox.featured-service.share.message": "Share",
