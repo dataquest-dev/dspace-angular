@@ -705,6 +705,7 @@ export class EditBitstreamPageComponent implements OnInit, OnDestroy {
       bundle$ = completedBundleRd$.pipe(
         map((bundleRd: RemoteData<Bundle>) => {
           if (bundleRd.hasSucceeded) {
+            this.primaryBitstreamUUID = isPrimary ? this.bitstream.uuid : null;
             return bundleRd.payload;
           } else {
             return this.bundle;
@@ -834,7 +835,9 @@ export class EditBitstreamPageComponent implements OnInit, OnDestroy {
         Metadata.setFirstValue(newMetadata, this.IMAGE_HEIGHT_METADATA, rawForm.iiifHeightContainer.iiifHeight);
       }
     }
-    if (this.isUnknownFormat() && isNotEmpty(rawForm.formatContainer.newFormat)) {
+    // The server can refuse the unknown format, the file has then no use for its description
+    const isFormatSaved = this.selectedFormat?.id === this.originalFormat?.id;
+    if (this.isUnknownFormat() && isFormatSaved && isNotEmpty(rawForm.formatContainer.newFormat)) {
       Metadata.setFirstValue(newMetadata, 'dc.format', rawForm.formatContainer.newFormat);
     }
     updatedBitstream.metadata = newMetadata;
