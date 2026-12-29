@@ -43,12 +43,13 @@ describe('PageWithSidebarComponent', () => {
     });
   }));
 
-  it('should show the content while the width of the screen is not known, as on the server', () => {
-    (comp as any).sidebarService.isCollapsed = NEVER;
-    comp.ngOnInit();
-    fixture.detectChanges();
+  it('should show the content while the width of the screen is not known, as on the server', async () => {
+    (TestBed.inject(SidebarService) as any).isCollapsed = NEVER;
+    const firstRender = TestBed.createComponent(PageWithSidebarComponent);
+    firstRender.detectChanges();
+    await firstRender.whenRenderingDone();
 
-    expect(fixture.debugElement.query(By.css('.row-with-sidebar')).nativeElement.style.left).not.toBe('100%');
+    expect(firstRender.nativeElement.querySelector('.row-with-sidebar').style.left).not.toBe('100%');
   });
 
   describe('when sidebarCollapsed is true in mobile view', () => {
