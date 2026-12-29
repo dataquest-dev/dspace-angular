@@ -122,6 +122,21 @@ describe('ClarinRefFeaturedServicesComponent', () => {
     expect(shareAnchors().length).toEqual(2);
   });
 
+  it('should share the whole name and handle of the item', () => {
+    const name = 'R&D corpus #2, 100% free';
+    const handle = 'http://hdl.handle.net/123456789/1?a=1&b=2';
+    component.item = Object.assign(new Item(), {
+      metadata: { 'dc.identifier.uri': [{ value: handle }], 'dc.title': [{ value: name }] },
+    });
+    component.ngOnInit();
+    fixture.detectChanges();
+
+    const [facebook, twitter] = shareAnchors().map((anchor: HTMLAnchorElement) => new URL(anchor.href).searchParams);
+    expect(facebook.get('u')).toBe(handle);
+    expect(twitter.get('url')).toBe(handle);
+    expect(twitter.get('text')).toBe(name);
+  });
+
   it('keeps the share labels in en.json5', () => {
     [FACEBOOK_KEY, TWITTER_KEY, DROPDOWN_KEY].forEach((key: string) => {
       expect(typeof en[key])
