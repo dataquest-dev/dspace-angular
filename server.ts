@@ -57,8 +57,8 @@ import {
   REQUEST,
   RESPONSE,
 } from './src/express.tokens';
-import { SsrExcludePatterns } from "./src/config/ssr-config.interface";
 import { getSsrCacheKey } from './src/app/shared/ssr-cache-key.util';
+import { getSsrExcludePatterns } from './src/app/shared/ssr-exclude.util';
 import { getSsrPath } from './src/app/shared/ssr-path.util';
 import { addNameSpaceToRobotsTxt } from './src/app/shared/robots-txt.util';
 
@@ -92,8 +92,7 @@ extendEnvironmentWithAppConfig(environment, appConfig);
 const REST_BASE_URL = environment.rest.ssrBaseUrl || environment.rest.baseUrl;
 
 // Compile SSR exclude patterns only once at startup, as they do not change at runtime
-// Please note, that regex flags (like "i") are no longer supported.
-const SSR_EXCLUDE_PATTERNS: RegExp[] = environment.ssr.excludePathPatterns.map((p: SsrExcludePatterns) => new RegExp(p.pattern));
+const SSR_EXCLUDE_PATTERNS = getSsrExcludePatterns(environment.ssr);
 
 // Create CommonEngine only once at startup instead of per request.
 // Its config is derived from environment.*, which is already final at this point and never changes at runtime.
