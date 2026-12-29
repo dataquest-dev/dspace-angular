@@ -659,6 +659,21 @@ describe('SubmissionSectionClarinLicenseComponent', () => {
       expect(shownLicense()).toBe('Academic License');
     }));
 
+    it('should save the refused license again when the user selects it once more in the meantime', fakeAsync(() => {
+      const refused$ = new Subject<any>();
+      mockRdbService.buildFromRequestUUID.and.returnValues(refused$, createSuccessfulRemoteDataObject$(savedSubmission));
+      select(8);
+      select(9);
+      select(8);
+      refused$.next(createFailedRemoteDataObject('Refused', 422));
+      flush();
+      fixture.detectChanges();
+
+      expect(sentLicenses()).toEqual(['Academic License', 'Academic License']);
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
+      expect(shownLicense()).toBe('Academic License');
+    }));
+
     it('should save no license without a message when the default option is selected', fakeAsync(() => {
       mockClarinDataService.searchBy.and.returnValue(createSuccessfulRemoteDataObject$(createPaginatedList([])));
       select(0);
