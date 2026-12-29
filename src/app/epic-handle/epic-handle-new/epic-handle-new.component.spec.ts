@@ -33,6 +33,7 @@ describe('EpicNewHandlePageComponent', () => {
   let router: jasmine.SpyObj<Router>;
   let translateService: TranslateService;
   let notificationService: NotificationsServiceStub;
+  let createWithSuffix: jasmine.Spy;
   const mockHandle = {
     id: '11148/TEST-001',
     url: 'http://example.com',
@@ -41,7 +42,8 @@ describe('EpicNewHandlePageComponent', () => {
   };
 
   beforeEach(async () => {
-    const epicHandleServiceSpy = jasmine.createSpyObj('EpicHandleDataService', ['create', 'update']);
+    const epicHandleServiceSpy = jasmine.createSpyObj('EpicHandleDataService', ['create', 'createWithSuffix', 'update', 'findByPrefixAndSuffix']);
+    createWithSuffix = epicHandleServiceSpy.createWithSuffix;
     const routerSpy = jasmine.createSpyObj('Router', ['navigate']);
     const activatedRoute = {
       snapshot: {
@@ -260,10 +262,10 @@ describe('EpicNewHandlePageComponent', () => {
     });
   });
 
-  describe('Update vs Create Path Routing', () => {
-    describe('Update Path (PUT) - When Suffix is Provided', () => {
-      it('should call UPDATE when suffix is provided', (done) => {
-        epicHandleService.update.and.returnValue(
+  describe('Handle with or without a chosen suffix', () => {
+    describe('When Suffix is Provided', () => {
+      it('should create the handle and never update an existing one', (done) => {
+        createWithSuffix.and.returnValue(
           of({ hasCompleted: true, hasSucceeded: true } as any),
         );
 
@@ -275,14 +277,15 @@ describe('EpicNewHandlePageComponent', () => {
         component.onClickSubmit(formValue);
 
         setTimeout(() => {
-          expect(epicHandleService.update).toHaveBeenCalledWith('11148', 'MY-SUFFIX', 'http://example.com');
+          expect(createWithSuffix).toHaveBeenCalledWith('11148', 'MY-SUFFIX', 'http://example.com');
           expect(epicHandleService.create).not.toHaveBeenCalled();
+          expect(epicHandleService.update).not.toHaveBeenCalled();
           done();
         }, 100);
       });
 
-      it('should show success notification and redirect after successful update', (done) => {
-        epicHandleService.update.and.returnValue(
+      it('should show success notification and redirect after successful creation', (done) => {
+        createWithSuffix.and.returnValue(
           of({ hasCompleted: true, hasSucceeded: true } as any),
         );
 
@@ -305,7 +308,7 @@ describe('EpicNewHandlePageComponent', () => {
       });
     });
 
-    describe('Create Path (POST) - When No Suffix', () => {
+    describe('When No Suffix', () => {
       beforeEach(() => {
         epicHandleService.create.and.returnValue(
           of({ hasCompleted: true, hasSucceeded: true, payload: mockHandle } as any),
@@ -353,8 +356,8 @@ describe('EpicNewHandlePageComponent', () => {
     });
 
     describe('Edge Cases - Suffix Priority', () => {
-      it('should use UPDATE path even when sub values are provided if suffix exists', (done) => {
-        epicHandleService.update.and.returnValue(
+      it('should use the suffix even when sub values are provided', (done) => {
+        createWithSuffix.and.returnValue(
           of({ hasCompleted: true, hasSucceeded: true } as any),
         );
 
@@ -369,7 +372,7 @@ describe('EpicNewHandlePageComponent', () => {
         component.onClickSubmit(formValue);
 
         setTimeout(() => {
-          expect(epicHandleService.update).toHaveBeenCalled();
+          expect(createWithSuffix).toHaveBeenCalled();
           expect(epicHandleService.create).not.toHaveBeenCalled();
           done();
         }, 100);
@@ -447,10 +450,10 @@ describe('EpicNewHandlePageComponent', () => {
     });
   });
 
-  describe('Update Path Error Handling', () => {
-    it('should handle update API error', (done) => {
-      epicHandleService.update.and.returnValue(
-        throwError(() => ({ error: 'Update failed' })),
+  describe('Chosen Suffix Error Handling', () => {
+    it('should handle API error', (done) => {
+      createWithSuffix.and.returnValue(
+        throwError(() => ({ error: 'Create failed' })),
       );
 
       const formValue = {
@@ -467,13 +470,13 @@ describe('EpicNewHandlePageComponent', () => {
       }, 100);
     });
 
-    it('should handle update failed response', (done) => {
-      epicHandleService.update.and.returnValue(
+    it('should handle failed response', (done) => {
+      createWithSuffix.and.returnValue(
         of({
           hasCompleted: true,
           hasSucceeded: false,
           hasFailed: true,
-          errorMessage: 'Handle already exists',
+          errorMessage: 'The login was refused',
         } as any),
       );
 
@@ -487,11 +490,31 @@ describe('EpicNewHandlePageComponent', () => {
       setTimeout(() => {
         expect(notificationService.error).toHaveBeenCalledWith(
           '',
-          'Handle already exists',
+          'The login was refused',
         );
         expect(component.isLoading).toBe(false);
         done();
       }, 100);
+    });
+
+    it('should offer to edit the handle that already exists', () => {
+      createWithSuffix.and.returnValue(of({ hasCompleted: true, hasSucceeded: false, hasFailed: true, statusCode: 422 } as any));
+      epicHandleService.findByPrefixAndSuffix.and.returnValue(of({ id: '11148/MY-SUFFIX', url: 'http://old.example.com' } as any));
+
+      component.onClickSubmit({ url: 'http://example.com', suffix: 'MY-SUFFIX' });
+      fixture.detectChanges();
+
+      expect(epicHandleService.update).not.toHaveBeenCalled();
+      expect(router.navigate).not.toHaveBeenCalled();
+      const alert = fixture.nativeElement.querySelector('.alert');
+      expect(alert?.textContent).toContain('epic-handle-table.new-handle.exists');
+
+      alert?.querySelector('button').click();
+
+      expect(router.navigate).toHaveBeenCalledWith(
+        ['/epic-handle-table', 'edit-epic-handle'],
+        { queryParams: { id: '11148/MY-SUFFIX', url: 'http://old.example.com', prefix: '11148' } },
+      );
     });
   });
 
