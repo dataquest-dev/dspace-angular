@@ -1,4 +1,5 @@
 import {
+  ChangeDetectionStrategy,
   Component,
   NO_ERRORS_SCHEMA,
 } from '@angular/core';
@@ -202,12 +203,13 @@ describe('ItemAuthorizationsComponent test suite', () => {
       ));
     };
     const createBundle = (id: string) => Object.assign(new Bundle(), { id, uuid: id, bitstreams: of(filesPage(id, 1)) });
-    const area = (id: string): HTMLElement => fixture.nativeElement.querySelector(`#${id}`);
+    let hostFixture: ComponentFixture<TestComponent>;
+    const area = (id: string): HTMLElement => hostFixture.nativeElement.querySelector(`#${id}`);
     const shownFiles = (id: string): number => area(id).querySelectorAll('ds-resource-policies').length;
     const loadMoreButton = (id: string): HTMLButtonElement => area(id).querySelector('button');
     const loadMore = (id: string) => {
       loadMoreButton(id)?.click();
-      fixture.detectChanges();
+      hostFixture.detectChanges();
     };
 
     beforeEach(() => {
@@ -220,8 +222,14 @@ describe('ItemAuthorizationsComponent test suite', () => {
       linkService.resolveLink.calls.reset();
       linkService.resolveLink.and.callFake((object) => object);
       bitstreamDataService.findAllByBundle.and.callFake((bundle: Bundle, options: FindListOptions) => of(filesPage(bundle.id, options.currentPage)));
-      fixture = TestBed.createComponent(ItemAuthorizationsComponent);
-      fixture.detectChanges();
+      // draws again only after an event or a call of markForCheck, like the edit item page
+      TestBed.overrideComponent(TestComponent, { set: {
+        changeDetection: ChangeDetectionStrategy.OnPush,
+        imports: [ItemAuthorizationsComponent],
+        template: '<ds-item-authorizations></ds-item-authorizations>',
+      } });
+      hostFixture = TestBed.createComponent(TestComponent);
+      hostFixture.detectChanges();
     });
 
     it('should ask the server only for the files that are shown', () => {
@@ -245,13 +253,24 @@ describe('ItemAuthorizationsComponent test suite', () => {
       expect(loadMoreButton('TEXT')).toBeNull();
     });
 
+    it('should show the next files as soon as the server answers', () => {
+      const answer$ = new Subject<RemoteData<PaginatedList<Bitstream>>>();
+      bitstreamDataService.findAllByBundle.and.returnValue(answer$);
+      loadMore('ORIGINAL');
+      expect(shownFiles('ORIGINAL')).toBe(4);
+      answer$.next(filesPage('ORIGINAL', 2));
+      hostFixture.detectChanges();
+
+      expect(shownFiles('ORIGINAL')).toBe(8);
+    });
+
     it('should add the next files only once when the button is clicked twice', () => {
       const answer$ = new Subject<RemoteData<PaginatedList<Bitstream>>>();
       bitstreamDataService.findAllByBundle.and.returnValue(answer$);
       loadMore('ORIGINAL');
       loadMore('ORIGINAL');
       answer$.next(filesPage('ORIGINAL', 2));
-      fixture.detectChanges();
+      hostFixture.detectChanges();
 
       expect(shownFiles('ORIGINAL')).toBe(8);
     });
