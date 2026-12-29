@@ -104,9 +104,10 @@ export class EpicHandleNewComponent implements OnInit {
    * the request fails when the handle has none.
    */
   private showExistingHandle(suffix: string) {
-    this.existingHandle = Object.assign(new EpicHandle(), { id: `${this.prefix}/${suffix}` });
+    const existingHandle = Object.assign(new EpicHandle(), { id: `${this.prefix}/${suffix}` });
+    this.existingHandle = existingHandle;
     this.epicHandleService.findByPrefixAndSuffix(this.prefix, suffix)
-      .subscribe({ next: (handle: EpicHandle) => this.existingHandle = handle, error: () => undefined });
+      .subscribe({ next: (handle: EpicHandle) => existingHandle.url = handle.url, error: () => undefined });
   }
 
   private showError(message?: string) {
