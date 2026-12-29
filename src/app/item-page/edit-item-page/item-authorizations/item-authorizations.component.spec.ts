@@ -12,13 +12,23 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { cold } from 'jasmine-marbles';
-import { of } from 'rxjs';
+import {
+  of,
+  Subject,
+} from 'rxjs';
 
 import { LinkService } from '../../../core/cache/builders/link.service';
-import { MAX_PAGE_SIZE } from '../../../core/data/find-list-options.model';
+import { BitstreamDataService } from '../../../core/data/bitstream-data.service';
+import { FindListOptions } from '../../../core/data/find-list-options.model';
+import {
+  buildPaginatedList,
+  PaginatedList,
+} from '../../../core/data/paginated-list.model';
+import { RemoteData } from '../../../core/data/remote-data';
 import { Bitstream } from '../../../core/shared/bitstream.model';
 import { Bundle } from '../../../core/shared/bundle.model';
 import { Item } from '../../../core/shared/item.model';
+import { PageInfo } from '../../../core/shared/page-info.model';
 import { AlertComponent } from '../../../shared/alert/alert.component';
 import { getMockLinkService } from '../../../shared/mocks/link-service.mock';
 import {
@@ -39,6 +49,7 @@ describe('ItemAuthorizationsComponent test suite', () => {
   let de;
 
   const linkService: any = getMockLinkService();
+  const bitstreamDataService = jasmine.createSpyObj('BitstreamDataService', ['findAllByBundle']);
 
   const bitstream1 = Object.assign(new Bitstream(), {
     id: 'bitstream1',
@@ -99,6 +110,7 @@ describe('ItemAuthorizationsComponent test suite', () => {
       ],
       providers: [
         { provide: LinkService, useValue: linkService },
+        { provide: BitstreamDataService, useValue: bitstreamDataService },
         { provide: ActivatedRoute, useValue: routeStub },
         ItemAuthorizationsComponent,
       ],
@@ -180,18 +192,21 @@ describe('ItemAuthorizationsComponent test suite', () => {
   });
 
   describe('with more files than are shown at first', () => {
-    const createBundle = (id: string, size: number) => Object.assign(new Bundle(), {
-      id,
-      uuid: id,
-      bitstreams: createSuccessfulRemoteDataObject$(createPaginatedList(
-        Array.from({ length: size }, (_, i) => Object.assign(new Bitstream(), { id: `${id}-${i}`, uuid: `${id}-${i}` })),
-      )),
-    });
+    const sizes = { ORIGINAL: 9, TEXT: 9, LICENSE: 4 };
+    // the answer of the server with one page of files
+    const filesPage = (id: string, page: number) => {
+      const files = Array.from({ length: sizes[id] }, (_, i) => Object.assign(new Bitstream(), { id: `${id}-${i}`, uuid: `${id}-${i}` }));
+      return createSuccessfulRemoteDataObject(buildPaginatedList(
+        new PageInfo({ elementsPerPage: 4, totalElements: files.length, totalPages: Math.ceil(files.length / 4), currentPage: page }),
+        files.slice((page - 1) * 4, page * 4),
+      ));
+    };
+    const createBundle = (id: string) => Object.assign(new Bundle(), { id, uuid: id, bitstreams: of(filesPage(id, 1)) });
     const area = (id: string): HTMLElement => fixture.nativeElement.querySelector(`#${id}`);
     const shownFiles = (id: string): number => area(id).querySelectorAll('ds-resource-policies').length;
     const loadMoreButton = (id: string): HTMLButtonElement => area(id).querySelector('button');
     const loadMore = (id: string) => {
-      loadMoreButton(id).click();
+      loadMoreButton(id)?.click();
       fixture.detectChanges();
     };
 
@@ -199,20 +214,20 @@ describe('ItemAuthorizationsComponent test suite', () => {
       const itemWithFiles = Object.assign(new Item(), {
         id: 'item',
         uuid: 'item',
-        bundles: createSuccessfulRemoteDataObject$(createPaginatedList([
-          createBundle('ORIGINAL', 9), createBundle('TEXT', 9), createBundle('LICENSE', 4),
-        ])),
+        bundles: createSuccessfulRemoteDataObject$(createPaginatedList(Object.keys(sizes).map(createBundle))),
       });
       TestBed.overrideProvider(ActivatedRoute, { useValue: { data: of({ dso: createSuccessfulRemoteDataObject(itemWithFiles) }) } });
       linkService.resolveLink.calls.reset();
       linkService.resolveLink.and.callFake((object) => object);
+      bitstreamDataService.findAllByBundle.and.callFake((bundle: Bundle, options: FindListOptions) => of(filesPage(bundle.id, options.currentPage)));
       fixture = TestBed.createComponent(ItemAuthorizationsComponent);
       fixture.detectChanges();
     });
 
-    it('should ask the server for all files of a bundle', () => {
-      const bundlesLink = linkService.resolveLink.calls.mostRecent().args[1];
-      expect(bundlesLink.linksToFollow[0].findListOptions?.elementsPerPage).toBe(MAX_PAGE_SIZE);
+    it('should ask the server only for the files that are shown', () => {
+      const filesLink = linkService.resolveLink.calls.mostRecent().args[1].linksToFollow[0];
+      expect(filesLink.findListOptions?.elementsPerPage).toBe(4);
+      expect(filesLink.shouldEmbed).toBeFalse();
     });
 
     it('should load more files in every bundle on its own', () => {
@@ -228,6 +243,17 @@ describe('ItemAuthorizationsComponent test suite', () => {
       loadMore('TEXT');
       expect(shownFiles('TEXT')).toBe(9);
       expect(loadMoreButton('TEXT')).toBeNull();
+    });
+
+    it('should add the next files only once when the button is clicked twice', () => {
+      const answer$ = new Subject<RemoteData<PaginatedList<Bitstream>>>();
+      bitstreamDataService.findAllByBundle.and.returnValue(answer$);
+      loadMore('ORIGINAL');
+      loadMore('ORIGINAL');
+      answer$.next(filesPage('ORIGINAL', 2));
+      fixture.detectChanges();
+
+      expect(shownFiles('ORIGINAL')).toBe(8);
     });
 
     it('should not offer more files when all of them are shown', () => {
