@@ -129,7 +129,7 @@ export class AccessControlFormContainerComponent<T extends DSpaceObject> impleme
    * This will create a payload file and execute the script
    */
   submit() {
-    // A disabled button still sends a click of a screen reader
+    // The disabled button does not stop every click
     if (this.isSelectionMissing()) {
       return;
     }
