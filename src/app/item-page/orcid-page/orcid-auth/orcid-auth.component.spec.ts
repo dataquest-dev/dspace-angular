@@ -302,6 +302,14 @@ describe('OrcidAuthComponent test suite', () => {
         expect(missingOrcidAuthorizations).toBeTruthy();
         expect(orcidAuthorizationsList.length).toBe(2);
         expect(missingOrcidAuthorizationsList.length).toBe(2);
+        expect(orcidAuthorizationsList.map((scope) => scope.nativeElement.textContent.trim())).toEqual([
+          'person.page.orcid.scope.authenticate',
+          'person.page.orcid.scope.read-limited',
+        ]);
+        expect(missingOrcidAuthorizationsList.map((scope) => scope.nativeElement.textContent.trim())).toEqual([
+          'person.page.orcid.scope.activities-update',
+          'person.page.orcid.scope.person-update',
+        ]);
       }));
     });
 

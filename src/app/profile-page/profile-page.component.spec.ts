@@ -315,6 +315,11 @@ describe('ProfilePageComponent', () => {
       });
     });
 
+    it('should link to the subscriptions of the user', () => {
+      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.css('a[href="/subscriptions"]'))).not.toBeNull();
+    });
+
     describe('canChangePassword$', () => {
       describe('when the user is allowed to change their password', () => {
         beforeEach(() => {
