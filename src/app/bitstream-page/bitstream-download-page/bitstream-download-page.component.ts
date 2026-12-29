@@ -149,6 +149,7 @@ export class BitstreamDownloadPageComponent implements OnInit {
           this.router.navigateByUrl(getForbiddenRoute(), { skipLocationChange: true });
         } else if (!isLoggedIn) {
           this.auth.setRedirectUrl(this.router.url);
+          this.auth.setUnauthorized();
           this.router.navigateByUrl('login');
         }
       }

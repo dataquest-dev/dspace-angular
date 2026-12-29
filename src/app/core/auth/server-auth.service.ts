@@ -124,6 +124,12 @@ export class ServerAuthService extends AuthService {
     );
   }
 
+  override setUnauthorized(): void {
+    if (this.response) {
+      this.response.statusCode = 401;
+    }
+  }
+
   override redirectToLoginWhenTokenExpired() {
     const redirectUrl = LOGIN_ROUTE + '?expired=true';
     if (this._window.nativeWindow.location) {

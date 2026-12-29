@@ -179,7 +179,10 @@ export class ClarinBitstreamDownloadPageComponent implements OnInit {
         this.router.navigateByUrl(getForbiddenRoute(), { skipLocationChange: true });
       } else if (!(isAuthorized || isAuthorizedByClarin) && !isLoggedIn && isEmpty(this.downloadStatus.value)) {
         this.auth.setRedirectUrl(this.router.url);
+        this.auth.setUnauthorized();
         this.router.navigateByUrl('login');
+      } else if (!isLoggedIn && this.downloadStatus.value === AUTHORIZATION_DENIED_EXCEPTION) {
+        this.auth.setUnauthorized();
       }
     });
   }

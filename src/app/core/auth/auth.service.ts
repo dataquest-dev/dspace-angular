@@ -598,6 +598,14 @@ export class AuthService {
   }
 
   /**
+   * Set the status of the page to 401, because the login page is shown instead of it.
+   * Only the server answers with a status, in the browser this does nothing.
+   */
+  setUnauthorized(): void {
+    // See ServerAuthService
+  }
+
+  /**
    * Set the redirect url if the current one has not been set yet
    * @param newRedirectUrl
    */

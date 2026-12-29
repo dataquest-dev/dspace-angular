@@ -194,6 +194,7 @@ describe('Core Module - RxJS Operators', () => {
       authService = jasmine.createSpyObj('authService', {
         isAuthenticated: of(true),
         setRedirectUrl: {},
+        setUnauthorized: undefined,
       });
     });
 

@@ -118,6 +118,10 @@ export class AuthServiceStub {
     this.redirectUrl = url;
   }
 
+  setUnauthorized() {
+    return;
+  }
+
   getRedirectUrl() {
     return of(this.redirectUrl);
   }
