@@ -10,7 +10,7 @@
           <p>{{ 'grant-request-copy.intro.link.preview' | translate }}
             <a [routerLink]="previewLinkOptions.routerLink" class="dont-break-out d-block" [target]="'_blank'"
                [queryParams]="previewLinkOptions.queryParams"
-               [attr.rel]=""
+               rel="noopener noreferrer"
             >
               {{ previewLink }}
             </a>

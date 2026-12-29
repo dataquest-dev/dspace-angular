@@ -124,7 +124,7 @@ export class BitstreamRequestACopyPageComponent implements OnInit, OnDestroy {
       }),
       email: new UntypedFormControl('', {
         validators: [Validators.required,
-          Validators.pattern('^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$')],
+          Validators.email, Validators.pattern('^[^@]+@.+\\..+$')],
       }),
       allfiles: new UntypedFormControl(''),
       message: new UntypedFormControl(''),
