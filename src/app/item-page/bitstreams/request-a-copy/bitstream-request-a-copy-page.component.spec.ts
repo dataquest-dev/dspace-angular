@@ -173,7 +173,9 @@ describe('BitstreamRequestACopyPageComponent', () => {
     [
       { email: 'Jan.Novak@example.com', valid: true },
       { email: 'name@example.museum', valid: true },
+      { email: 'o\'brien@example.com', valid: true },
       { email: 'name@example', valid: false },
+      { email: 'jan novak@example.com', valid: false },
     ].forEach(({ email, valid }) => {
       it(`should ${valid ? 'accept' : 'refuse'} the e-mail ${email}`, () => {
         component.email.setValue(email);
