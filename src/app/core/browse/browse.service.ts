@@ -142,7 +142,7 @@ export class BrowseService {
         .find((def: BrowseDefinition) => def.id === browseId),
       ),
       map((browseDef: BrowseDefinition) => {
-        if (browseDef.order === SortDirection.ASC || browseDef.order === SortDirection.DESC) {
+        if (browseDef?.order === SortDirection.ASC || browseDef?.order === SortDirection.DESC) {
           return browseDef.order;
         } else {
           return defaultDirection;
