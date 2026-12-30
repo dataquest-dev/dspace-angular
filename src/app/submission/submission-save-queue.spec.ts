@@ -57,6 +57,7 @@ import { SubmissionFormCollectionComponent } from './form/collection/submission-
 import {
   CancelSubmissionFormAction,
   SaveAndDepositSubmissionAction,
+  SaveForLaterSubmissionFormAction,
   SaveSubmissionFormAction,
   SaveSubmissionSectionFormAction,
   UpdateSectionDataAction,
@@ -412,6 +413,60 @@ describe('Changes of a file and of the collection while the submission is being 
     expect(filesInList().map(({ uuid }) => uuid)).toEqual(['second', 'third']);
   });
 
+  describe('when a file is uploaded while another one is being deleted', () => {
+    const uploadedFile = { uuid: 'fourth', metadata: {} };
+    const filesOnServer = [files[1], files[2], uploadedFile];
+
+    function deleteAndUploadWith(save: () => void) {
+      deleteFile(0);
+      save();
+      store.dispatch(new UpdateSectionDataAction(submissionId, 'upload', { files: [...files, uploadedFile] } as any, null, null));
+      // The server prepared this answer before the upload
+      accept(0, { id: submissionId, sections: { upload: { files: files.slice(1) } } });
+    }
+
+    it('should keep the uploaded file when the user goes to another section', () => {
+      deleteAndUploadWith(() => store.dispatch(new SaveSubmissionFormAction(submissionId)));
+      expect(filesInList()).toEqual(filesOnServer);
+      expect(notificationsService.success).not.toHaveBeenCalled();
+    });
+
+    it('should keep the uploaded file and tell the user about the save when they click Save', () => {
+      deleteAndUploadWith(() => store.dispatch(new SaveSubmissionFormAction(submissionId, true)));
+      expect(filesInList()).toEqual(filesOnServer);
+
+      submission$.next(createSuccessfulRemoteDataObject({ id: submissionId, sections: { upload: { files: filesOnServer } } }));
+      expect(filesInList()).toEqual(filesOnServer);
+      expect(notificationsService.success).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('should load the data of a section when an earlier save has sent its changes', async () => {
+    saveTitle();
+    saveSection('traditionalpageone');
+    // Only the changes that are newer than the running save are kept
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    operationsBuilder.replace(titlePath, 'Newer title', true);
+    saveSection('traditionalpageone');
+
+    accept(0);
+    accept(1);
+    submission$.next(createSuccessfulRemoteDataObject({ id: submissionId, sections: { upload: { files: files.slice(1) } } }));
+    expect(filesInList()).toEqual(files.slice(1));
+  });
+
+  it('should not send a change of a file that is not in the list any more', () => {
+    deleteFile(0);
+    const file = deleteFile(0);
+    const dialog = saveDescription(0);
+
+    accept(0);
+    expect(sentOperations()).toEqual([deleteOfFile(0)]);
+    expect(file.processingDelete$.getValue()).toBeFalse();
+    expect(dialog.isSaving).toBeFalse();
+    expect(notificationsService.error).toHaveBeenCalledTimes(1);
+  });
+
   [
     { name: 'the delete of a file', change: () => deleteFile(0) },
     { name: 'the change of the collection', change: () => changeCollection() },
@@ -493,6 +548,16 @@ describe('Changes of a file and of the collection while the submission is being 
         refuse(0);
         expect(deposit).not.toHaveBeenCalled();
       });
+    });
+
+    it('should stay in the submission after Save for later', () => {
+      const redirect = spyOn(TestBed.inject(SubmissionService), 'redirectToMyDSpace');
+      deleteFile(0);
+      store.dispatch(new SaveForLaterSubmissionFormAction(submissionId));
+
+      refuse(0);
+      expect(redirect).not.toHaveBeenCalled();
+      expect(notificationsService.success).not.toHaveBeenCalled();
     });
 
     it('should still deposit another submission that is opened in the meantime', () => {
