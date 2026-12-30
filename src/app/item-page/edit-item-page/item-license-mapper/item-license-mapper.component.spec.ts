@@ -1,9 +1,14 @@
 import { CommonModule } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
+  Component,
+} from '@angular/core';
+import {
   ComponentFixture,
   TestBed,
 } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ActivatedRoute } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { NgbModule } from '@ng-bootstrap/ng-bootstrap';
@@ -27,6 +32,7 @@ import { getMockRemoteDataBuildService } from '../../../shared/mocks/remote-data
 import { getMockRequestService } from '../../../shared/mocks/request.service.mock';
 import { NotificationsService } from '../../../shared/notifications/notifications.service';
 import {
+  createFailedRemoteDataObject,
   createFailedRemoteDataObject$,
   createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
@@ -35,6 +41,20 @@ import { HALEndpointServiceStub } from '../../../shared/testing/hal-endpoint-ser
 import { NotificationsServiceStub } from '../../../shared/testing/notifications-service.stub';
 import { createPaginatedList } from '../../../shared/testing/utils.test';
 import { ItemLicenseMapperComponent } from './item-license-mapper.component';
+
+/**
+ * The page with the tabs uses the OnPush strategy
+ */
+@Component({
+  selector: 'ds-test-parent',
+  template: '<ds-item-license-mapper></ds-item-license-mapper>',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    ItemLicenseMapperComponent,
+  ],
+})
+class TestParentComponent {
+}
 
 describe('ItemLicenseMapperComponent', () => {
   let component: ItemLicenseMapperComponent;
@@ -49,6 +69,9 @@ describe('ItemLicenseMapperComponent', () => {
     metadata: {
       'dspace.entity.type': [
         { value: 'Person' },
+      ],
+      'dc.rights': [
+        { value: 'Current license' },
       ],
     },
     _links: {
@@ -84,7 +107,7 @@ describe('ItemLicenseMapperComponent', () => {
     itemService = jasmine.createSpyObj('itemService', { invalidateByHref: of(true) });
     notificationsService = new NotificationsServiceStub();
     await TestBed.configureTestingModule({
-      imports: [CommonModule, FormsModule, RouterTestingModule.withRoutes([]), TranslateModule.forRoot(), NgbModule, ItemLicenseMapperComponent],
+      imports: [CommonModule, FormsModule, RouterTestingModule.withRoutes([]), TranslateModule.forRoot(), NgbModule, NoopAnimationsModule, ItemLicenseMapperComponent],
       providers: [
         { provide: ActivatedRoute, useValue: routeStub },
         { provide: ClarinLicenseDataService, useValue: clarinLicenseService },
@@ -111,6 +134,128 @@ describe('ItemLicenseMapperComponent', () => {
     fixture.nativeElement.querySelector('.alert-info button').click();
 
     expect(component.removeLicense).toHaveBeenCalled();
+  });
+
+  describe('load error', () => {
+    const errorMessage = () => fixture.nativeElement.querySelector('ds-error');
+    const init = () => {
+      fixture = TestBed.createComponent(ItemLicenseMapperComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    };
+
+    it('should not be shown when the licenses are loaded', () => {
+      expect(errorMessage()).toBeNull();
+    });
+
+    it('should be shown when the list of licenses cannot be loaded', () => {
+      (clarinLicenseService.findAll as jasmine.Spy).and.returnValue(createFailedRemoteDataObject$());
+      init();
+      expect(errorMessage()).not.toBeNull();
+    });
+
+    it('should be shown when the current license cannot be loaded', () => {
+      (clarinLicenseService.searchBy as jasmine.Spy).and.returnValue(createFailedRemoteDataObject$());
+      init();
+      expect(errorMessage()).not.toBeNull();
+    });
+
+    it('should not be shown for an item without a license', () => {
+      spyOn(mockItem, 'firstMetadataValue').and.returnValue(undefined);
+      (clarinLicenseService.searchBy as jasmine.Spy).and.returnValue(createFailedRemoteDataObject$());
+      init();
+      expect(clarinLicenseService.searchBy).toHaveBeenCalledTimes(1);
+      expect(errorMessage()).toBeNull();
+    });
+
+    ['findAll', 'searchBy'].forEach((request) => {
+      it(`should be shown when ${request} fails after the page is rendered`, () => {
+        const response$ = new Subject<any>();
+        clarinLicenseService[request].and.returnValue(response$);
+        const parent = TestBed.createComponent(TestParentComponent);
+        parent.detectChanges();
+
+        createFailedRemoteDataObject$().subscribe((licensesRD) => response$.next(licensesRD));
+        parent.detectChanges();
+
+        expect(parent.nativeElement.querySelector('ds-error')).not.toBeNull();
+      });
+    });
+
+    it('should be shown when the attached license cannot be loaded, until another one is', () => {
+      spyOn(rdbService, 'buildFromRequestUUIDAndAwait').and.returnValue(createSuccessfulRemoteDataObject$<any>({}));
+      const license = Object.assign(new ClarinLicense(), { id: 5, name: 'New license' });
+      (clarinLicenseService.findById as jasmine.Spy).and.returnValues(createFailedRemoteDataObject$(), createSuccessfulRemoteDataObject$(license));
+
+      component.selectedLicenseId = 5;
+      component.updateLicense();
+      fixture.detectChanges();
+      expect(errorMessage()).not.toBeNull();
+
+      component.selectedLicenseId = 5;
+      component.updateLicense();
+      fixture.detectChanges();
+      expect(errorMessage()).toBeNull();
+    });
+
+    it('should disappear when the license that could not be loaded is removed', () => {
+      spyOn(rdbService, 'buildFromRequestUUIDAndAwait').and.returnValue(createSuccessfulRemoteDataObject$<any>({}));
+      (clarinLicenseService.searchBy as jasmine.Spy).and.returnValue(createFailedRemoteDataObject$());
+      init();
+
+      component.removeLicense();
+      component.updateLicense();
+      fixture.detectChanges();
+
+      expect(errorMessage()).toBeNull();
+    });
+
+    it('should disappear when the list of licenses is loaded on the second try', () => {
+      spyOn(rdbService, 'buildFromRequestUUIDAndAwait').and.returnValue(createFailedRemoteDataObject$());
+      (clarinLicenseService.findAll as jasmine.Spy).and.returnValues(createFailedRemoteDataObject$(), createSuccessfulRemoteDataObject$(createPaginatedList([])));
+      init();
+
+      component.removeLicense();
+      component.updateLicense();
+      fixture.detectChanges();
+
+      expect(clarinLicenseService.findAll).toHaveBeenCalledTimes(3);
+      expect(errorMessage()).toBeNull();
+    });
+
+    [
+      { state: 'is loaded', response: createSuccessfulRemoteDataObject(createPaginatedList([])) },
+      { state: 'cannot be loaded', response: createFailedRemoteDataObject() },
+    ].forEach(({ state, response }) => {
+      it(`should not come back when the first list of licenses ${state} after the second one`, () => {
+        const licenses = [new ClarinLicense()];
+        const first$ = new Subject<any>();
+        spyOn(rdbService, 'buildFromRequestUUIDAndAwait').and.returnValue(createFailedRemoteDataObject$());
+        (clarinLicenseService.findAll as jasmine.Spy).and.returnValues(first$, createSuccessfulRemoteDataObject$(createPaginatedList(licenses)));
+        init();
+
+        component.removeLicense();
+        component.updateLicense();
+        first$.next(response);
+        fixture.detectChanges();
+
+        expect(component.allLicenses.value).toEqual(licenses);
+        expect(errorMessage()).toBeNull();
+      });
+    });
+
+    it('should stay when a license is attached and the list of licenses is not loaded', () => {
+      spyOn(rdbService, 'buildFromRequestUUIDAndAwait').and.returnValue(createSuccessfulRemoteDataObject$<any>({}));
+      (clarinLicenseService.findAll as jasmine.Spy).and.returnValue(createFailedRemoteDataObject$());
+      (clarinLicenseService.findById as jasmine.Spy).and.returnValue(createSuccessfulRemoteDataObject$(new ClarinLicense()));
+      init();
+
+      component.selectedLicenseId = 5;
+      component.updateLicense();
+      fixture.detectChanges();
+
+      expect(errorMessage()).not.toBeNull();
+    });
   });
 
   describe('updateLicense', () => {
@@ -249,6 +394,115 @@ describe('ItemLicenseMapperComponent', () => {
       fixture.detectChanges();
 
       expect(component.currentLicense.value).toBeNull();
+    });
+
+    describe('when the server has not answered to an update', () => {
+      const newLicense = Object.assign(new ClarinLicense(), { id: 5, name: 'New license' });
+      let response$: Subject<any>;
+
+      const expectChangeDisabled = async (disabled: boolean) => {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(fixture.nativeElement.querySelector('button.text-info').getAttribute('aria-disabled')).toBe(String(disabled));
+        expect(fixture.nativeElement.querySelector('select').disabled).toBe(disabled);
+      };
+
+      beforeEach(() => {
+        response$ = new Subject<any>();
+        (rdbService.buildFromRequestUUIDAndAwait as jasmine.Spy).and.returnValue(response$);
+        (clarinLicenseService.findById as jasmine.Spy).and.returnValue(createSuccessfulRemoteDataObject$(newLicense));
+        initWithCurrentLicense(of(currentLicenseRD));
+        component.selectedLicenseId = 5;
+        fixture.detectChanges();
+        clickOn('button.btn-primary');
+      });
+
+      it('should not take another change', async () => {
+        await expectChangeDisabled(true);
+        expectUpdateDisabled(true);
+
+        clickOn('button.btn-primary');
+        expectSentLicenseId(5);
+        expect(component.currentLicense.value).toBe(currentLicense);
+      });
+
+      it('should take another change after the license is attached', async () => {
+        response$.next(createSuccessfulRemoteDataObject({}));
+
+        await expectChangeDisabled(false);
+        expectUpdateDisabled(true);
+        expect(component.currentLicense.value).toBe(newLicense);
+      });
+
+      it('should offer the same change again after the server refuses it', async () => {
+        response$.next(createFailedRemoteDataObject());
+
+        await expectChangeDisabled(false);
+        expectUpdateDisabled(false);
+        expect(component.selectedLicenseId).toBe(5);
+        expect(component.currentLicense.value).toBe(currentLicense);
+      });
+    });
+
+    [
+      { state: 'is loaded', response: currentLicenseRD },
+      { state: 'cannot be loaded', response: createFailedRemoteDataObject() },
+    ].forEach(({ state, response }) => {
+      it(`should keep the attached license when the one before it ${state} later`, () => {
+        const newLicense = Object.assign(new ClarinLicense(), { id: 5, name: 'New license' });
+        const response$ = new Subject<any>();
+        (clarinLicenseService.findById as jasmine.Spy).and.returnValue(createSuccessfulRemoteDataObject$(newLicense));
+        initWithCurrentLicense(response$);
+        component.selectedLicenseId = 5;
+        fixture.detectChanges();
+
+        clickOn('button.btn-primary');
+        response$.next(response);
+        fixture.detectChanges();
+
+        expect(component.currentLicense.value).toBe(newLicense);
+        expect(fixture.nativeElement.querySelector('ds-error')).toBeNull();
+      });
+    });
+
+    describe('when the first attached license is loaded after a later change', () => {
+      const newLicense = Object.assign(new ClarinLicense(), { id: 6, name: 'New license' });
+      let response$: Subject<any>;
+
+      beforeEach(() => {
+        response$ = new Subject<any>();
+        (clarinLicenseService.findById as jasmine.Spy).and.returnValues(response$, createSuccessfulRemoteDataObject$(newLicense));
+        initWithCurrentLicense(of(currentLicenseRD));
+        component.selectedLicenseId = 5;
+        fixture.detectChanges();
+        clickOn('button.btn-primary');
+      });
+
+      [
+        { state: 'is loaded', response: createSuccessfulRemoteDataObject(new ClarinLicense()) },
+        { state: 'cannot be loaded', response: createFailedRemoteDataObject() },
+      ].forEach(({ state, response }) => {
+        it(`should keep the item without a license when it was removed and the old one ${state}`, () => {
+          clickOn('button.text-info');
+          clickOn('button.btn-primary');
+          response$.next(response);
+          fixture.detectChanges();
+
+          expect(component.currentLicense.value).toBeNull();
+          expect(fixture.nativeElement.querySelector('ds-error')).toBeNull();
+        });
+
+        it(`should keep the new license when another one was attached and the old one ${state}`, () => {
+          component.selectedLicenseId = 6;
+          fixture.detectChanges();
+          clickOn('button.btn-primary');
+          response$.next(response);
+          fixture.detectChanges();
+
+          expect(component.currentLicense.value).toBe(newLicense);
+          expect(fixture.nativeElement.querySelector('ds-error')).toBeNull();
+        });
+      });
     });
   });
 });

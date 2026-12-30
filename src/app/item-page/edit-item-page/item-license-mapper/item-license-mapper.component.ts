@@ -16,13 +16,14 @@ import {
 import {
   BehaviorSubject,
   Observable,
+  Subscription,
 } from 'rxjs';
 import {
+  finalize,
   map,
-  skip,
   switchMap,
   take,
-  takeUntil,
+  tap,
 } from 'rxjs/operators';
 
 import {
@@ -45,11 +46,10 @@ import { hasFailed } from '../../../core/data/request-entry-state.model';
 import { ClarinLicense } from '../../../core/shared/clarin/clarin-license.model';
 import { HALEndpointService } from '../../../core/shared/hal-endpoint.service';
 import { Item } from '../../../core/shared/item.model';
-import {
-  getFirstCompletedRemoteData,
-  getFirstSucceededRemoteListPayload,
-} from '../../../core/shared/operators';
+import { getFirstCompletedRemoteData } from '../../../core/shared/operators';
 import { BtnDisabledDirective } from '../../../shared/btn-disabled.directive';
+import { isEmpty } from '../../../shared/empty.util';
+import { ErrorComponent } from '../../../shared/error/error.component';
 import { NotificationsService } from '../../../shared/notifications/notifications.service';
 import { getItemPageRoute } from '../../item-page-routing-paths';
 
@@ -57,6 +57,7 @@ import { getItemPageRoute } from '../../item-page-routing-paths';
   imports: [
     AsyncPipe,
     BtnDisabledDirective,
+    ErrorComponent,
     FormsModule,
     RouterLink,
     TranslateModule,
@@ -90,6 +91,31 @@ export class ItemLicenseMapperComponent implements OnInit {
    * If the user removed the current license and the change is not saved yet.
    */
   licenseRemoved = false;
+
+  /**
+   * If the current license could not be loaded.
+   */
+  currentLicenseFailed = new BehaviorSubject<boolean>(false);
+
+  /**
+   * If the list of all licenses could not be loaded.
+   */
+  allLicensesFailed = new BehaviorSubject<boolean>(false);
+
+  /**
+   * The loading of the current license. A later change of the license cancels it.
+   */
+  private currentLicenseSub: Subscription;
+
+  /**
+   * The loading of all licenses. A later one cancels it.
+   */
+  private allLicensesSub: Subscription;
+
+  /**
+   * If the server has not answered to the update yet. The license can not be changed again until then.
+   */
+  isUpdating = new BehaviorSubject<boolean>(false);
 
   /**
    * The current item UUID.
@@ -137,11 +163,15 @@ export class ItemLicenseMapperComponent implements OnInit {
     // Load all licenses
     options.elementsPerPage = MAX_PAGE_SIZE;
 
-    this.clarinLicenseService.findAll(options, false)
+    this.allLicensesSub?.unsubscribe();
+    this.allLicensesSub = this.clarinLicenseService.findAll(options, false)
       .pipe(
-        getFirstSucceededRemoteListPayload(),
-      ).subscribe((licenses) => {
-        this.allLicenses.next(licenses);
+        getFirstCompletedRemoteData(),
+      ).subscribe((licensesRD) => {
+        this.allLicensesFailed.next(licensesRD.hasFailed);
+        if (licensesRD.hasSucceeded) {
+          this.allLicenses.next(licensesRD.payload.page);
+        }
       });
   }
 
@@ -156,6 +186,10 @@ export class ItemLicenseMapperComponent implements OnInit {
       licenseName = itemRD.payload.firstMetadataValue('dc.rights');
     });
 
+    if (isEmpty(licenseName)) {
+      return;
+    }
+
     // Create request options - add license name to search params
     const options = {
       searchParams: [
@@ -165,18 +199,21 @@ export class ItemLicenseMapperComponent implements OnInit {
 
 
     // Fetch license by name and set it to currentLicense
-    this.clarinLicenseService.searchBy('byName', options, false)
+    this.currentLicenseSub = this.clarinLicenseService.searchBy('byName', options, false)
       .pipe(
         getFirstCompletedRemoteData(),
+        tap((clList: RemoteData<PaginatedList<ClarinLicense>>) => this.currentLicenseFailed.next(clList.hasFailed)),
         switchMap((clList: RemoteData<PaginatedList<ClarinLicense>>) => clList?.payload?.page ?? []),
-        // A late response must not overwrite the license which the user has already changed
-        takeUntil(this.currentLicense.pipe(skip(1))),
       ).subscribe((license) => {
         this.currentLicense.next(license);
       });
   }
 
+  /**
+   * Remove the current license from the page. The item is changed by the update.
+   */
   removeLicense() {
+    this.currentLicenseSub?.unsubscribe();
     this.licenseRemoved = true;
     this.selectedLicenseId = null;
     this.currentLicense.next(null);
@@ -193,7 +230,7 @@ export class ItemLicenseMapperComponent implements OnInit {
    * Update item's metadata and bitstream with new license and show notification on success/failure.
    */
   updateLicense() {
-    if (!this.hasChange()) {
+    if (!this.hasChange() || this.isUpdating.value) {
       return;
     }
     // Attach the selected license, or only detach the current one. `-1` is a special value for no license.
@@ -206,17 +243,17 @@ export class ItemLicenseMapperComponent implements OnInit {
    * @param licenseId `-1` when the license was only detached
    */
   private showLicense(licenseId) {
+    this.currentLicenseSub?.unsubscribe();
     if (licenseId === -1) {
       this.currentLicense.next(null);
+      this.currentLicenseFailed.next(false);
       return;
     }
-    this.clarinLicenseService.findById(String(licenseId))
+    this.currentLicenseSub = this.clarinLicenseService.findById(String(licenseId))
       .pipe(getFirstCompletedRemoteData())
       .subscribe((licenseRD: RemoteData<ClarinLicense>) => {
-        // A remove click while the license was loading wins
-        if (!this.licenseRemoved) {
-          this.currentLicense.next(licenseRD.payload);
-        }
+        this.currentLicense.next(licenseRD.payload);
+        this.currentLicenseFailed.next(licenseRD.hasFailed);
       });
   }
 
@@ -241,6 +278,7 @@ export class ItemLicenseMapperComponent implements OnInit {
     const requestId = this.requestService.generateRequestId();
     const putRequest = new PutRequest(requestId, url);
     // call put request
+    this.isUpdating.next(true);
     this.requestService.send(putRequest);
 
     // Process response. The cached item still has the old license metadata, so mark it as stale.
@@ -248,7 +286,10 @@ export class ItemLicenseMapperComponent implements OnInit {
       switchMap((itemRD) => this.itemService.invalidateByHref(itemRD.payload._links.self.href)),
     ));
     response
-      .pipe(getFirstCompletedRemoteData())
+      .pipe(
+        getFirstCompletedRemoteData(),
+        finalize(() => this.isUpdating.next(false)),
+      )
       .subscribe((responseRD$: RemoteData<Item>) => {
         if (hasFailed(responseRD$.state)) {
           this.notificationsService.error(null, this.translateService.instant('item.edit.license.update.error'));
