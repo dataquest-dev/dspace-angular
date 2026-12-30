@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectorRef,
   Component,
@@ -116,11 +117,12 @@ export class EpicHandleNewComponent implements OnInit {
       }),
     ).subscribe({
       next: (handle: EpicHandle) => this.existingHandle = handle,
-      error: (error: any) => {
-        if (error.status === 404) {
+      error: (error: unknown) => {
+        const response = error as HttpErrorResponse;
+        if (response.status === 404) {
           this.existingHandle = Object.assign(new EpicHandle(), { id });
         } else {
-          this.notificationService.error(this.translateService.instant('epic-handle-table.new-handle.exists', { handle: id }), error.error?.message);
+          this.notificationService.error(this.translateService.instant('epic-handle-table.new-handle.exists', { handle: id }), response.error?.message);
         }
       },
     });
