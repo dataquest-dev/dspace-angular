@@ -23,6 +23,7 @@ import { DsoEditMenuComponent } from '../../../../../app/shared/dso-page/dso-edi
 import { ErrorComponent } from '../../../../../app/shared/error/error.component';
 import { ThemedLoadingComponent } from '../../../../../app/shared/loading/themed-loading.component';
 import { ClaimedTaskActionsComponent } from '../../../../../app/shared/mydspace-actions/claimed-task/claimed-task-actions.component';
+import { ListableObjectComponentLoaderComponent } from '../../../../../app/shared/object-collection/shared/listable-object/listable-object-component-loader.component';
 import { ReplacePipe } from '../../../../../app/shared/utils/replace.pipe';
 import { VarDirective } from '../../../../../app/shared/utils/var.directive';
 
@@ -45,6 +46,7 @@ import { VarDirective } from '../../../../../app/shared/utils/var.directive';
     ItemVersionsComponent,
     ItemVersionsNoticeComponent,
     KeyValuePipe,
+    ListableObjectComponentLoaderComponent,
     NgTemplateOutlet,
     ReplacePipe,
     RouterLink,
