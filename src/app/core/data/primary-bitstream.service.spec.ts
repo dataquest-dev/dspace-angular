@@ -171,20 +171,13 @@ describe('PrimaryBitstreamService', () => {
         (bundleDataService.findByHref as jasmine.Spy<any>).and.returnValue(of(bundleServiceResult));
       });
 
-      it('should delegate the call to createAndSendRequest and request the bundle from the bundleDataService', () => {
+      it('should return the failed response', () => {
         const result = service.delete(testBundle);
-        result.subscribe();
+        getTestScheduler().expectObservable(result).toBe('(a|)', { a: testResult });
         expect((service as any).createAndSendRequest).toHaveBeenCalledWith(
           DeleteRequest,
           testBundle._links.primaryBitstream.href,
         );
-        expect(bundleDataService.findByHref).toHaveBeenCalledWith(testBundle.self, true);
-
-      });
-
-      it('should delegate the call to createAndSendRequest and', () => {
-        const result = service.delete(bundle);
-        getTestScheduler().expectObservable(result).toBe('(a|)', { a: bundleServiceResult });
       });
     });
   });

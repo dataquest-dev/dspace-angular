@@ -163,7 +163,7 @@ export class MediaViewerComponent implements OnDestroy, OnInit {
   createMediaViewerItem(original: Bitstream, format: BitstreamFormat, thumbnail: Bitstream): MediaViewerItem {
     const mediaItem = new MediaViewerItem();
     mediaItem.bitstream = original;
-    mediaItem.format = format.mimetype.split('/')[0];
+    mediaItem.format = format.mimetype?.split('/')[0];
     mediaItem.mimetype = format.mimetype;
     mediaItem.thumbnail = thumbnail ? thumbnail._links.content.href : null;
     mediaItem.accessToken = this.accessToken;

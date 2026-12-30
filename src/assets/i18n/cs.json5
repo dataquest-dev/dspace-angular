@@ -1464,6 +1464,9 @@
   // "bitstream.edit.notifications.error.format.title": "An error occurred saving the bitstream's format",
   "bitstream.edit.notifications.error.format.title": "Došlo k chybě při ukládání formátu bitového toku",
 
+  // "bitstream.edit.notifications.error.metadata.title": "An error occurred saving the bitstream's name and metadata",
+  "bitstream.edit.notifications.error.metadata.title": "Při ukládání názvu a metadat souboru došlo k chybě",
+
   // "bitstream.edit.notifications.error.primaryBitstream.title": "An error occurred saving the primary bitstream",
   "bitstream.edit.notifications.error.primaryBitstream.title": "Při ukládání primárního datového toku došlo k chybě",
 
