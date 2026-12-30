@@ -45,6 +45,7 @@ import {
 import { ThemedLoadingComponent } from '../../shared/loading/themed-loading.component';
 import { PaginationComponent } from '../../shared/pagination/pagination.component';
 import { VarDirective } from '../../shared/utils/var.directive';
+import { PREFIX_PATTERN } from '../epic-handle-prefix/epic-handle-prefix.component';
 import {
   EPIC_HANDLE_TABLE_EDIT_HANDLE_PATH,
   EPIC_HANDLE_TABLE_NEW_HANDLE_PATH,
@@ -368,7 +369,7 @@ export class EpicHandleTableComponent implements OnInit, OnDestroy {
     }
     if (val.includes('/')) {
       const parts = val.split('/');
-      return parts.length === 2 && parts[0].length > 0 && parts[1].length > 0;
+      return parts.length === 2 && PREFIX_PATTERN.test(parts[0]) && parts[1].length > 0;
     }
     if (val === this.prefix) {
       return false;

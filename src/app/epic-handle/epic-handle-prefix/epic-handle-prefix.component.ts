@@ -10,7 +10,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { EpicHandleDataService } from '../../core/data/epic-handle-data.service';
 
 // The parts of a prefix can be separated by a dot, for example 21.T11148
-const PREFIX_PATTERN = /^[a-zA-Z0-9]+(\.[a-zA-Z0-9]+)*$/;
+export const PREFIX_PATTERN = /^[a-zA-Z0-9]+(\.[a-zA-Z0-9]+)*$/;
 
 @Component({
   imports: [
