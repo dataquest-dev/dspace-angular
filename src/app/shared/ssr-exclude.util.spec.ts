@@ -25,8 +25,14 @@ describe('getSsrExcludePatterns', () => {
   it('should match the same path again when the pattern has the flag "g" or "y"', () => {
     ['g', 'y', 'gi'].forEach((flag: string) => {
       const [pattern] = getSsrExcludePatterns(config('^/search$', flag));
-      expect([1, 2, 3].map(() => pattern.test('/search'))).toEqual([true, true, true]);
+      expect([1, 2, 3].map(() => '/search'.search(pattern))).toEqual([0, 0, 0]);
     });
+  });
+
+  it('should match only the start of the path when the pattern has the flag "y"', () => {
+    const [pattern] = getSsrExcludePatterns(config('/search', 'y'));
+    expect('/search/advanced'.search(pattern)).toBe(0);
+    expect('/browse/search'.search(pattern)).toBe(-1);
   });
 
   it('should not fail on a wrong pattern when SSR is disabled', () => {
