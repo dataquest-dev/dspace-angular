@@ -3,6 +3,7 @@ import {
   TestBed,
 } from '@angular/core/testing';
 import {
+  AbstractControl,
   NG_ASYNC_VALIDATORS,
   NG_VALIDATORS,
   ReactiveFormsModule,
@@ -31,6 +32,7 @@ import {
   DynamicTextAreaModel,
   DynamicTimePickerModel,
 } from '@ng-dynamic-forms/core';
+import { DynamicNGBootstrapInputComponent } from '@ng-dynamic-forms/ui-ng-bootstrap';
 import { TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
@@ -491,6 +493,98 @@ describe('FormBuilderService test suite', () => {
     expect(service.findById('testRating', testModel) instanceof DynamicRatingModel).toBe(true);
     expect(service.findById('testColorPicker', testModel) instanceof DynamicColorPickerModel).toBe(true);
     expect(service.findById('testConcatGroup', testModel) instanceof DynamicConcatModel).toBe(true);
+  });
+
+  describe('the required inputs of a complex field', () => {
+    beforeEach(() => (service as any).validationService = new (DynamicFormValidationService as any)());
+
+    const inputIds = ['type', 'organization', 'identifier'];
+    let model: DynamicComplexModel;
+    const createRow = (required: boolean, readOnlyId?: string) => {
+      model = new DynamicComplexModel({
+        id: 'local_sponsor_COMPLEX_GROUP',
+        group: inputIds.map((id) => new DsDynamicInputModel({
+          id,
+          readOnly: id === readOnlyId,
+          required: id !== 'identifier',
+          validators: id === 'identifier' ? {} : { required: null },
+        } as any)),
+        required,
+      } as any);
+      return service.createFormGroup([model]).get(model.id);
+    };
+    const missing = (row: AbstractControl) => inputIds.filter((id) => row.get(id).hasError('required'));
+
+    it('should be missing in an empty row of a mandatory field', () => {
+      expect(missing(createRow(true))).toEqual(['type', 'organization']);
+    });
+
+    it('should be missing in a row of an optional field only when another input has a value', () => {
+      const row = createRow(false);
+      expect(missing(row)).toEqual([]);
+      expect(row.valid).toBeTrue();
+
+      row.get('identifier').setValue(new FormFieldMetadataValueObject('info:eu-repo/grantAgreement'));
+      expect(missing(row)).toEqual(['type', 'organization']);
+      expect(row.valid).toBeFalse();
+
+      row.get('type').setValue('EU');
+      expect(missing(row)).toEqual(['organization']);
+
+      row.get('organization').setValue('European Commission');
+      expect(row.valid).toBeTrue();
+
+      row.get('organization').setValue('');
+      expect(missing(row)).toEqual(['organization']);
+
+      row.get('type').setValue(null);
+      row.get('identifier').setValue(new FormFieldMetadataValueObject(''));
+      expect(row.valid).toBeTrue();
+    });
+
+    it('should be missing in a row of an optional field when only a read-only input has a value', () => {
+      const row = createRow(false, 'identifier');
+      expect(row.valid).toBeTrue();
+
+      row.get('identifier').setValue(new FormFieldMetadataValueObject('info:eu-repo/grantAgreement'));
+      expect(missing(row)).toEqual(['type', 'organization']);
+    });
+
+    it('should not show the error in the other inputs at the moment when the row is started', () => {
+      const row = createRow(false);
+      row.get('type').markAsTouched();
+      row.get('organization').markAsTouched();
+
+      row.get('type').setValue('EU');
+      expect(missing(row)).toEqual(['organization']);
+      expect(row.get('organization').touched).toBeFalse();
+
+      row.get('type').setValue('');
+      row.get('organization').setValue('European Commission');
+      row.get('type').markAsTouched();
+      row.get('identifier').setValue('info:eu-repo/grantAgreement');
+      expect(missing(row)).toEqual(['type']);
+      expect(row.get('type').touched).toBeTrue();
+    });
+
+    it('should be missing only in a started row also when the template of the input has the required attribute', () => {
+      (TestBed.inject(DynamicFormValidationService) as any).showErrorMessages = () => false;
+      const row = createRow(false);
+      model.group.forEach((inputModel) => {
+        const input = TestBed.createComponent(DynamicNGBootstrapInputComponent);
+        Object.assign(input.componentInstance, { group: row, model: inputModel });
+        input.detectChanges();
+      });
+      expect(missing(row)).toEqual([]);
+      expect(row.valid).toBeTrue();
+
+      row.get('organization').setValue('European Commission');
+      expect(missing(row)).toEqual(['type']);
+
+      row.get('organization').setValue('');
+      expect(missing(row)).toEqual([]);
+      expect(row.valid).toBeTrue();
+    });
   });
 
   it('should find a complex group model by its base id', () => {

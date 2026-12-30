@@ -4,6 +4,7 @@ import {
 } from '@angular/core';
 import {
   AbstractControl,
+  AbstractControlOptions,
   UntypedFormControl,
   UntypedFormGroup,
 } from '@angular/forms';
@@ -502,6 +503,35 @@ export class FormBuilderService extends DynamicFormService {
    */
   public isComplexGroup(model: DynamicFormControlModel): boolean {
     return this.isCustomGroup(model) && (model.id.indexOf(COMPLEX_GROUP_SUFFIX) !== -1);
+  }
+
+  createFormGroup(formModel: DynamicFormControlModel[], options: AbstractControlOptions = null, parent: DynamicPathable = null): UntypedFormGroup {
+    const formGroup = super.createFormGroup(formModel, options, parent);
+    if (parent instanceof DynamicComplexModel && !parent.required) {
+      this.requireInputsOfStartedRow(formGroup);
+    }
+    return formGroup;
+  }
+
+  /**
+   * An empty row of an optional complex field is valid, so its inputs are missing only when one of them has a value.
+   */
+  private requireInputsOfStartedRow(row: UntypedFormGroup) {
+    row.addValidators(() => {
+      const isStarted = Object.values(row.getRawValue()).some((value: any) => isNotEmpty(typeof value === 'string' ? value : value?.value));
+      Object.values(row.controls).forEach((input) => {
+        const wasMissing = input.hasError('required');
+        input.updateValueAndValidity({ onlySelf: true, emitEvent: false });
+        if (!isStarted && input.hasError('required')) {
+          input.setErrors(null, { emitEvent: false });
+        } else if (!wasMissing && input.hasError('required')) {
+          // a shown error re-creates the input, and the user may be just entering it
+          input.markAsUntouched({ onlySelf: true });
+        }
+      });
+      return null;
+    });
+    row.updateValueAndValidity({ emitEvent: false });
   }
 
   isRowGroup(model: DynamicFormControlModel): boolean {
