@@ -7,6 +7,7 @@ import {
   ActivatedRoute,
   Router,
 } from '@angular/router';
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import {
   TranslateLoader,
   TranslateModule,
@@ -47,6 +48,7 @@ describe('EpicHandleTableComponent', () => {
   let translateService: TranslateService;
   let activatedRoute: any;
   let paginationService;
+  let modalService: jasmine.SpyObj<NgbModal>;
   const mockHandles: EpicHandle[] =  [
     {
       id: '11148/TEST-001',
@@ -78,6 +80,7 @@ describe('EpicHandleTableComponent', () => {
       queryParams: of({ prefix: '11148' }),
     };
     paginationService = new PaginationServiceStub();
+    modalService = jasmine.createSpyObj('NgbModal', ['open']);
     await TestBed.configureTestingModule({
       imports: [
         TranslateModule.forRoot({
@@ -94,6 +97,7 @@ describe('EpicHandleTableComponent', () => {
         { provide: Router, useValue: routerSpy },
         { provide: ActivatedRoute, useValue: activatedRoute },
         { provide: PaginationService, useValue: paginationService },
+        { provide: NgbModal, useValue: modalService },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     })
@@ -348,6 +352,23 @@ describe('EpicHandleTableComponent', () => {
       }, 100);
     });
 
+    [
+      { answer: false, deleted: 0 },
+      { answer: true, deleted: 1 },
+    ].forEach(({ answer, deleted }) => {
+      it(`should ask before it deletes, the answer is ${answer}`, () => {
+        modalService.open.and.returnValue({ componentInstance: { response: of(answer) } } as any);
+        component.selectedHandle = '11148/TEST-001';
+        component.isLoading = false;
+        fixture.detectChanges();
+
+        fixture.nativeElement.querySelector('.btn-danger').click();
+
+        expect(modalService.open).toHaveBeenCalledTimes(1);
+        expect(epicHandleDataService.deleteByHandleId).toHaveBeenCalledTimes(deleted);
+      });
+    });
+
     it('should show why the ePIC service did not delete the handle', () => {
       epicHandleDataService.deleteByHandleId.and.returnValue(of(createFailedRemoteDataObject('The login was refused', 502)));
       component.selectedHandle = '11148/TEST-001';
@@ -360,6 +381,31 @@ describe('EpicHandleTableComponent', () => {
   });
 
   describe('Go to PID', () => {
+    it('should use the prefix that the user typed', () => {
+      fixture.detectChanges();
+      epicHandleDataService.findByPrefixAndSuffix.and.returnValue(of({ id: '21.T11148/TEST-001', url: 'http://example3.com' } as any));
+      component.pidQuery = '21.T11148/TEST-001';
+
+      component.goToPID();
+
+      expect(epicHandleDataService.findByPrefixAndSuffix).toHaveBeenCalledWith('21.T11148', 'TEST-001');
+      expect(router.navigate).toHaveBeenCalledWith(
+        ['/epic-handle-table', 'edit-epic-handle'],
+        { queryParams: { id: '21.T11148/TEST-001', url: 'http://example3.com', prefix: '21.T11148' } },
+      );
+    });
+
+    it('should not send a request when the prefix has characters that change the address', () => {
+      fixture.detectChanges();
+      ['11148?a/TEST-001', '11148#a/TEST-001', '11148%2Fa/TEST-001'].forEach((pid) => {
+        component.pidQuery = pid;
+        component.goToPID();
+      });
+
+      expect(epicHandleDataService.findByPrefixAndSuffix).not.toHaveBeenCalled();
+      expect(notificationsService.error).toHaveBeenCalledWith(null, 'epic-handle-table.pid.invalid');
+    });
+
     it('should show a translated message for a PID that does not exist', () => {
       fixture.detectChanges();
       epicHandleDataService.findByPrefixAndSuffix.and.returnValue(throwError(() => ({ status: 404, error: { status: 404, message: 'Epic handle not found' } })));

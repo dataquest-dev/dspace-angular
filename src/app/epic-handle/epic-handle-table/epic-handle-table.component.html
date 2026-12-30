@@ -91,7 +91,7 @@
               </button>
             </div>
             <div class="btn-group">
-              <button type="button" class="btn btn-danger mt-md-0 mt-2" (click)="deleteHandle()"
+              <button type="button" class="btn btn-danger mt-md-0 mt-2" (click)="confirmDeleteHandle()"
                 [dsBtnDisabled]="selectedHandle === null || isLoading">
                 <i class="fas fa-trash"></i> {{ 'epic-handle-table.button.delete-handle' | translate }}
               </button>

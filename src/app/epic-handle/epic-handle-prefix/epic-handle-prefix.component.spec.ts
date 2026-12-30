@@ -39,6 +39,11 @@ describe('EpicPrefixHandlePageComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('should translate the texts of the form', () => {
+    expect(fixture.nativeElement.querySelector('input').placeholder).toBe('epic-prefix-handle-page.form.prefix-placeholder');
+    expect(fixture.nativeElement.querySelector('button[type="submit"]').textContent).toContain('epic-prefix-handle-page.form.submit-button');
+  });
+
   describe('Form Initialization', () => {
     it('should initialize form with empty prefix', () => {
       expect(component.prefixForm.get('prefix').value).toBe('');
@@ -50,11 +55,16 @@ describe('EpicPrefixHandlePageComponent', () => {
       expect(prefixControl.hasError('required')).toBe(true);
     });
 
-    it('should have pattern validator for alphanumeric only', () => {
+    it('should have pattern validator for alphanumeric parts separated by a dot', () => {
       const prefixControl = component.prefixForm.get('prefix');
 
-      prefixControl.setValue('invalid-prefix!');
-      expect(prefixControl.hasError('pattern')).toBe(true);
+      ['invalid-prefix!', '.21', '21.', '21..T11148'].forEach((prefix) => {
+        prefixControl.setValue(prefix);
+        expect(prefixControl.hasError('pattern')).toBe(true);
+      });
+
+      prefixControl.setValue('21.T11148');
+      expect(prefixControl.hasError('pattern')).toBe(false);
 
       prefixControl.setValue('valid123');
       expect(prefixControl.hasError('pattern')).toBe(false);
@@ -75,6 +85,11 @@ describe('EpicPrefixHandlePageComponent', () => {
       component.prefixForm.get('prefix').setValue('11148');
       component.navigateToEpicHandleList({ prefix: '11148' });
       expect(router.navigate).toHaveBeenCalledWith(['/epic-handle-table'], { queryParams: { prefix: '11148' } });
+    });
+
+    it('should navigate with a prefix that has a dot', () => {
+      component.navigateToEpicHandleList({ prefix: '21.T11148' });
+      expect(router.navigate).toHaveBeenCalledWith(['/epic-handle-table'], { queryParams: { prefix: '21.T11148' } });
     });
 
     it('should trim whitespace from prefix', () => {

@@ -1,4 +1,5 @@
 import {
+  ChangeDetectorRef,
   Component,
   OnInit,
 } from '@angular/core';
@@ -41,6 +42,7 @@ export class EpicHandleEditComponent implements OnInit {
     private route: ActivatedRoute, private router: Router,
     private translateService: TranslateService,
     private epicHandleService: EpicHandleDataService,
+    private cdr: ChangeDetectorRef,
   ) { }
   ngOnInit(): void {
     this.handleId = this.route.snapshot.queryParams.id;
@@ -79,6 +81,7 @@ export class EpicHandleEditComponent implements OnInit {
     this.epicHandleService.update(this.prefix, this.suffix, value.url.trim()).pipe(getFirstCompletedRemoteData())
       .subscribe((handleResponse) => {
         this.isLoading = false;
+        this.cdr.markForCheck();
         if (isNull(handleResponse)) {
           this.notificationService.error('', this.translateService.instant('epic-handle-table.edit-handle.notify.error'));
           return;
@@ -94,6 +97,7 @@ export class EpicHandleEditComponent implements OnInit {
         }
       }, (error: unknown) => {
         this.isLoading = false;
+        this.cdr.markForCheck();
         this.notificationService.error(
           '',
           this.translateService.instant('epic-handle-table.edit-handle.notify.error'),

@@ -18,6 +18,7 @@ import { HALEndpointService } from '../shared/hal-endpoint.service';
 import { DefaultChangeAnalyzer } from './default-change-analyzer.service';
 import { EpicHandleDataService } from './epic-handle-data.service';
 import { RequestService } from './request.service';
+import { RestRequestMethod } from './rest-request-method';
 
 describe('EpicHandleDataService', () => {
   let service: EpicHandleDataService;
@@ -112,6 +113,52 @@ describe('EpicHandleDataService', () => {
       );
       expect(searchReq.request.params.get('url')).toBe(urlPattern);
       searchReq.flush(mockPaginationResponse);
+    });
+  });
+
+  describe('createWithSuffix', () => {
+    it('should send a POST, so the server does not change a handle that already exists', () => {
+      const requestService = TestBed.inject(RequestService) as jasmine.SpyObj<RequestService>;
+      (TestBed.inject(RemoteDataBuildService) as jasmine.SpyObj<RemoteDataBuildService>).buildFromRequestUUID.and.returnValue(of(null));
+
+      (service as any).createWithSuffix(mockPrefix, mockSuffix, 'http://example.com').subscribe();
+
+      const request = requestService.send.calls.mostRecent().args[0];
+      expect(request.method).toBe(RestRequestMethod.POST);
+      expect(request.href).toBe(`${mockBaseUrl}/${mockHandleId}?url=http://example.com`);
+    });
+  });
+
+  describe('a suffix with special characters', () => {
+    const suffix = 'TEST#2?a';
+    const href = `${mockBaseUrl}/${mockPrefix}/TEST%232%3Fa`;
+    let requestService: jasmine.SpyObj<RequestService>;
+
+    beforeEach(() => {
+      requestService = TestBed.inject(RequestService) as jasmine.SpyObj<RequestService>;
+      (TestBed.inject(RemoteDataBuildService) as jasmine.SpyObj<RemoteDataBuildService>).buildFromRequestUUID.and.returnValue(of(null));
+    });
+
+    it('should stay whole when a handle is created', () => {
+      service.createWithSuffix(mockPrefix, suffix, 'http://example.com').subscribe();
+      expect(requestService.send.calls.mostRecent().args[0].href).toBe(`${href}?url=http://example.com`);
+    });
+
+    it('should stay whole when a handle is updated', () => {
+      service.update(mockPrefix, suffix, 'http://example.com').subscribe();
+      expect(requestService.send.calls.mostRecent().args[0].href).toBe(`${href}?url=http://example.com`);
+    });
+
+    it('should stay whole when a handle is deleted', () => {
+      service.delete(mockPrefix, suffix).subscribe();
+      expect(requestService.send.calls.mostRecent().args[0].href).toBe(href);
+    });
+
+    it('should stay whole when a handle is loaded', () => {
+      let handle: EpicHandle;
+      service.findByPrefixAndSuffix(mockPrefix, suffix).subscribe((result) => handle = result);
+      httpMock.expectOne(href).flush({ id: `${mockPrefix}/${suffix}`, url: 'http://example.com' });
+      expect(handle.id).toBe(`${mockPrefix}/${suffix}`);
     });
   });
 
