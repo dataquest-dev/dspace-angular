@@ -1,5 +1,9 @@
 import { CommonModule } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
+  Component,
+} from '@angular/core';
+import {
   ComponentFixture,
   TestBed,
 } from '@angular/core/testing';
@@ -36,6 +40,20 @@ import { HALEndpointServiceStub } from '../../../shared/testing/hal-endpoint-ser
 import { NotificationsServiceStub } from '../../../shared/testing/notifications-service.stub';
 import { createPaginatedList } from '../../../shared/testing/utils.test';
 import { ItemLicenseMapperComponent } from './item-license-mapper.component';
+
+/**
+ * The page with the tabs uses the OnPush strategy
+ */
+@Component({
+  selector: 'ds-test-parent',
+  template: '<ds-item-license-mapper></ds-item-license-mapper>',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    ItemLicenseMapperComponent,
+  ],
+})
+class TestParentComponent {
+}
 
 describe('ItemLicenseMapperComponent', () => {
   let component: ItemLicenseMapperComponent;
@@ -136,6 +154,20 @@ describe('ItemLicenseMapperComponent', () => {
       (clarinLicenseService.searchBy as jasmine.Spy).and.returnValue(createFailedRemoteDataObject$());
       init();
       expect(errorMessage()).not.toBeNull();
+    });
+
+    ['findAll', 'searchBy'].forEach((request) => {
+      it(`should be shown when ${request} fails after the page is rendered`, () => {
+        const response$ = new Subject<any>();
+        clarinLicenseService[request].and.returnValue(response$);
+        const parent = TestBed.createComponent(TestParentComponent);
+        parent.detectChanges();
+
+        createFailedRemoteDataObject$().subscribe((licensesRD) => response$.next(licensesRD));
+        parent.detectChanges();
+
+        expect(parent.nativeElement.querySelector('ds-error')).not.toBeNull();
+      });
     });
 
     it('should be shown when the attached license cannot be loaded, until another one is', () => {
