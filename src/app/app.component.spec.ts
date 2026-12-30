@@ -133,6 +133,15 @@ describe('App component', () => {
     expect(app).toBeTruthy();
   }));
 
+  it('should read the CSS variables only once at the start', () => {
+    const cssService = TestBed.inject(CSSVariableService);
+    spyOn(cssService, 'addCSSVariables');
+
+    TestBed.createComponent(AppComponent);
+
+    expect(cssService.addCSSVariables).toHaveBeenCalledTimes(1);
+  });
+
   it('should read the CSS variables again when the styles of the theme are loaded', () => {
     const cssService = TestBed.inject(CSSVariableService);
     spyOn(cssService, 'addCSSVariables');

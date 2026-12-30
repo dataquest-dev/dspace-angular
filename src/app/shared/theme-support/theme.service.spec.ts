@@ -455,5 +455,20 @@ describe('ThemeService', () => {
       headSpy.appendChild.calls.first().args[0].onload();
       expect(loading).toEqual([false, true, false]);
     });
+
+    it('should tell about the styles of every theme that is loaded', () => {
+      themeService.listenForThemeChanges(true);
+      const firstLink = headSpy.appendChild.calls.first().args[0];
+      headSpy.appendChild.calls.reset();
+      themeService.listenForThemeChanges(true);
+      const secondLink = headSpy.appendChild.calls.first().args[0];
+      const loading: boolean[] = [];
+      themeService.isThemeCSSLoading$.subscribe((value: boolean) => loading.push(value));
+
+      firstLink.onload();
+      secondLink.onload();
+
+      expect(loading).toEqual([true, false, false]);
+    });
   });
 });
