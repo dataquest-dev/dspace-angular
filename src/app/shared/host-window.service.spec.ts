@@ -7,6 +7,7 @@ import {
   cold,
   hot,
 } from 'jasmine-marbles';
+import { BehaviorSubject } from 'rxjs';
 
 import { AppState } from '../app.reducer';
 import {
@@ -278,4 +279,15 @@ describe('HostWindowService', () => {
 
   });
 
+  it('should wait for the breakpoints when the styles of the theme are loaded later', () => {
+    const variables$ = new BehaviorSubject<any>({});
+    store = createMockStore({ initialState: { hostWindow: { width: 400, height: 770 } } });
+    service = new HostWindowService(store, { getAllVariables: () => variables$ } as any);
+    const categories: WidthCategory[] = [];
+    service.widthCategory.subscribe((category: WidthCategory) => categories.push(category));
+
+    variables$.next({ '--bs-sm': '576px', '--bs-md': '768px', '--bs-lg': '992px', '--bs-xl': '1200px' });
+
+    expect(categories).toEqual([WidthCategory.XS]);
+  });
 });

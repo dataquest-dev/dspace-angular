@@ -19,6 +19,7 @@ import {
   TranslateLoader,
   TranslateModule,
 } from '@ngx-translate/core';
+import { BehaviorSubject } from 'rxjs';
 
 import { APP_CONFIG } from '../config/app-config.interface';
 import { environment } from '../environments/environment';
@@ -70,9 +71,11 @@ export function getMockLocaleService(): LocaleService {
 describe('App component', () => {
 
   let breadcrumbsServiceSpy;
+  let isThemeCSSLoading$: BehaviorSubject<boolean>;
 
   const getDefaultTestBedConf = () => {
     breadcrumbsServiceSpy = jasmine.createSpyObj(['listenForRouteChanges']);
+    isThemeCSSLoading$ = new BehaviorSubject(false);
 
     return {
       imports: [
@@ -96,7 +99,7 @@ describe('App component', () => {
         { provide: CSSVariableService, useClass: CSSVariableServiceStub },
         { provide: HostWindowService, useValue: new HostWindowServiceStub(800) },
         { provide: LocaleService, useValue: getMockLocaleService() },
-        { provide: ThemeService, useValue: getMockThemeService() },
+        { provide: ThemeService, useValue: Object.assign(getMockThemeService(), { isThemeCSSLoading$ }) },
         { provide: BreadcrumbsService, useValue: breadcrumbsServiceSpy },
         { provide: APP_CONFIG, useValue: environment },
         provideMockStore({ initialState }),
@@ -129,6 +132,17 @@ describe('App component', () => {
     // Perform test using fixture and service
     expect(app).toBeTruthy();
   }));
+
+  it('should read the CSS variables again when the styles of the theme are loaded', () => {
+    const cssService = TestBed.inject(CSSVariableService);
+    spyOn(cssService, 'addCSSVariables');
+
+    isThemeCSSLoading$.next(true);
+    expect(cssService.addCSSVariables).not.toHaveBeenCalled();
+
+    isThemeCSSLoading$.next(false);
+    expect(cssService.addCSSVariables).toHaveBeenCalledTimes(1);
+  });
 
   describe('when the window is resized', () => {
     let width: number;
