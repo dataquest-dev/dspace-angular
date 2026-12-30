@@ -38,8 +38,10 @@ import { SignpostingDataService } from '../../core/data/signposting-data.service
 import { HeadTagService } from '../../core/metadata/head-tag.service';
 import { LinkHeadService } from '../../core/services/link-head.service';
 import { ServerResponseService } from '../../core/services/server-response.service';
+import { Context } from '../../core/shared/context.model';
 import { Item } from '../../core/shared/item.model';
 import { MetadataValue } from '../../core/shared/metadata.models';
+import { ViewMode } from '../../core/shared/view-mode.model';
 import { WorkflowItem } from '../../core/submission/models/workflowitem.model';
 import { ClaimedTaskDataService } from '../../core/tasks/claimed-task-data.service';
 import { ClaimedTask } from '../../core/tasks/models/claimed-task-object.model';
@@ -51,6 +53,7 @@ import { getMockLinkService } from '../../shared/mocks/link-service.mock';
 import { getMockThemeService } from '../../shared/mocks/theme-service.mock';
 import { TranslateLoaderMock } from '../../shared/mocks/translate-loader.mock';
 import { ClaimedTaskActionsComponent } from '../../shared/mydspace-actions/claimed-task/claimed-task-actions.component';
+import { ListableObjectComponentLoaderComponent } from '../../shared/object-collection/shared/listable-object/listable-object-component-loader.component';
 import {
   createFailedRemoteDataObject,
   createSuccessfulRemoteDataObject,
@@ -232,6 +235,7 @@ describe('FullItemPageComponent', () => {
             ClarinRefBoxComponent,
             ItemVersionsComponent,
             ItemVersionsNoticeComponent,
+            ListableObjectComponentLoaderComponent,
             ThemedLoadingComponent,
             DsoEditMenuComponent,
             ThemedItemAlertsComponent,
@@ -287,6 +291,47 @@ describe('FullItemPageComponent', () => {
       expect(simpleViewBtn).toBeFalsy();
     });
   }));
+
+  ['wfi', 'wsi'].forEach((submissionObject: string) => {
+    describe(`when the item is opened from its ${submissionObject}`, () => {
+      const simpleView = () => fixture.debugElement.query(By.css('ds-listable-object-component-loader'));
+      const metadataTable = () => fixture.debugElement.query(By.css('table'));
+      const clickToggle = () => {
+        fixture.debugElement.query(By.css('.submission-view-toggle')).nativeElement.click();
+        fixture.detectChanges();
+      };
+
+      beforeEach(() => {
+        routeData[submissionObject] = createSuccessfulRemoteDataObject(mockWorkflowItem);
+        comp.ngOnInit();
+        fixture.detectChanges();
+      });
+
+      it('should show the item as on its page, with the files', () => {
+        expect(simpleView().nativeElement.object.uuid).toBe(mockItem.uuid);
+        expect(simpleView().nativeElement.viewMode).toBe(ViewMode.StandalonePage);
+        expect(simpleView().nativeElement.context).toBe(Context.Workspace);
+        expect(metadataTable()).toBeNull();
+        expect(fixture.debugElement.query(By.css('ds-clarin-files-section'))).not.toBeNull();
+      });
+
+      it('should switch to the list of metadata and back', () => {
+        clickToggle();
+        expect(simpleView()).toBeNull();
+        expect(metadataTable()).not.toBeNull();
+
+        clickToggle();
+        expect(simpleView()).not.toBeNull();
+        expect(metadataTable()).toBeNull();
+      });
+    });
+  });
+
+  it('should show only the list of metadata of a published item', () => {
+    expect(fixture.debugElement.query(By.css('ds-listable-object-component-loader'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('.submission-view-toggle'))).toBeNull();
+    expect(fixture.debugElement.query(By.css('table'))).not.toBeNull();
+  });
 
   describe('when the item is withdrawn and the user is an admin', () => {
     beforeEach(() => {
