@@ -715,7 +715,11 @@ export class EditBitstreamPageComponent implements OnInit, OnDestroy {
 
       this.subs.push(bundle$.pipe(
         hasValueOperator(),
-        switchMap((bundle: Bundle) => this.bitstreamService.findByHref(bundle._links.primaryBitstream.href, false)),
+        switchMap((bundle: Bundle) => {
+          // A request that is still on its way would answer with the state before this save
+          this.requestService.setStaleByHrefSubstring(bundle._links.primaryBitstream.href);
+          return this.bitstreamService.findByHref(bundle._links.primaryBitstream.href, false);
+        }),
         getFirstSucceededRemoteDataPayload(),
       ).subscribe((bitstream: Bitstream) => {
         this.primaryBitstreamUUID = hasValue(bitstream) ? bitstream.uuid : null;
