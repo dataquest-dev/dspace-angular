@@ -44,7 +44,7 @@ $(function() {
         categories: ['data'],
       },
       'apache-2': {
-        url: 'http://www.apache.org/licenses/LICENSE-2.0',
+        url: 'http://opensource.org/licenses/Apache-2.0',
       },
       'perl-artistic-2': {
         url: 'http://opensource.org/licenses/Artistic-2.0',
@@ -57,14 +57,18 @@ $(function() {
     onLicenseSelected: function (license) {
     var selectedLic = license["url"];
     var allLic = $("#aspect_submission_StepTransformer_list_license-list li a");
+    var found = null;
     for (var i = 0; i < allLic.length; i++) {
-      if (allLic[i].href == selectedLic) {
-        var id = allLic[i].name.replace("license_", "");
-        document.getElementById('secret-selected-license-from-license-selector').value = id;
-        $("#aspect_submission_StepTransformer_item_license-not-supported-message").addClass("hidden");
-        document.getElementById('secret-change-button').click();
-        return;
+      // More licenses can have the same address, then the name decides
+      if (allLic[i].href == selectedLic && (!found || allLic[i].textContent.trim() == license["name"])) {
+        found = allLic[i];
       }
+    }
+    if (found) {
+      document.getElementById('secret-selected-license-from-license-selector').value = found.name.replace("license_", "");
+      $("#aspect_submission_StepTransformer_item_license-not-supported-message").addClass("hidden");
+      document.getElementById('secret-change-button').click();
+      return;
     }
     $("#aspect_submission_StepTransformer_item_license-not-supported-message").removeClass("hidden");
       document.getElementById('secret-change-button').click();
