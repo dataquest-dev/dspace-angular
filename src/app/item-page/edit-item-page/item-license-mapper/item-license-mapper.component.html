@@ -1,7 +1,7 @@
 <div class="container mt-2">
   <div class="row">
     <div class="col-12">
-      @if (currentLicenseFailed || allLicensesFailed) {
+      @if ((currentLicenseFailed | async) || (allLicensesFailed | async)) {
         <ds-error message="{{'clarin.license.all-page.load-error' | translate}}"></ds-error>
       }
       <h2>{{'item.edit.license.head' | translate}}</h2>

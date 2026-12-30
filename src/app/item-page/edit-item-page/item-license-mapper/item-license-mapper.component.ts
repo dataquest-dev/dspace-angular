@@ -94,12 +94,12 @@ export class ItemLicenseMapperComponent implements OnInit {
   /**
    * If the current license could not be loaded.
    */
-  currentLicenseFailed = false;
+  currentLicenseFailed = new BehaviorSubject<boolean>(false);
 
   /**
    * If the list of all licenses could not be loaded.
    */
-  allLicensesFailed = false;
+  allLicensesFailed = new BehaviorSubject<boolean>(false);
 
   /**
    * The current item UUID.
@@ -151,7 +151,7 @@ export class ItemLicenseMapperComponent implements OnInit {
       .pipe(
         getFirstCompletedRemoteData(),
       ).subscribe((licensesRD) => {
-        this.allLicensesFailed = licensesRD.hasFailed;
+        this.allLicensesFailed.next(licensesRD.hasFailed);
         if (licensesRD.hasSucceeded) {
           this.allLicenses.next(licensesRD.payload.page);
         }
@@ -181,7 +181,7 @@ export class ItemLicenseMapperComponent implements OnInit {
     this.clarinLicenseService.searchBy('byName', options, false)
       .pipe(
         getFirstCompletedRemoteData(),
-        tap((clList: RemoteData<PaginatedList<ClarinLicense>>) => this.currentLicenseFailed = clList.hasFailed),
+        tap((clList: RemoteData<PaginatedList<ClarinLicense>>) => this.currentLicenseFailed.next(clList.hasFailed)),
         switchMap((clList: RemoteData<PaginatedList<ClarinLicense>>) => clList?.payload?.page ?? []),
         // A late response must not overwrite the license which the user has already changed
         takeUntil(this.currentLicense.pipe(skip(1))),
@@ -222,7 +222,7 @@ export class ItemLicenseMapperComponent implements OnInit {
   private showLicense(licenseId) {
     if (licenseId === -1) {
       this.currentLicense.next(null);
-      this.currentLicenseFailed = false;
+      this.currentLicenseFailed.next(false);
       return;
     }
     this.clarinLicenseService.findById(String(licenseId))
@@ -231,7 +231,7 @@ export class ItemLicenseMapperComponent implements OnInit {
         // A remove click while the license was loading wins
         if (!this.licenseRemoved) {
           this.currentLicense.next(licenseRD.payload);
-          this.currentLicenseFailed = licenseRD.hasFailed;
+          this.currentLicenseFailed.next(licenseRD.hasFailed);
         }
       });
   }
