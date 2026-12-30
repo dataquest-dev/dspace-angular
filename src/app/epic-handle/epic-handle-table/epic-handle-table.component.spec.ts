@@ -395,6 +395,17 @@ describe('EpicHandleTableComponent', () => {
       );
     });
 
+    it('should not send a request when the prefix has characters that change the address', () => {
+      fixture.detectChanges();
+      ['11148?a/TEST-001', '11148#a/TEST-001', '11148%2Fa/TEST-001'].forEach((pid) => {
+        component.pidQuery = pid;
+        component.goToPID();
+      });
+
+      expect(epicHandleDataService.findByPrefixAndSuffix).not.toHaveBeenCalled();
+      expect(notificationsService.error).toHaveBeenCalledWith(null, 'epic-handle-table.pid.invalid');
+    });
+
     it('should show a translated message for a PID that does not exist', () => {
       fixture.detectChanges();
       epicHandleDataService.findByPrefixAndSuffix.and.returnValue(throwError(() => ({ status: 404, error: { status: 404, message: 'Epic handle not found' } })));
