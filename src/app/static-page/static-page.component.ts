@@ -96,7 +96,8 @@ export class StaticPageComponent implements OnInit {
 
         this.htmlContent.next(htmlContent);
         this.contentState = 'found';
-        if (isPlatformServer(this.platformId)) {
+        // With an unresolved variable the browser loads the page again
+        if (isPlatformServer(this.platformId) && !/\$\{[\w.-]+\}/.test(htmlContent)) {
           this.transferState.set(STATIC_PAGE_HTML_KEY, htmlContent);
         }
         this.changeDetector.detectChanges();
