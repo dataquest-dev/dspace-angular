@@ -225,7 +225,7 @@ export class ItemLicenseMapperComponent implements OnInit {
       this.currentLicenseFailed = false;
       return;
     }
-    this.clarinLicenseService.findById(String(licenseId), false)
+    this.clarinLicenseService.findById(String(licenseId))
       .pipe(getFirstCompletedRemoteData())
       .subscribe((licenseRD: RemoteData<ClarinLicense>) => {
         // A remove click while the license was loading wins
