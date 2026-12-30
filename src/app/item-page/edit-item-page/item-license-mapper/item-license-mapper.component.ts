@@ -19,6 +19,7 @@ import {
   Subscription,
 } from 'rxjs';
 import {
+  finalize,
   map,
   switchMap,
   take,
@@ -107,6 +108,16 @@ export class ItemLicenseMapperComponent implements OnInit {
   private currentLicenseSub: Subscription;
 
   /**
+   * The loading of all licenses. A later one cancels it.
+   */
+  private allLicensesSub: Subscription;
+
+  /**
+   * If the server has not answered to the update yet. The license can not be changed again until then.
+   */
+  isUpdating = new BehaviorSubject<boolean>(false);
+
+  /**
    * The current item UUID.
    */
   currentItemUUID: string;
@@ -152,7 +163,8 @@ export class ItemLicenseMapperComponent implements OnInit {
     // Load all licenses
     options.elementsPerPage = MAX_PAGE_SIZE;
 
-    this.clarinLicenseService.findAll(options, false)
+    this.allLicensesSub?.unsubscribe();
+    this.allLicensesSub = this.clarinLicenseService.findAll(options, false)
       .pipe(
         getFirstCompletedRemoteData(),
       ).subscribe((licensesRD) => {
@@ -197,6 +209,9 @@ export class ItemLicenseMapperComponent implements OnInit {
       });
   }
 
+  /**
+   * Remove the current license from the page. The item is changed by the update.
+   */
   removeLicense() {
     this.currentLicenseSub?.unsubscribe();
     this.licenseRemoved = true;
@@ -215,7 +230,7 @@ export class ItemLicenseMapperComponent implements OnInit {
    * Update item's metadata and bitstream with new license and show notification on success/failure.
    */
   updateLicense() {
-    if (!this.hasChange()) {
+    if (!this.hasChange() || this.isUpdating.value) {
       return;
     }
     // Attach the selected license, or only detach the current one. `-1` is a special value for no license.
@@ -263,6 +278,7 @@ export class ItemLicenseMapperComponent implements OnInit {
     const requestId = this.requestService.generateRequestId();
     const putRequest = new PutRequest(requestId, url);
     // call put request
+    this.isUpdating.next(true);
     this.requestService.send(putRequest);
 
     // Process response. The cached item still has the old license metadata, so mark it as stale.
@@ -270,7 +286,10 @@ export class ItemLicenseMapperComponent implements OnInit {
       switchMap((itemRD) => this.itemService.invalidateByHref(itemRD.payload._links.self.href)),
     ));
     response
-      .pipe(getFirstCompletedRemoteData())
+      .pipe(
+        getFirstCompletedRemoteData(),
+        finalize(() => this.isUpdating.next(false)),
+      )
       .subscribe((responseRD$: RemoteData<Item>) => {
         if (hasFailed(responseRD$.state)) {
           this.notificationsService.error(null, this.translateService.instant('item.edit.license.update.error'));
