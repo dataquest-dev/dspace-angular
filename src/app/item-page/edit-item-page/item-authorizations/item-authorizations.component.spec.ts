@@ -37,6 +37,7 @@ import { AlertComponent } from '../../../shared/alert/alert.component';
 import { getMockLinkService } from '../../../shared/mocks/link-service.mock';
 import { NotificationsService } from '../../../shared/notifications/notifications.service';
 import {
+  createFailedRemoteDataObject,
   createFailedRemoteDataObject$,
   createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
@@ -328,6 +329,16 @@ describe('ItemAuthorizationsComponent test suite', () => {
       loadMore('ORIGINAL');
       expect(shownFiles('ORIGINAL')).toBe(8);
       expect(notificationsService.error).withContext('one for every bundle').toHaveBeenCalledTimes(4);
+    });
+
+    it('should not show an error to a user who left the page before the server answered', () => {
+      const answer$ = new Subject<RemoteData<PaginatedList<Bitstream>>>();
+      firstPage$ = () => answer$;
+      openPage();
+      hostFixture.destroy();
+
+      answer$.next(createFailedRemoteDataObject('Internal Server Error', 500));
+      expect(notificationsService.error).not.toHaveBeenCalled();
     });
 
     it('should not offer more files when all of them are shown', () => {

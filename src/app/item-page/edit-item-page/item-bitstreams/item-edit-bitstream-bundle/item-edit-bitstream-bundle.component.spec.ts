@@ -193,6 +193,19 @@ describe('ItemEditBitstreamBundleComponent', () => {
       expect(paginationComponent.doPageChange).not.toHaveBeenCalled();
     });
 
+    it('should move to the page the entry is on when the selection is cleared', () => {
+      const entry: SelectedBitstreamTableEntry = {
+        bitstream: null,
+        bundle: bundle,
+        bundleSize: 5,
+        originalPosition: 1,
+        currentPosition: 2,
+      };
+
+      comp.handleSelectionAction({ action: 'Cleared', selectedEntry: entry });
+      expect(paginationComponent.doPageChange).toHaveBeenCalledWith(2);
+    });
+
     it('should change to the original page when cancelling', () => {
       const entry: SelectedBitstreamTableEntry = {
         bitstream: null,
