@@ -583,6 +583,42 @@ describe('ItemBitstreamsService', () => {
         expect(service.displaySuccessNotification).toHaveBeenCalledOnceWith('item.edit.bitstreams.notifications.move');
       });
 
+      describe('when the selection is cleared during the second move', () => {
+        let response$: Subject<RemoteData<Bundle>>;
+
+        beforeEach(() => {
+          spyOn(service, 'displaySuccessNotification');
+          service.selectBitstreamEntry(Object.assign({}, defaultEntry));
+          service.moveSelectedBitstreamDown();
+          response$ = new Subject<RemoteData<Bundle>>();
+          bundleDataService.patch.and.returnValue(response$);
+          service.moveSelectedBitstreamDown();
+        });
+
+        it('should report the move once, when the server has done it', () => {
+          service.clearSelection();
+          expect(service.displaySuccessNotification).not.toHaveBeenCalled();
+          response$.next(createSuccessfulRemoteDataObject(new Bundle()));
+
+          expect(service.displaySuccessNotification).toHaveBeenCalledTimes(1);
+        });
+
+        it('should emit the new position, so the table goes to the page of the bitstream', () => {
+          service.clearSelection();
+          response$.next(createSuccessfulRemoteDataObject(new Bundle()));
+
+          expect(service.getSelectionAction()).toEqual({ action: 'Cleared', selectedEntry: Object.assign({}, defaultEntry, { currentPosition: 2 }) });
+        });
+
+        it('should keep another bitstream that was selected in the meantime', () => {
+          const anotherEntry = Object.assign({}, defaultEntry, { bitstream: { name: 'another bitstream' } });
+          service.selectBitstreamEntry(anotherEntry);
+          response$.next(createSuccessfulRemoteDataObject(new Bundle()));
+
+          expect(service.getSelectedBitstream()).toEqual(anotherEntry);
+        });
+      });
+
       it('should not do anything if the bitstream is already at the bottom of the bundle', () => {
         const entry = Object.assign({}, defaultEntry,
           {

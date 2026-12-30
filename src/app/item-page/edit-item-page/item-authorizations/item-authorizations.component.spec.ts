@@ -15,6 +15,8 @@ import { ActivatedRoute } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { cold } from 'jasmine-marbles';
 import {
+  defer,
+  Observable,
   of,
   Subject,
 } from 'rxjs';
@@ -207,7 +209,7 @@ describe('ItemAuthorizationsComponent test suite', () => {
   });
 
   describe('with more files than are shown at first', () => {
-    const sizes = { ORIGINAL: 9, TEXT: 9, LICENSE: 4 };
+    const sizes = { ORIGINAL: 9, TEXT: 9, LICENSE: 4, EMPTY: 0 };
     // the answer of the server with one page of files
     const filesPage = (id: string, page: number) => {
       const files = Array.from({ length: sizes[id] }, (_, i) => Object.assign(new Bitstream(), { id: `${id}-${i}`, uuid: `${id}-${i}` }));
@@ -216,7 +218,8 @@ describe('ItemAuthorizationsComponent test suite', () => {
         files.slice((page - 1) * 4, page * 4),
       ));
     };
-    const createBundle = (id: string) => Object.assign(new Bundle(), { id, uuid: id, bitstreams: of(filesPage(id, 1)) });
+    let firstPage$: (id: string) => Observable<RemoteData<PaginatedList<Bitstream>>>;
+    const createBundle = (id: string) => Object.assign(new Bundle(), { id, uuid: id, bitstreams: defer(() => firstPage$(id)) });
     let hostFixture: ComponentFixture<TestComponent>;
     const area = (id: string): HTMLElement => hostFixture.nativeElement.querySelector(`#${id}`);
     const shownFiles = (id: string): number => area(id).querySelectorAll('ds-resource-policies').length;
@@ -225,8 +228,13 @@ describe('ItemAuthorizationsComponent test suite', () => {
       loadMoreButton(id)?.click();
       hostFixture.detectChanges();
     };
+    const openPage = () => {
+      hostFixture = TestBed.createComponent(TestComponent);
+      hostFixture.detectChanges();
+    };
 
     beforeEach(() => {
+      firstPage$ = (id: string) => of(filesPage(id, 1));
       const itemWithFiles = Object.assign(new Item(), {
         id: 'item',
         uuid: 'item',
@@ -242,8 +250,7 @@ describe('ItemAuthorizationsComponent test suite', () => {
         imports: [ItemAuthorizationsComponent],
         template: '<ds-item-authorizations></ds-item-authorizations>',
       } });
-      hostFixture = TestBed.createComponent(TestComponent);
-      hostFixture.detectChanges();
+      openPage();
     });
 
     it('should ask the server only for the files that are shown', () => {
@@ -302,9 +309,31 @@ describe('ItemAuthorizationsComponent test suite', () => {
       expect(useCachedVersion).toBeFalse();
     });
 
+    it('should not ask again for the files that are already shown', () => {
+      // after 15 minutes they are not in the cache and the server can fail
+      firstPage$ = () => createFailedRemoteDataObject$('Internal Server Error', 500);
+      loadMore('ORIGINAL');
+
+      expect(notificationsService.error).not.toHaveBeenCalled();
+      expect(shownFiles('ORIGINAL')).toBe(8);
+    });
+
+    it('should offer the first files again when the server failed', () => {
+      firstPage$ = () => createFailedRemoteDataObject$('Internal Server Error', 500);
+      openPage();
+      expect(area('ORIGINAL')).withContext('the files of the bundle').not.toBeNull();
+
+      loadMore('ORIGINAL');
+      expect(shownFiles('ORIGINAL')).toBe(4);
+      loadMore('ORIGINAL');
+      expect(shownFiles('ORIGINAL')).toBe(8);
+      expect(notificationsService.error).withContext('one for every bundle').toHaveBeenCalledTimes(4);
+    });
+
     it('should not offer more files when all of them are shown', () => {
       expect(shownFiles('LICENSE')).toBe(4);
       expect(loadMoreButton('LICENSE')).toBeNull();
+      expect(area('EMPTY')).toBeNull();
     });
   });
 });
