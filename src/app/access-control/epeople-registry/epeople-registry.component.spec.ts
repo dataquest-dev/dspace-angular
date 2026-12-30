@@ -310,6 +310,12 @@ describe('EPeopleRegistryComponent', () => {
           return (foundEl.nativeElement.textContent.trim() === EPersonMock.uuid);
         })).toBeTruthy();
       });
+
+      it('should ask the server, because the cache finds the user also by an old e-mail', () => {
+        spyOn(ePersonDataServiceStub, 'searchByScope').and.callThrough();
+        component.search({ scope: 'email', query: EPersonMock2.email });
+        expect(ePersonDataServiceStub.searchByScope).toHaveBeenCalledWith('email', EPersonMock2.email, jasmine.anything(), false);
+      });
     });
   });
 

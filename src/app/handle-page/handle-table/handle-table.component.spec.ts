@@ -173,6 +173,13 @@ describe('HandleTableComponent', () => {
     expect(link.classList).toContain('text-break');
   });
 
+  it('should scroll only the table sideways, not the pager and the buttons', () => {
+    fixture.detectChanges();
+
+    const scrolled: HTMLElement = fixture.nativeElement.querySelector('.table-responsive');
+    expect(Array.from(scrolled.children).map((child) => child.tagName)).toEqual(['TABLE']);
+  });
+
   it('should link the resource under the base path of the UI', () => {
     fixture.detectChanges();
 

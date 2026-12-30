@@ -1161,6 +1161,14 @@ describe('SubmissionService test suite', () => {
 
       expect((service as any).router.navigate).toHaveBeenCalledWith(['/mydspace']);
     });
+
+    it('should forget the cached results and filters of MyDSpace', () => {
+      spyOn((service as any).routeService, 'getPreviousUrl').and.returnValue(of('/mydspace'));
+
+      service.redirectToMyDSpace();
+
+      expect(requestServce.removeByHrefSubstring).toHaveBeenCalledWith('/discover/');
+    });
   });
 
   describe('resetAllSubmissionObjects', () => {

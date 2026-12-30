@@ -11,6 +11,7 @@ import { first } from 'rxjs/operators';
 
 import { DSONameService } from '../../../../core/breadcrumbs/dso-name.service';
 import { BitstreamDataService } from '../../../../core/data/bitstream-data.service';
+import { MAX_PAGE_SIZE } from '../../../../core/data/find-list-options.model';
 import { Bitstream } from '../../../../core/shared/bitstream.model';
 import { Context } from '../../../../core/shared/context.model';
 import { FileService } from '../../../../core/shared/file.service';
@@ -108,7 +109,7 @@ export class ItemDetailPreviewComponent implements OnChanges {
   // TODO refactor this method to return RemoteData, and the template to deal with loading and errors
   public getFiles(): Observable<Bitstream[]> {
     return this.bitstreamDataService
-      .findAllByItemAndBundleName(this.item, 'ORIGINAL', { elementsPerPage: Number.MAX_SAFE_INTEGER })
+      .findAllByItemAndBundleName(this.item, 'ORIGINAL', { elementsPerPage: MAX_PAGE_SIZE })
       .pipe(
         getFirstSucceededRemoteListPayload(),
       );

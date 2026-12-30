@@ -591,11 +591,11 @@ export class SubmissionService {
    * Redirect to MyDspace page
    */
   redirectToMyDSpace() {
-    // This assures that the cache is empty before redirecting to mydspace.
+    // This assures that the cached results and filters are gone before redirecting to mydspace.
     // See https://github.com/DSpace/dspace-angular/pull/468
     this.searchService.getEndpoint().pipe(
       take(1),
-      tap((url) => this.requestService.removeByHrefSubstring(url)),
+      tap(() => this.requestService.removeByHrefSubstring('/discover/')),
       // Now, do redirect.
       concatMap(
         () => this.routeService.getPreviousUrl().pipe(

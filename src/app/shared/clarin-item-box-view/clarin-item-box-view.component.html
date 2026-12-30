@@ -53,12 +53,12 @@
             @if ((itemCountOfFiles | async) === 1) {
               <div class="label label-info"> {{'item.view.box.one.file.message' | translate}} ({{(itemFilesSizeBytes | async) | dsFileSize }}). </div>
             }
-            @if ((itemCountOfFiles | async) === -1) {
+            @if ((itemCountOfFiles | async) < 1) {
               <div class="label label-info"> {{'item.view.box.no-files.message' | translate}}</div>
             }
           </div>
         </div>
-        <div class="clarin-corner-row" [ngClass]="{'d-flex': true, 'justify-content-end': true, 'pt-3': (itemCountOfFiles | async) === -1}">
+        <div class="clarin-corner-row" [ngClass]="{'d-flex': true, 'justify-content-end': true, 'pt-3': (itemCountOfFiles | async) < 1}">
           @if (licenseType) {
             <div
               [ngClass]="'d-inline py-1 px-1 label label-license  label-default' + ' label-' + licenseLabel + ' rounded text-white'">
