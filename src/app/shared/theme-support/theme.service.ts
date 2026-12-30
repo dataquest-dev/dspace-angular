@@ -254,7 +254,8 @@ export class ThemeService {
         });
       }
       // the fact that this callback is used, proves we're on the browser.
-      distinctNext(this._isThemeCSSLoading$, false);
+      // no distinctNext, another theme may have been loaded just before
+      this._isThemeCSSLoading$.next(false);
     };
     head.appendChild(link);
   }
