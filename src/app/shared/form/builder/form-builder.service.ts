@@ -7,7 +7,6 @@ import {
   AbstractControlOptions,
   UntypedFormControl,
   UntypedFormGroup,
-  Validators,
 } from '@angular/forms';
 import {
   DYNAMIC_FORM_CONTROL_TYPE_ARRAY,
@@ -515,19 +514,20 @@ export class FormBuilderService extends DynamicFormService {
   }
 
   /**
-   * An empty row of an optional complex field is valid, so its inputs are required only when one of them has a value.
+   * An empty row of an optional complex field is valid, so its inputs are missing only when one of them has a value.
    */
   private requireInputsOfStartedRow(row: UntypedFormGroup) {
-    const requiredInputs = Object.values(row.controls).filter((input) => input.hasValidator(Validators.required));
     row.addValidators(() => {
-      const isStarted = Object.values(row.value).some((value: any) => isNotEmpty(typeof value === 'string' ? value : value?.value));
-      requiredInputs.forEach((input) => {
-        if (isStarted) {
-          input.addValidators(Validators.required);
-        } else {
-          input.removeValidators(Validators.required);
-        }
+      const isStarted = Object.values(row.getRawValue()).some((value: any) => isNotEmpty(typeof value === 'string' ? value : value?.value));
+      Object.values(row.controls).forEach((input) => {
+        const wasMissing = input.hasError('required');
         input.updateValueAndValidity({ onlySelf: true, emitEvent: false });
+        if (!isStarted && input.hasError('required')) {
+          input.setErrors(null, { emitEvent: false });
+        } else if (!wasMissing && input.hasError('required')) {
+          // a shown error re-creates the input, and the user may be just entering it
+          input.markAsUntouched({ onlySelf: true });
+        }
       });
       return null;
     });
