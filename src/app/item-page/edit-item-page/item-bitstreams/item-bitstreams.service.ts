@@ -225,7 +225,8 @@ export class ItemBitstreamsService {
       this.updateSelectionAction({ action: 'Cleared', selectedEntry: selected });
       this.announceClear(selected.bitstream.name);
 
-      if (selected.currentPosition !== selected.originalPosition) {
+      // A running move is reported when the server has done it, see onMoved
+      if (selected.currentPosition !== selected.originalPosition && !this.getPerformingMoveRequest()) {
         this.displaySuccessNotification(MOVE_KEY);
       }
     }
@@ -271,14 +272,7 @@ export class ItemBitstreamsService {
     const originalPosition = selected.currentPosition;
     if (originalPosition > 0) {
       const newPosition = originalPosition - 1;
-      selected.currentPosition = newPosition;
-
-      const onRequestCompleted = () => {
-        this.announceMove(selected.bitstream.name, newPosition);
-      };
-
-      this.performBitstreamMoveRequest(selected.bundle, originalPosition, newPosition, onRequestCompleted);
-      this.updateSelectionAction({ action: 'Moved', selectedEntry: selected });
+      this.performBitstreamMoveRequest(selected.bundle, originalPosition, newPosition, () => this.onMoved(selected, newPosition));
     }
   }
 
@@ -296,14 +290,26 @@ export class ItemBitstreamsService {
     const originalPosition = selected.currentPosition;
     if (originalPosition < selected.bundleSize - 1) {
       const newPosition = originalPosition + 1;
-      selected.currentPosition = newPosition;
+      this.performBitstreamMoveRequest(selected.bundle, originalPosition, newPosition, () => this.onMoved(selected, newPosition));
+    }
+  }
 
-      const onRequestCompleted = () => {
-        this.announceMove(selected.bitstream.name, newPosition);
-      };
-
-      this.performBitstreamMoveRequest(selected.bundle, originalPosition, newPosition, onRequestCompleted);
-      this.updateSelectionAction({ action: 'Moved', selectedEntry: selected });
+  /**
+   * Updates the position of the selected bitstream after the server has moved it. When the selection was cleared in the
+   * meantime, a notification is shown and the table still goes to the page of the bitstream.
+   * @param selected    The bitstream which was selected when the move started
+   * @param newPosition The position the bitstream has now
+   */
+  private onMoved(selected: SelectedBitstreamTableEntry, newPosition: number) {
+    const selectedEntry = { ...selected, currentPosition: newPosition };
+    this.announceMove(selected.bitstream.name, newPosition);
+    if (this.getSelectedBitstream()?.bitstream === selected.bitstream) {
+      this.updateSelectionAction({ action: 'Moved', selectedEntry });
+    } else {
+      if (!this.hasSelectedBitstream()) {
+        this.updateSelectionAction({ action: 'Cleared', selectedEntry });
+      }
+      this.displaySuccessNotification(MOVE_KEY);
     }
   }
 
@@ -313,7 +319,7 @@ export class ItemBitstreamsService {
    * @param bundle The bundle to send patch requests to
    * @param fromIndex The index to move from
    * @param toIndex The index to move to
-   * @param finish Optional: Function to execute once the response has been received
+   * @param finish Optional: Function to execute once the server has moved the bitstream
    */
   performBitstreamMoveRequest(bundle: Bundle, fromIndex: number, toIndex: number, finish?: () => void) {
     if (this.getPerformingMoveRequest()) {
@@ -332,11 +338,17 @@ export class ItemBitstreamsService {
     this.bundleService.patch(bundle, [moveOperation]).pipe(
       getFirstCompletedRemoteData(),
       tap((response: RemoteData<Bundle>) => this.displayFailedResponseNotifications(MOVE_KEY, [response])),
-      switchMap(() => this.requestService.setStaleByHrefSubstring(bundle.self)),
+      switchMap((response: RemoteData<Bundle>) => this.requestService.setStaleByHrefSubstring(bundle.self).pipe(
+        map(() => response.hasSucceeded),
+      )),
       take(1),
-    ).subscribe(() => {
+    ).subscribe((hasSucceeded: boolean) => {
       this.isPerformingMoveRequest.next(false);
-      finish?.();
+      if (hasSucceeded) {
+        // The file list of the item page
+        this.requestService.setStaleByHrefSubstring('metadatabitstreams/search/byHandle');
+        finish?.();
+      }
     });
   }
 

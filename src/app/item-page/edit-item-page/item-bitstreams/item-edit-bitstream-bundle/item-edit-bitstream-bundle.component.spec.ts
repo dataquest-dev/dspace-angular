@@ -1,5 +1,7 @@
 import { CdkDragDrop } from '@angular/cdk/drag-drop';
+import { APP_BASE_HREF } from '@angular/common';
 import {
+  ChangeDetectionStrategy,
   Component,
   NO_ERRORS_SCHEMA,
   ViewContainerRef,
@@ -21,6 +23,7 @@ import { BundleDataService } from '../../../../core/data/bundle-data.service';
 import { FieldChangeType } from '../../../../core/data/object-updates/field-change-type.model';
 import { FieldUpdate } from '../../../../core/data/object-updates/field-update.model';
 import { ObjectUpdatesService } from '../../../../core/data/object-updates/object-updates.service';
+import { RemoteData } from '../../../../core/data/remote-data';
 import { RequestService } from '../../../../core/data/request.service';
 import { PaginationService } from '../../../../core/pagination/pagination.service';
 import {
@@ -32,7 +35,11 @@ import { Bundle } from '../../../../core/shared/bundle.model';
 import { Item } from '../../../../core/shared/item.model';
 import { getMockRequestService } from '../../../../shared/mocks/request.service.mock';
 import { PaginationComponent } from '../../../../shared/pagination/pagination.component';
-import { createSuccessfulRemoteDataObject$ } from '../../../../shared/remote-data.utils';
+import {
+  createFailedRemoteDataObject,
+  createSuccessfulRemoteDataObject,
+  createSuccessfulRemoteDataObject$,
+} from '../../../../shared/remote-data.utils';
 import { ResponsiveColumnSizes } from '../../../../shared/responsive-table-sizes/responsive-column-sizes';
 import { ResponsiveTableSizes } from '../../../../shared/responsive-table-sizes/responsive-table-sizes';
 import { PaginationServiceStub } from '../../../../shared/testing/pagination-service.stub';
@@ -184,6 +191,19 @@ describe('ItemEditBitstreamBundleComponent', () => {
 
       comp.handleSelectionAction({ action: 'Moved', selectedEntry: entry });
       expect(paginationComponent.doPageChange).not.toHaveBeenCalled();
+    });
+
+    it('should move to the page the entry is on when the selection is cleared', () => {
+      const entry: SelectedBitstreamTableEntry = {
+        bitstream: null,
+        bundle: bundle,
+        bundleSize: 5,
+        originalPosition: 1,
+        currentPosition: 2,
+      };
+
+      comp.handleSelectionAction({ action: 'Cleared', selectedEntry: entry });
+      expect(paginationComponent.doPageChange).toHaveBeenCalledWith(2);
     });
 
     it('should change to the original page when cancelling', () => {
@@ -416,21 +436,16 @@ describe('ItemEditBitstreamBundleComponent', () => {
       expect(comp.checksumsAreEqual(syncStoreDiffers, tableEntry(0))).toBeTrue();
     });
 
-    it('should request the checksum of the row it was given, not of the selected row', () => {
+    it('should ask the server, not the cache, for the checksum of the row it was given', () => {
       const entry = tableEntry(SYNCHRONIZED_STORES_NUMBER, 'https://rest/api/core/bitstreams/bitstream-1/checksum');
 
       comp.computeChecksum(entry);
 
       expect(bitstreamChecksumService.findByHref)
-        .toHaveBeenCalledWith('https://rest/api/core/bitstreams/bitstream-1/checksum');
+        .toHaveBeenCalledWith('https://rest/api/core/bitstreams/bitstream-1/checksum', false);
       expect(itemBitstreamsService.getSelectedBitstream).not.toHaveBeenCalled();
 
-      let emitted: BitstreamChecksum = null;
-      comp.checkSum$.subscribe((value) => emitted = value);
-
-      expect(emitted).toBe(checksumAllEqual);
-      expect(comp.computedChecksum).toBeTrue();
-      expect(comp.loading).toBeFalse();
+      expect(comp.checksums.get(entry.id)).toBe(checksumAllEqual);
     });
 
     it('should do nothing when the row has no checksum link', () => {
@@ -438,32 +453,34 @@ describe('ItemEditBitstreamBundleComponent', () => {
 
       expect(() => comp.computeChecksum(entry)).not.toThrow();
       expect(bitstreamChecksumService.findByHref).not.toHaveBeenCalled();
-      expect(comp.loading).toBeFalse();
+      expect(comp.checksums.size).toBe(0);
     });
   });
 });
 
-describe('ItemEditBitstreamBundleComponent with two bundles on one page', () => {
-  @Component({
-    template: `
-      @for (bundle of bundles; track bundle.id) {
-        <ds-item-edit-bitstream-bundle [item]="item" [bundle]="bundle" [columnSizes]="columnSizes"></ds-item-edit-bitstream-bundle>
-      }`,
-    imports: [
-      ItemEditBitstreamBundleComponent,
-    ],
-  })
-  class TwoBundlesHostComponent {
-    item = Object.assign(new Item(), { id: 'item-1', uuid: 'item-1' });
-    columnSizes = getItemBitstreamsServiceStub().getColumnSizes();
-    bundles = ['ORIGINAL', 'LICENSE'].map((name: string) => Object.assign(new Bundle(), {
-      id: name,
-      uuid: name,
-      metadata: { 'dc.title': [{ value: name }] },
-      _links: { self: { href: `${name}-selflink` } },
-    }));
-  }
+/** Draws again only after an event or a call of markForCheck, like the edit item page */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @for (bundle of bundles; track bundle.id) {
+      <ds-item-edit-bitstream-bundle [item]="item" [bundle]="bundle" [columnSizes]="columnSizes"></ds-item-edit-bitstream-bundle>
+    }`,
+  imports: [
+    ItemEditBitstreamBundleComponent,
+  ],
+})
+class TwoBundlesHostComponent {
+  item = Object.assign(new Item(), { id: 'item-1', uuid: 'item-1' });
+  columnSizes = getItemBitstreamsServiceStub().getColumnSizes();
+  bundles = ['ORIGINAL', 'LICENSE'].map((name: string) => Object.assign(new Bundle(), {
+    id: name,
+    uuid: name,
+    metadata: { 'dc.title': [{ value: name }] },
+    _links: { self: { href: `${name}-selflink` } },
+  }));
+}
 
+describe('ItemEditBitstreamBundleComponent with two bundles on one page', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot(), RouterModule.forRoot([]), TwoBundlesHostComponent],
@@ -506,5 +523,102 @@ describe('ItemEditBitstreamBundleComponent with two bundles on one page', () => 
     expect(ids.filter((id: string, index: number) => ids.indexOf(id) !== index))
       .withContext('duplicate element ids on the edit bitstreams page')
       .toEqual([]);
+  });
+});
+
+describe('ItemEditBitstreamBundleComponent with two files', () => {
+  let fixture: ComponentFixture<TwoBundlesHostComponent>;
+  let itemBitstreamsService: ItemBitstreamsServiceStub;
+  let checksum$: Subject<RemoteData<BitstreamChecksum>>;
+
+  const rows = (): HTMLElement[] => Array.from(fixture.nativeElement.querySelectorAll('.bitstream-row'));
+  const checksumCell = (row: HTMLElement): Element => row.querySelector('td:last-child div.ps-1 + .d-flex');
+  const computeChecksum = (row: HTMLElement) => {
+    checksumCell(row).querySelector<HTMLElement>('a.btn').click();
+    fixture.detectChanges();
+  };
+
+  beforeEach(async () => {
+    const files = ['file-1', 'file-2'].map((id: string) => Object.assign(new Bitstream(), {
+      id,
+      uuid: id,
+      _links: { checksum: { href: `${id}-checksum` } },
+    }));
+    checksum$ = new Subject();
+    itemBitstreamsService = getItemBitstreamsServiceStub();
+    itemBitstreamsService.mapBitstreamsToTableEntries.and.returnValue(files.map((file: Bitstream) => ({
+      bitstream: file,
+      id: file.id,
+      name: file.id,
+      nameStripped: file.id,
+      format: of(null),
+      downloadUrl: `/bitstreams/${file.id}/download`,
+    })));
+
+    await TestBed.configureTestingModule({
+      imports: [TranslateModule.forRoot(), RouterModule.forRoot([]), TwoBundlesHostComponent],
+      providers: [
+        { provide: APP_BASE_HREF, useValue: '/repository/' },
+        {
+          provide: BundleDataService, useValue: jasmine.createSpyObj('bundleService', {
+            getBitstreamsEndpoint: of('fake-rest-endpoint'),
+            getBitstreams: createSuccessfulRemoteDataObject$(createPaginatedList(files)),
+          }),
+        },
+        {
+          provide: ObjectUpdatesService, useValue: jasmine.createSpyObj('objectUpdatesService', {
+            initialize: undefined,
+            getFieldUpdatesExclusive: of({ 'file-1': { field: files[0] }, 'file-2': { field: files[1] } }),
+          }),
+        },
+        { provide: PaginationService, useValue: new PaginationServiceStub() },
+        { provide: RequestService, useValue: getMockRequestService() },
+        { provide: ItemBitstreamsService, useValue: itemBitstreamsService },
+        {
+          provide: BitstreamChecksumDataService, useValue: jasmine.createSpyObj('bitstreamChecksumService', {
+            findByHref: checksum$,
+          }),
+        },
+      ],
+    })
+      .overrideComponent(ItemEditBitstreamBundleComponent, {
+        remove: { imports: [PaginationComponent] },
+        add: { schemas: [NO_ERRORS_SCHEMA] },
+      })
+      .compileComponents();
+
+    fixture = TestBed.createComponent(TwoBundlesHostComponent);
+    fixture.componentInstance.bundles.pop();
+    fixture.detectChanges();
+  });
+
+  it('should download the file below the base href of the app', () => {
+    expect(rows()[0].querySelector('.fa-download').parentElement.getAttribute('href'))
+      .toBe('/repository/bitstreams/file-1/download');
+  });
+
+  it('should show the checksum result only in the row it was computed for', () => {
+    computeChecksum(rows()[0]);
+    const value = { checkSumAlgorithm: 'MD5', value: 'abc' };
+    checksum$.next(createSuccessfulRemoteDataObject(
+      Object.assign(new BitstreamChecksum(), { databaseChecksum: value, activeStore: value })));
+    fixture.detectChanges();
+
+    expect(checksumCell(rows()[0]).querySelector('.fa-check')).not.toBeNull();
+    expect(checksumCell(rows()[1]).querySelector('.fa-check')).toBeNull();
+    expect(checksumCell(rows()[1]).querySelector('.fa-question')).not.toBeNull();
+  });
+
+  it('should show an error and offer the check again when the server fails', () => {
+    computeChecksum(rows()[0]);
+    expect(checksumCell(rows()[0]).querySelector('.fa-spinner')).not.toBeNull();
+    const response = createFailedRemoteDataObject<BitstreamChecksum>('Internal Server Error', 500);
+    checksum$.next(response);
+    fixture.detectChanges();
+
+    expect(checksumCell(rows()[0]).querySelector('.fa-spinner')).toBeNull();
+    expect(checksumCell(rows()[0]).querySelector('.fa-question')).not.toBeNull();
+    expect(itemBitstreamsService.displayFailedResponseNotifications)
+      .toHaveBeenCalledWith('item.edit.bitstreams.notifications.checksum', [response]);
   });
 });

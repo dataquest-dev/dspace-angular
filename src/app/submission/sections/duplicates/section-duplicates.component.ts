@@ -5,6 +5,7 @@ import {
   Inject,
   OnInit,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   TranslateModule,
   TranslateService,
@@ -37,6 +38,7 @@ import { SectionsService } from '../sections.service';
   changeDetection: ChangeDetectionStrategy.Default,
   imports: [
     AsyncPipe,
+    RouterLink,
     TranslateModule,
     VarDirective,
   ],

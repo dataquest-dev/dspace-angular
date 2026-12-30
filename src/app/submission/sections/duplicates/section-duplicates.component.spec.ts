@@ -1,4 +1,7 @@
-import { CommonModule } from '@angular/common';
+import {
+  APP_BASE_HREF,
+  CommonModule,
+} from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
@@ -17,6 +20,7 @@ import {
 } from '@angular/forms';
 import { BrowserModule } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { cold } from 'jasmine-marbles';
 import { NgxPaginationModule } from 'ngx-pagination';
@@ -172,6 +176,8 @@ describe('SubmissionSectionDuplicatesComponent test suite', () => {
         { provide: PaginationService, useValue: paginationService },
         ChangeDetectorRef,
         { provide: FormBuilderService, useValue: getMockFormBuilderService() },
+        { provide: APP_BASE_HREF, useValue: '/repository/' },
+        provideRouter([]),
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents().then();
@@ -223,6 +229,11 @@ describe('SubmissionSectionDuplicatesComponent test suite', () => {
       fixture.destroy();
       comp = null;
       compAsAny = null;
+    });
+
+    it('should link a duplicate below the base href of the app', () => {
+      fixture.detectChanges(false);
+      expect(fixture.nativeElement.querySelector('.ds-duplicate a').getAttribute('href')).toBe(`/repository/items/${defaultUUID}`);
     });
 
     // Test initialisation of the submission section

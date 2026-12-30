@@ -235,6 +235,16 @@ describe('ItemBitstreamsComponent', () => {
     });
   });
 
+  it('should load the item again after a file is removed, because it holds the total size', () => {
+    comp.submit();
+    expect(requestService.setStaleByHrefSubstring).toHaveBeenCalledWith('item-selflink');
+  });
+
+  it('should clear the selection when the user leaves the tab', () => {
+    fixture.destroy();
+    expect(itemBitstreamsService.clearSelection).toHaveBeenCalled();
+  });
+
   describe('discard', () => {
     it('should discard ALL field updates', () => {
       comp.discard();

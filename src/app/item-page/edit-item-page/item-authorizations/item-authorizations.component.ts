@@ -1,46 +1,58 @@
 import { AsyncPipe } from '@angular/common';
 import {
+  ChangeDetectorRef,
   Component,
   OnDestroy,
   OnInit,
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { NgbCollapseModule } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateModule } from '@ngx-translate/core';
+import {
+  TranslateModule,
+  TranslateService,
+} from '@ngx-translate/core';
 import isEqual from 'lodash/isEqual';
 import {
   BehaviorSubject,
+  combineLatest,
   Observable,
   of,
   Subscription,
 } from 'rxjs';
 import {
   catchError,
+  defaultIfEmpty,
   filter,
   map,
   mergeMap,
+  shareReplay,
   take,
+  tap,
 } from 'rxjs/operators';
 
 import { DSONameService } from '../../../core/breadcrumbs/dso-name.service';
 import { LinkService } from '../../../core/cache/builders/link.service';
+import { BitstreamDataService } from '../../../core/data/bitstream-data.service';
 import {
   buildPaginatedList,
   PaginatedList,
 } from '../../../core/data/paginated-list.model';
+import { RemoteData } from '../../../core/data/remote-data';
 import { Bitstream } from '../../../core/shared/bitstream.model';
 import { Bundle } from '../../../core/shared/bundle.model';
 import { Item } from '../../../core/shared/item.model';
 import {
-  getFirstSucceededRemoteDataPayload,
+  getFirstCompletedRemoteData,
   getFirstSucceededRemoteDataWithNotEmptyPayload,
 } from '../../../core/shared/operators';
 import { AlertComponent } from '../../../shared/alert/alert.component';
 import { AlertType } from '../../../shared/alert/alert-type';
 import {
+  hasNoValue,
   hasValue,
   isNotEmpty,
 } from '../../../shared/empty.util';
+import { NotificationsService } from '../../../shared/notifications/notifications.service';
 import { ResourcePoliciesComponent } from '../../../shared/resource-policies/resource-policies.component';
 import { followLink } from '../../../shared/utils/follow-link-config.model';
 
@@ -118,20 +130,18 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
    */
   bitstreamSize = 4;
 
-  /**
-   * The size of the loaded bitstremas at a certain moment
-   * @private
-   */
-  private bitstreamPageSize = 4;
-
   itemName$: Observable<string>;
 
   readonly AlertType = AlertType;
 
   constructor(
     protected linkService: LinkService,
+    protected bitstreamDataService: BitstreamDataService,
     protected route: ActivatedRoute,
     public nameService: DSONameService,
+    protected changeDetectorRef: ChangeDetectorRef,
+    protected notificationsService: NotificationsService,
+    protected translateService: TranslateService,
   ) {
   }
 
@@ -163,7 +173,9 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
       getFirstSucceededRemoteDataWithNotEmptyPayload(),
       map((item: Item) => this.linkService.resolveLink(
         item,
-        followLink('bundles', { findListOptions: { currentPage : page, elementsPerPage: this.bundlesPerPage } }, followLink('bitstreams')),
+        followLink('bundles', { findListOptions: { currentPage : page, elementsPerPage: this.bundlesPerPage } },
+          // not embedded, the cache would take the first page for all files of the bundle
+          followLink('bitstreams', { findListOptions: { elementsPerPage: this.bitstreamSize }, shouldEmbed: false })),
       )),
     ) as Observable<Item>;
 
@@ -200,12 +212,21 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
           isCollapsed: true,
           allBitstreamsLoaded: false,
           bitstreams: null,
+          bitstreamsShown: this.bitstreamSize,
         };
         bitstreamMapValues.bitstreams = entry.bitstreams.pipe(
+          defaultIfEmpty(null),
           map((b: PaginatedList<Bitstream>) => {
-            bitstreamMapValues.allBitstreamsLoaded = b?.page.length < this.bitstreamSize;
-            return [...b.page.slice(0, this.bitstreamSize)];
+            if (hasNoValue(b)) {
+              // the server failed, `Load more` asks for the first page again
+              bitstreamMapValues.bitstreamsShown = 0;
+              return [];
+            }
+            bitstreamMapValues.allBitstreamsLoaded = b.totalElements <= this.bitstreamSize;
+            return b.page;
           }),
+          // the files are shown and used again by `Load more`, without a new request
+          shareReplay({ bufferSize: 1, refCount: true }),
         );
         this.bundleBitstreamsMap.set(entry.id, bitstreamMapValues);
       }),
@@ -218,12 +239,28 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
    * @return an observable that emits all item's bundles
    */
   private getBundleBitstreams(bundle: Bundle): Observable<PaginatedList<Bitstream>> {
-    return bundle.bitstreams.pipe(
-      getFirstSucceededRemoteDataPayload(),
+    return this.getFiles(bundle.bitstreams).pipe(
       catchError((error: unknown) => {
         console.error(error);
         return of(buildPaginatedList(null, []));
       }),
+    );
+  }
+
+  /**
+   * Return the files from the answer of the server, show an error when the server failed
+   */
+  private getFiles(answer$: Observable<RemoteData<PaginatedList<Bitstream>>>): Observable<PaginatedList<Bitstream>> {
+    return answer$.pipe(
+      getFirstCompletedRemoteData(),
+      tap((answer: RemoteData<PaginatedList<Bitstream>>) => {
+        if (answer.hasFailed) {
+          this.notificationsService.error(
+            this.translateService.instant('item.edit.authorizations.notifications.files.failed.title'), answer.errorMessage);
+        }
+      }),
+      filter((answer: RemoteData<PaginatedList<Bitstream>>) => answer.hasSucceeded),
+      map((answer: RemoteData<PaginatedList<Bitstream>>) => answer.payload),
     );
   }
 
@@ -244,26 +281,28 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Calculates the bitstreams that are going to be loaded on demand,
-   * based on the number configured on this.bitstreamSize.
+   * Loads the next page of bitstreams of the given bundle,
+   * the size of the page is this.bitstreamSize.
    * @param bundle parent of bitstreams that are requested to be shown
    * @returns Subscription
    */
   onBitstreamsLoad(bundle: Bundle) {
-    return this.getBundleBitstreams(bundle).subscribe((res: PaginatedList<Bitstream>) => {
-      const nextBitstreams = res?.page.slice(this.bitstreamPageSize, this.bitstreamPageSize + this.bitstreamSize);
-      const bitstreamsToShow = this.bundleBitstreamsMap.get(bundle.id).bitstreams.pipe(
-        map((existingBits: Bitstream[])=> {
-          return [... existingBits, ...nextBitstreams];
-        }),
-      );
-      this.bitstreamPageSize = this.bitstreamPageSize + this.bitstreamSize;
-      const bitstreamMapValues: BitstreamMapValue = {
-        bitstreams: bitstreamsToShow ,
+    const { bitstreams, bitstreamsShown } = this.bundleBitstreamsMap.get(bundle.id);
+    // not from the cache, it keeps also a failed answer
+    const nextBitstreams = this.getFiles(this.bitstreamDataService.findAllByBundle(bundle, {
+      currentPage: bitstreamsShown / this.bitstreamSize + 1,
+      elementsPerPage: this.bitstreamSize,
+    }, false));
+
+    return combineLatest([bitstreams, nextBitstreams]).subscribe(([existing, next]) => {
+      this.bundleBitstreamsMap.set(bundle.id, {
+        bitstreams: of([...existing, ...next.page]),
         isCollapsed: this.bundleBitstreamsMap.get(bundle.id).isCollapsed,
-        allBitstreamsLoaded: res?.page.length <= this.bitstreamPageSize,
-      };
-      this.bundleBitstreamsMap.set(bundle.id, bitstreamMapValues);
+        allBitstreamsLoaded: next.totalElements <= bitstreamsShown + this.bitstreamSize,
+        bitstreamsShown: bitstreamsShown + this.bitstreamSize,
+      });
+      // The edit item page is OnPush
+      this.changeDetectorRef.markForCheck();
     });
   }
 
@@ -281,4 +320,5 @@ export interface BitstreamMapValue {
   bitstreams: Observable<Bitstream[]>;
   isCollapsed: boolean;
   allBitstreamsLoaded: boolean;
+  bitstreamsShown: number;
 }

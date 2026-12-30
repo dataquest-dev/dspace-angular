@@ -3,13 +3,17 @@ import {
   tick,
 } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import {
+  of,
+  Subject,
+} from 'rxjs';
 
 import { DSONameService } from '../../../core/breadcrumbs/dso-name.service';
 import { BitstreamDataService } from '../../../core/data/bitstream-data.service';
 import { BundleDataService } from '../../../core/data/bundle-data.service';
 import { ObjectUpdatesService } from '../../../core/data/object-updates/object-updates.service';
 import { ObjectUpdatesServiceStub } from '../../../core/data/object-updates/object-updates.service.stub';
+import { RemoteData } from '../../../core/data/remote-data';
 import { RequestService } from '../../../core/data/request.service';
 import { Bitstream } from '../../../core/shared/bitstream.model';
 import { BitstreamFormat } from '../../../core/shared/bitstream-format.model';
@@ -21,6 +25,7 @@ import { getMockTranslateService } from '../../../shared/mocks/translate.service
 import { NotificationsService } from '../../../shared/notifications/notifications.service';
 import {
   createFailedRemoteDataObject,
+  createFailedRemoteDataObject$,
   createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
 } from '../../../shared/remote-data.utils';
@@ -39,7 +44,7 @@ describe('ItemBitstreamsService', () => {
   let translateService: TranslateService;
   let objectUpdatesService: ObjectUpdatesService;
   let bitstreamDataService: BitstreamDataService;
-  let bundleDataService: BundleDataService;
+  let bundleDataService: jasmine.SpyObj<BundleDataService>;
   let dsoNameService: DSONameService;
   let requestService: RequestService;
   let liveRegionService: LiveRegionService;
@@ -552,6 +557,68 @@ describe('ItemBitstreamsService', () => {
         expect(service.announceMove).toHaveBeenCalledWith(entry.bitstream.name, endPosition);
       });
 
+      it('should stay in place when the server refuses the move', () => {
+        bundleDataService.patch.and.returnValue(createFailedRemoteDataObject$('Forbidden', 403));
+        const entry = Object.assign({}, defaultEntry, { originalPosition: 5, currentPosition: 5 });
+
+        service.selectBitstreamEntry(entry);
+        service.moveSelectedBitstreamDown();
+        expect(service.getSelectedBitstream()).toEqual(entry);
+
+        service.cancelSelection();
+        expect(bundleDataService.patch).toHaveBeenCalledTimes(1);
+      });
+
+      it('should only report the move when the selection was cleared before the server answered', () => {
+        const response$ = new Subject<RemoteData<Bundle>>();
+        bundleDataService.patch.and.returnValue(response$);
+        spyOn(service, 'displaySuccessNotification');
+
+        service.selectBitstreamEntry(Object.assign({}, defaultEntry));
+        service.moveSelectedBitstreamDown();
+        service.clearSelection();
+        response$.next(createSuccessfulRemoteDataObject(new Bundle()));
+
+        expect(service.hasSelectedBitstream()).toBeFalse();
+        expect(service.displaySuccessNotification).toHaveBeenCalledOnceWith('item.edit.bitstreams.notifications.move');
+      });
+
+      describe('when the selection is cleared during the second move', () => {
+        let response$: Subject<RemoteData<Bundle>>;
+
+        beforeEach(() => {
+          spyOn(service, 'displaySuccessNotification');
+          service.selectBitstreamEntry(Object.assign({}, defaultEntry));
+          service.moveSelectedBitstreamDown();
+          response$ = new Subject<RemoteData<Bundle>>();
+          bundleDataService.patch.and.returnValue(response$);
+          service.moveSelectedBitstreamDown();
+        });
+
+        it('should report the move once, when the server has done it', () => {
+          service.clearSelection();
+          expect(service.displaySuccessNotification).not.toHaveBeenCalled();
+          response$.next(createSuccessfulRemoteDataObject(new Bundle()));
+
+          expect(service.displaySuccessNotification).toHaveBeenCalledTimes(1);
+        });
+
+        it('should emit the new position, so the table goes to the page of the bitstream', () => {
+          service.clearSelection();
+          response$.next(createSuccessfulRemoteDataObject(new Bundle()));
+
+          expect(service.getSelectionAction()).toEqual({ action: 'Cleared', selectedEntry: Object.assign({}, defaultEntry, { currentPosition: 2 }) });
+        });
+
+        it('should keep another bitstream that was selected in the meantime', () => {
+          const anotherEntry = Object.assign({}, defaultEntry, { bitstream: { name: 'another bitstream' } });
+          service.selectBitstreamEntry(anotherEntry);
+          response$.next(createSuccessfulRemoteDataObject(new Bundle()));
+
+          expect(service.getSelectedBitstream()).toEqual(anotherEntry);
+        });
+      });
+
       it('should not do anything if the bitstream is already at the bottom of the bundle', () => {
         const entry = Object.assign({}, defaultEntry,
           {
@@ -605,6 +672,22 @@ describe('ItemBitstreamsService', () => {
     it('should correctly call the provided function once the request has finished', () => {
       service.performBitstreamMoveRequest(bundle, from, to, callback);
       expect(callback).toHaveBeenCalled();
+    });
+
+    it('should clear the cached file list of the item page', () => {
+      service.performBitstreamMoveRequest(bundle, from, to, callback);
+      expect(requestService.setStaleByHrefSubstring).toHaveBeenCalledWith('metadatabitstreams/search/byHandle');
+    });
+
+    it('should not call the provided function when the server refuses the move', () => {
+      bundleDataService.patch.and.returnValue(createFailedRemoteDataObject$('Forbidden', 403));
+      const finish = createSpy('finish');
+
+      service.performBitstreamMoveRequest(bundle, from, to, finish);
+
+      expect(notificationsService.error).toHaveBeenCalled();
+      expect(finish).not.toHaveBeenCalled();
+      expect(service.getPerformingMoveRequest()).toBeFalse();
     });
 
     it('should emit at the start and end of the request', fakeAsync(() => {

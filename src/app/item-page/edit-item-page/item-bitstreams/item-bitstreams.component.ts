@@ -285,6 +285,9 @@ export class ItemBitstreamsComponent extends AbstractItemUpdateComponent impleme
         });
       });
 
+      // The item holds the total size of its files
+      this.requestService.setStaleByHrefSubstring(this.item._links.self.href);
+
       // Clear metadatabitstreams search cache (all pages) used by preview and CLARIN files sections
       if (this.item?.handle) {
         const encodedHandle = encodeURIComponent(this.item.handle);
@@ -385,9 +388,11 @@ export class ItemBitstreamsComponent extends AbstractItemUpdateComponent impleme
   }
 
   /**
-   * Unsubscribe from open subscriptions whenever the component gets destroyed
+   * Unsubscribe from open subscriptions whenever the component gets destroyed, and clear the selection. The service
+   * outlives this component, so the arrow keys would move the bitstream from the page of another item.
    */
   ngOnDestroy(): void {
+    this.itemBitstreamsService.clearSelection();
     if (this.itemUpdateSubscription) {
       this.itemUpdateSubscription.unsubscribe();
     }
