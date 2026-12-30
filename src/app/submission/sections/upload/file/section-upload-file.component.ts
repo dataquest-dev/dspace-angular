@@ -17,6 +17,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import {
   BehaviorSubject,
   Observable,
+  of,
   Subscription,
 } from 'rxjs';
 import { filter } from 'rxjs/operators';
@@ -315,6 +316,10 @@ export class SubmissionSectionUploadFileComponent implements OnChanges, OnInit, 
     // The list of files may be drawn again before the answer comes, so do not unsubscribe with this component
     this.operationsService.inQueue(this.submissionId, () => {
       const { fileIndex } = this.uploadService.getFileState(this.submissionId, this.sectionId, this.fileId);
+      // The file is already deleted
+      if (fileIndex === '-1') {
+        return of(null);
+      }
       // The server clears the primary file with it. A remove of the primary file here could clear one that was chosen in the meantime
       this.operationsBuilder.remove(this.pathCombiner.getPath(['files', fileIndex]));
 

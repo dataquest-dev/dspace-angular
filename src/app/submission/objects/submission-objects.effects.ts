@@ -166,7 +166,7 @@ export class SubmissionObjectEffects {
       return this.operationsService.inQueue(action.payload.submissionId, () => this.operationsService.jsonPatchByResourceType(
         this.submissionService.getSubmissionObjectLinkName(),
         action.payload.submissionId,
-        'sections')).pipe(
+        'sections'), { load: action.payload.isManual ? () => this.loadSubmission(action.payload.submissionId) : null }).pipe(
         map((response: SubmissionObject[]) => new SaveSubmissionFormSuccessAction(action.payload.submissionId, response, action.payload.isManual, action.payload.isManual)),
         catchError(() => of(new SaveSubmissionFormErrorAction(action.payload.submissionId))));
     })));
@@ -180,7 +180,7 @@ export class SubmissionObjectEffects {
       return this.operationsService.inQueue(action.payload.submissionId, () => this.operationsService.jsonPatchByResourceType(
         this.submissionService.getSubmissionObjectLinkName(),
         action.payload.submissionId,
-        'sections')).pipe(
+        'sections'), { needsPrevious: true }).pipe(
         map((response: SubmissionObject[]) => new SaveForLaterSubmissionFormSuccessAction(action.payload.submissionId, response)),
         catchError(() => of(new SaveSubmissionFormErrorAction(action.payload.submissionId))));
     })));
@@ -222,7 +222,7 @@ export class SubmissionObjectEffects {
         this.submissionService.getSubmissionObjectLinkName(),
         action.payload.submissionId,
         'sections',
-        action.payload.sectionId)).pipe(
+        action.payload.sectionId), { load: () => this.loadSubmission(action.payload.submissionId) }).pipe(
         // The answer of an older save would put back values that the user changed in the meantime
         filter(() => action === this.lastSectionSave),
         map((response: SubmissionObject[]) => new SaveSubmissionSectionFormSuccessAction(action.payload.submissionId, response)),
@@ -392,6 +392,19 @@ export class SubmissionObjectEffects {
     private translate: TranslateService,
     private workspaceItemDataService: WorkspaceitemDataService,
   ) {
+  }
+
+  /**
+   * Load the submission from the server. There is no answer when it can not be loaded, its changes are already saved
+   *
+   * @param submissionId
+   *    The submission id
+   */
+  protected loadSubmission(submissionId: string): Observable<SubmissionObject[]> {
+    return this.submissionService.retrieveSubmission(submissionId).pipe(
+      getFirstCompletedRemoteData(),
+      map((submissionRD: RemoteData<SubmissionObject>) => submissionRD.hasSucceeded ? [submissionRD.payload] : null),
+    );
   }
 
   /**

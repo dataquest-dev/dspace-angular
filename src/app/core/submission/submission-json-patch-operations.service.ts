@@ -49,9 +49,9 @@ export class SubmissionJsonPatchOperationsService extends JsonPatchOperationsSer
   private lastInQueue$: Observable<any> = of(null);
 
   /**
-   * The last answer of the server to a save in the queue. A change of the collection has another kind of answer, which is not kept
+   * How many saves in the queue have got an answer, by the submission id
    */
-  private lastAnswer: { submissionId: string, answer: any } = null;
+  private answers: Record<string, number> = {};
 
   /**
    * How many saves in the queue have failed, by the submission id
@@ -80,11 +80,17 @@ export class SubmissionJsonPatchOperationsService extends JsonPatchOperationsSer
    *    True to fail when a save that this one waits for has failed
    * @param failIfLeft
    *    True to fail when the user leaves the submission before the save is sent, false to skip it
+   * @param load
+   *    The function that loads the answer when a save before this one has sent its changes too
    */
-  inQueue<T>(submissionId: string, save: () => Observable<T>, { needsPrevious = false, failIfLeft = false } = {}): Observable<T> {
+  inQueue<T>(
+    submissionId: string,
+    save: () => Observable<T>,
+    { needsPrevious = false, failIfLeft = false, load = null }: { needsPrevious?: boolean, failIfLeft?: boolean, load?: () => Observable<T> } = {},
+  ): Observable<T> {
     const getSubmission = (state: any) => state.submission?.objects?.[submissionId];
     const isOpen = (state: any) => hasValue(getSubmission(state));
-    const answerBefore = this.lastAnswer;
+    const answersBefore = this.answers[submissionId];
     const failuresBefore = this.failures[submissionId];
     const previousSave$ = this.lastInQueue$;
     const answer$ = new ReplaySubject<T>(1);
@@ -106,10 +112,10 @@ export class SubmissionJsonPatchOperationsService extends JsonPatchOperationsSer
       mergeMap((state) => !isOpen(state) || (needsPrevious && this.failures[submissionId] !== failuresBefore)
         ? throwError(() => new Error('The save was not sent'))
         : save().pipe(subscribeOn(queueScheduler))),
-      // A save before this one may have sent its changes too. Then this one has no answer of its own and gets the last one
-      map((answer) => answer ?? (this.lastAnswer !== answerBefore && this.lastAnswer.submissionId === submissionId ? this.lastAnswer.answer : null)),
+      // The answer of the save before this one may be older than the last upload
+      mergeMap((answer) => !answer && load && this.answers[submissionId] !== answersBefore ? load() : of(answer)),
       tap({
-        next: (answer) => this.lastAnswer = { submissionId, answer: Array.isArray(answer) ? answer : null },
+        next: (answer) => this.answers[submissionId] = (this.answers[submissionId] ?? 0) + (answer ? 1 : 0),
         error: () => this.failures[submissionId] = (this.failures[submissionId] ?? 0) + 1,
       }),
       withLatestFrom(this.store),

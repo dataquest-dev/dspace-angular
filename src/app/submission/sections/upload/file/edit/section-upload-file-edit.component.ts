@@ -20,7 +20,10 @@ import {
   OR_OPERATOR,
 } from '@ng-dynamic-forms/core';
 import { TranslateModule } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import {
+  of,
+  throwError,
+} from 'rxjs';
 import {
   catchError,
   defaultIfEmpty,
@@ -425,6 +428,9 @@ implements OnInit {
       take(1),
       mergeMap((formData: any) => this.operationsService.inQueue(this.submissionId, () => {
         const { fileIndex, isPrimary } = this.uploadService.getFileState(this.submissionId, this.sectionId, this.fileId);
+        if (fileIndex === '-1') {
+          return throwError(() => new Error('The file is deleted'));
+        }
         const pathFragment = ['files', fileIndex];
         // Another change may have set the primary file since this dialog was opened
         if (formData.primary[0] !== !!this.isPrimary) {
