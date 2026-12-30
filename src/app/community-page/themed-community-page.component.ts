@@ -9,6 +9,7 @@ import { CommunityPageComponent } from './community-page.component';
 @Component({
   selector: 'ds-community-page',
   templateUrl: '../shared/theme-support/themed.component.html',
+  styleUrls: ['./themed-community-page.component.scss'],
 })
 export class ThemedCommunityPageComponent extends ThemedComponent<CommunityPageComponent> {
   protected getComponentName(): string {

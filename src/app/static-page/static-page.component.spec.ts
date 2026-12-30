@@ -1,4 +1,8 @@
-import { NO_ERRORS_SCHEMA } from '@angular/core';
+import {
+  makeStateKey,
+  NO_ERRORS_SCHEMA,
+  TransferState,
+} from '@angular/core';
 import {
   ComponentFixture,
   TestBed,
@@ -133,6 +137,50 @@ describe('StaticPageComponent', () => {
     const { component } = await setupTest('<div id="idShouldNotBeRemoved">TEST MESSAGE</div>');
     await component.ngOnInit();
     expect(component.htmlContent.value).toBe('<div id="idShouldNotBeRemoved">TEST MESSAGE</div>');
+  });
+
+  describe('content rendered on the server', () => {
+    const key = makeStateKey<string>('static-page-html');
+
+    it('should be handed over to the browser', async () => {
+      const { component } = await setupTest('<div>TEST MESSAGE</div>');
+      (component as any).platformId = 'server';
+
+      await component.ngOnInit();
+
+      expect(TestBed.inject(TransferState).get(key, null)).toBe('<div>TEST MESSAGE</div>');
+    });
+
+    it('should not be handed over with an unresolved variable, so that the browser loads it again', async () => {
+      const { component } = await setupTest('<p>${dspace.name}</p>');
+      (component as any).platformId = 'server';
+
+      await component.ngOnInit();
+
+      expect(TestBed.inject(TransferState).get(key, null)).toBeNull();
+    });
+
+    it('should be shown at once, without a loading animation and without a new request', async () => {
+      const { component, fixture, htmlContentService } = await setupTest('<div>loaded again</div>');
+      TestBed.inject(TransferState).set(key, '<div>from the server</div>');
+
+      fixture.detectChanges();
+
+      expect(component.contentState).toBe('found');
+      expect(fixture.nativeElement.textContent).toContain('from the server');
+      expect(fixture.nativeElement.querySelector('ds-loading')).toBeNull();
+      expect(htmlContentService.getHmtlContentByPathAndLocale).not.toHaveBeenCalled();
+    });
+
+    it('should not be used for the next static page', async () => {
+      const { component } = await setupTest('<div>next page</div>');
+      TestBed.inject(TransferState).set(key, '<div>from the server</div>');
+
+      await component.ngOnInit();
+      await component.ngOnInit();
+
+      expect(component.htmlContent.value).toBe('<div>next page</div>');
+    });
   });
 
   it('should call HtmlContentService with the route html file name', async () => {

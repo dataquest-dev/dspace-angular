@@ -49,6 +49,7 @@ describe('ClarinRefFeaturedServicesComponent', () => {
   let component: ClarinRefFeaturedServicesComponent;
   let fixture: ComponentFixture<ClarinRefFeaturedServicesComponent>;
   let en: Record<string, any>;
+  let send: jasmine.Spy;
 
   // The real catalogue, not a stub. A stub stays green after someone drops the keys from en.json5,
   // while production renders the bare key as the accessible name. It is fetched rather than imported
@@ -77,14 +78,15 @@ describe('ClarinRefFeaturedServicesComponent', () => {
   });
 
   beforeEach(waitForAsync(() => {
+    send = jasmine.createSpy('send');
     void TestBed.configureTestingModule({
       imports: [
         ClarinRefFeaturedServicesComponent,
         TranslateModule.forRoot(),
       ],
       providers: [
-        { provide: RequestService, useValue: { generateRequestId: () => 'req-1', send: () => undefined } },
-        { provide: RemoteDataBuildService, useValue: { buildFromRequestUUID: () => createSuccessfulRemoteDataObject$(FEATURED_SERVICES) } },
+        { provide: RequestService, useValue: { generateRequestId: () => 'req-1', send } },
+        { provide: RemoteDataBuildService, useValue: { buildFromHref: () => createSuccessfulRemoteDataObject$(FEATURED_SERVICES) } },
         { provide: HALEndpointService, useValue: { getRootHref: () => 'https://example.org/server/api' } },
         { provide: HardRedirectService, useValue: {} },
       ],
@@ -117,6 +119,11 @@ describe('ClarinRefFeaturedServicesComponent', () => {
     dropdownToggle().click();
     fixture.detectChanges();
   };
+
+  it('uses the services that the server has already loaded, so the page does not move', () => {
+    expect(send).toHaveBeenCalledOnceWith(
+      jasmine.objectContaining({ href: 'https://example.org/server/api/core/refbox/services?id=test-item-uuid' }), true);
+  });
 
   it('renders both share links', () => {
     expect(shareAnchors().length).toEqual(2);
