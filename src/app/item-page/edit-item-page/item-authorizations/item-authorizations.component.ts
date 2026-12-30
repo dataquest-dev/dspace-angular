@@ -226,7 +226,7 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
             return b.page;
           }),
           // the files are shown and used again by `Load more`, without a new request
-          shareReplay({ bufferSize: 1, refCount: false }),
+          shareReplay({ bufferSize: 1, refCount: true }),
         );
         this.bundleBitstreamsMap.set(entry.id, bitstreamMapValues);
       }),
