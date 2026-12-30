@@ -444,5 +444,16 @@ describe('ThemeService', () => {
 
       expect(headSpy.appendChild).toHaveBeenCalledWith(link);
     });
+
+    it('should tell that the styles are being downloaded until they are loaded', () => {
+      const loading: boolean[] = [];
+      themeService.isThemeCSSLoading$.subscribe((value: boolean) => loading.push(value));
+
+      themeService.listenForThemeChanges(true);
+      expect(loading).toEqual([false, true]);
+
+      headSpy.appendChild.calls.first().args[0].onload();
+      expect(loading).toEqual([false, true, false]);
+    });
   });
 });
