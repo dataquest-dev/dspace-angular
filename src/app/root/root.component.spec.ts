@@ -26,8 +26,6 @@ import { ThemedLoadingComponent } from '../shared/loading/themed-loading.compone
 import { MenuService } from '../shared/menu/menu.service';
 import { RouterMock } from '../shared/mocks/router.mock';
 import { NotificationsBoardComponent } from '../shared/notifications/notifications-board/notifications-board.component';
-import { CSSVariableService } from '../shared/sass-helper/css-variable.service';
-import { CSSVariableServiceStub } from '../shared/testing/css-variable-service.stub';
 import { HostWindowServiceStub } from '../shared/testing/host-window-service.stub';
 import { MenuServiceStub } from '../shared/testing/menu-service.stub';
 import { SystemWideAlertBannerComponent } from '../system-wide-alert/alert-banner/system-wide-alert-banner.component';
@@ -48,7 +46,6 @@ describe('RootComponent', () => {
       providers: [
         { provide: Router, useValue: new RouterMock() },
         { provide: MenuService, useValue: new MenuServiceStub() },
-        { provide: CSSVariableService, useClass: CSSVariableServiceStub },
         { provide: HostWindowService, useValue: new HostWindowServiceStub(800) },
         { provide: AccessibilitySettingsService, useValue: new AccessibilitySettingsServiceStub() },
       ],
@@ -99,6 +96,14 @@ describe('RootComponent', () => {
     expect(Array.from(wrapper.classList)).toContain('browser-firefox');
     expect(Array.from(wrapper.classList)).toContain('browser-firefox-windows');
     expect(Array.from(wrapper.classList)).toContain('ds-admin-sidebar-hidden');
+  });
+
+  it('should take the widths of the side menu straight from the CSS variables, because the styles may come later', () => {
+    const widths: string[] = [];
+    component.collapsedSidebarWidth$.subscribe((width: string) => widths.push(width));
+    component.expandedSidebarWidth$.subscribe((width: string) => widths.push(width));
+
+    expect(widths).toEqual(['var(--ds-admin-sidebar-fixed-element-width)', 'var(--ds-admin-sidebar-total-width)']);
   });
 
   it('should not animate the content until the browser has taken over the server rendered page', () => {

@@ -24,7 +24,6 @@ import {
 import {
   first,
   map,
-  skipWhile,
   startWith,
 } from 'rxjs/operators';
 import { INotificationBoardOptions } from 'src/config/notifications-config.interfaces';
@@ -46,7 +45,6 @@ import { ThemedLoadingComponent } from '../shared/loading/themed-loading.compone
 import { MenuService } from '../shared/menu/menu.service';
 import { MenuID } from '../shared/menu/menu-id.model';
 import { NotificationsBoardComponent } from '../shared/notifications/notifications-board/notifications-board.component';
-import { CSSVariableService } from '../shared/sass-helper/css-variable.service';
 import { SystemWideAlertBannerComponent } from '../system-wide-alert/alert-banner/system-wide-alert-banner.component';
 
 @Component({
@@ -72,8 +70,9 @@ export class RootComponent implements OnInit, AfterViewInit {
   theme: Observable<ThemeConfig> = of({} as any);
   isSidebarVisible$: Observable<boolean>;
   slideSidebarOver$: Observable<boolean>;
-  collapsedSidebarWidth$: Observable<string>;
-  expandedSidebarWidth$: Observable<string>;
+  // the browser reads the CSS variables itself, so the side menu opens also when the styles come late
+  collapsedSidebarWidth$: Observable<string> = of('var(--ds-admin-sidebar-fixed-element-width)');
+  expandedSidebarWidth$: Observable<string> = of('var(--ds-admin-sidebar-total-width)');
 
   /**
    * The admin-sidebar padding state ('hidden' | 'unpinned' | 'pinned') used to drive the
@@ -123,7 +122,6 @@ export class RootComponent implements OnInit, AfterViewInit {
 
   constructor(
     private router: Router,
-    private cssService: CSSVariableService,
     private menuService: MenuService,
     private windowService: HostWindowService,
     @Inject(NativeWindowService) private _window: NativeWindowRef,
@@ -150,17 +148,6 @@ export class RootComponent implements OnInit, AfterViewInit {
     }
 
     this.isSidebarVisible$ = this.menuService.isMenuVisibleWithVisibleSections(MenuID.ADMIN);
-
-    // Still provided to <ds-admin-sidebar>; the sidebar element itself sizes from CSS vars, so a
-    // null value on the server (the store is browser-only) is harmless there.
-    this.expandedSidebarWidth$ = this.cssService.getVariable('--ds-admin-sidebar-total-width').pipe(
-      skipWhile((val) => !val),
-      first(),
-    );
-    this.collapsedSidebarWidth$ = this.cssService.getVariable('--ds-admin-sidebar-fixed-element-width').pipe(
-      skipWhile((val) => !val),
-      first(),
-    );
 
     const sidebarCollapsed = this.menuService.isMenuCollapsed(MenuID.ADMIN);
     this.slideSidebarOver$ = combineLatestObservable([sidebarCollapsed, this.windowService.isXsOrSm()])
