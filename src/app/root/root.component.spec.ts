@@ -101,6 +101,14 @@ describe('RootComponent', () => {
     expect(Array.from(wrapper.classList)).toContain('ds-admin-sidebar-hidden');
   });
 
+  it('should take the widths of the side menu straight from the CSS variables, because the styles may come later', () => {
+    const widths: string[] = [];
+    component.collapsedSidebarWidth$.subscribe((width: string) => widths.push(width));
+    component.expandedSidebarWidth$.subscribe((width: string) => widths.push(width));
+
+    expect(widths).toEqual(['var(--ds-admin-sidebar-fixed-element-width)', 'var(--ds-admin-sidebar-total-width)']);
+  });
+
   it('should not animate the content until the browser has taken over the server rendered page', () => {
     const isStable$ = new BehaviorSubject(false);
     Object.defineProperty(TestBed.inject(ApplicationRef), 'isStable', { value: isStable$ });
