@@ -1,5 +1,5 @@
 <!-- CLARIN/LINDAT item page layout (ported from the v7 production theme) -->
-@if (showBackButton$ | async) {
+@if (context !== Context.Workspace && (showBackButton$ | async)) {
   <ds-results-back-button [back]="back"></ds-results-back-button>
 }
 @if (iiifEnabled) {
@@ -128,10 +128,12 @@
       [item]="object"
       [iconName]="'fa-history'">
     </ds-clarin-item-versions-field>
-    <div class="clarin-item-page-field">
-      <a [routerLink]="[itemPageRoute + '/full']">
-        {{"item.page.link.full" | translate}}
-      </a>
-    </div>
+    @if (context !== Context.Workspace) {
+      <div class="clarin-item-page-field">
+        <a [routerLink]="[itemPageRoute + '/full']">
+          {{"item.page.link.full" | translate}}
+        </a>
+      </div>
+    }
   </div>
 </div>

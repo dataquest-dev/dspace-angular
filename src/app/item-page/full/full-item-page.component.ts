@@ -46,6 +46,7 @@ import { RemoteData } from '../../core/data/remote-data';
 import { SignpostingDataService } from '../../core/data/signposting-data.service';
 import { LinkHeadService } from '../../core/services/link-head.service';
 import { ServerResponseService } from '../../core/services/server-response.service';
+import { Context } from '../../core/shared/context.model';
 import { Item } from '../../core/shared/item.model';
 import { MetadataMap } from '../../core/shared/metadata.models';
 import { getFirstCompletedRemoteData } from '../../core/shared/operators';
@@ -62,6 +63,7 @@ import { ErrorComponent } from '../../shared/error/error.component';
 import { SEPARATOR } from '../../shared/form/builder/ds-dynamic-form-ui/models/ds-dynamic-complex.model';
 import { ThemedLoadingComponent } from '../../shared/loading/themed-loading.component';
 import { ClaimedTaskActionsComponent } from '../../shared/mydspace-actions/claimed-task/claimed-task-actions.component';
+import { ListableObjectComponentLoaderComponent } from '../../shared/object-collection/shared/listable-object/listable-object-component-loader.component';
 import { followLink } from '../../shared/utils/follow-link-config.model';
 import { ReplacePipe } from '../../shared/utils/replace.pipe';
 import { VarDirective } from '../../shared/utils/var.directive';
@@ -96,6 +98,7 @@ import { ViewsDownloadsStatisticsButtonComponent } from '../views-downloads-stat
     ItemVersionsComponent,
     ItemVersionsNoticeComponent,
     KeyValuePipe,
+    ListableObjectComponentLoaderComponent,
     NgTemplateOutlet,
     ReplacePipe,
     RouterLink,
@@ -145,6 +148,13 @@ export class FullItemPageComponent extends ItemPageComponent implements OnInit, 
    * True when the itemRD has been originated from its workspaceite/workflowitem, false otherwise.
    */
   fromSubmissionObject = false;
+
+  /**
+   * An item in submission is shown as on its simple page until the user switches to the list of metadata.
+   */
+  showMetadata = false;
+
+  protected readonly Context = Context;
 
   subs = [];
 

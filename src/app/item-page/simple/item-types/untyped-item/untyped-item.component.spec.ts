@@ -40,6 +40,7 @@ import { VersionDataService } from '../../../../core/data/version-data.service';
 import { VersionHistoryDataService } from '../../../../core/data/version-history-data.service';
 import { RouteService } from '../../../../core/services/route.service';
 import { Bitstream } from '../../../../core/shared/bitstream.model';
+import { Context } from '../../../../core/shared/context.model';
 import { HALEndpointService } from '../../../../core/shared/hal-endpoint.service';
 import { Item } from '../../../../core/shared/item.model';
 import { MetadataMap } from '../../../../core/shared/metadata.models';
@@ -161,6 +162,16 @@ describe('UntypedItemComponent', () => {
       comp.object = getItem(noMetadata);
       fixture.detectChanges();
     }));
+
+    [Context.Any, Context.Workspace].forEach((context: Context) => {
+      const shown = context === Context.Any;
+      it(`should ${shown ? '' : 'not '}link the results and the full item page in the context ${context}`, () => {
+        Object.assign(comp, { context, showBackButton$: of(true) });
+        fixture.detectChanges();
+        expect(fixture.debugElement.query(By.css('ds-results-back-button')) !== null).toBe(shown);
+        expect(fixture.nativeElement.textContent.includes('item.page.link.full')).toBe(shown);
+      });
+    });
 
     it('should contain the clarin citation box', () => {
       const fields = fixture.debugElement.queryAll(By.css('ds-clarin-ref-box'));

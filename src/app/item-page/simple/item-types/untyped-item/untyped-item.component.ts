@@ -2,10 +2,12 @@ import { AsyncPipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  Input,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 
+import { Context } from '../../../../core/shared/context.model';
 import { Item } from '../../../../core/shared/item.model';
 import { ViewMode } from '../../../../core/shared/view-mode.model';
 import { DsoEditMenuComponent } from '../../../../shared/dso-page/dso-edit-menu/dso-edit-menu.component';
@@ -48,4 +50,11 @@ import { ItemComponent } from '../shared/item.component';
     ViewsDownloadsStatisticsButtonComponent,
   ],
 })
-export class UntypedItemComponent extends ItemComponent {}
+export class UntypedItemComponent extends ItemComponent {
+  /**
+   * An item in {@link Context.Workspace} is not published yet, so it has no link to the results and to the full page.
+   */
+  @Input() context: Context;
+
+  protected readonly Context = Context;
+}
