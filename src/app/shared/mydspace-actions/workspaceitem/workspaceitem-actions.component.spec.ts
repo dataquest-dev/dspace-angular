@@ -450,9 +450,7 @@ describe('WorkspaceitemActionsComponent', () => {
     fixture.detectChanges();
 
     fixture.whenStable().then(() => {
-      const [forgotten] = requestServce.removeByHrefSubstring.calls.mostRecent().args;
-      expect('https://rest.api/api/discover/search/objects?configuration=workspace').toContain(forgotten);
-      expect('https://rest.api/api/discover/facets/namedresourcetype?configuration=workspace').toContain(forgotten);
+      expect(requestServce.removeByHrefSubstring).toHaveBeenCalledWith('/discover/');
     });
   }));
 });
