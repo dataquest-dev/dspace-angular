@@ -634,6 +634,21 @@ describe('SubmissionSectionClarinLicenseComponent', () => {
       expect(isUnsupportedMessageShown()).toBeTrue();
     }));
 
+    it('should save a license when the server does not answer about the one selected before it', fakeAsync(() => {
+      const verified$ = new Subject<any>();
+      mockClarinDataService.searchBy.and.returnValues(verified$, createSuccessfulRemoteDataObject$(createPaginatedList([licenses[2]])));
+      select(8);
+      select(9);
+      expect(sentLicenses()).toEqual(['Restricted License']);
+
+      verified$.next(createFailedRemoteDataObject('Gateway timeout', 504));
+      flush();
+      fixture.detectChanges();
+      expect(sentLicenses()).toEqual(['Restricted License']);
+      expect(notificationsService.error).not.toHaveBeenCalled();
+      expect(shownLicense()).toBe('Restricted License');
+    }));
+
     it('should show the selected license when the server saved it but its answer is lost', fakeAsync(() => {
       mockRdbService.buildFromRequestUUID.and.returnValue(createFailedRemoteDataObject$('Gateway timeout', 504));
       setLicenseOnServer('Academic License');
