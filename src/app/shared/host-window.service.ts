@@ -5,6 +5,7 @@ import {
   Store,
 } from '@ngrx/store';
 import {
+  BehaviorSubject,
   combineLatest as observableCombineLatest,
   Observable,
 } from 'rxjs';
@@ -34,23 +35,22 @@ const widthSelector = createSelector(hostWindowStateSelector, (hostWindow: HostW
 
 @Injectable({ providedIn: 'root' })
 export class HostWindowService {
-  private breakPoints$: Observable<{ SM_MIN: number, MD_MIN: number, LG_MIN: number, XL_MIN: number }>;
+  private breakPoints$ = new BehaviorSubject({} as { SM_MIN: number, MD_MIN: number, LG_MIN: number, XL_MIN: number });
 
   constructor(
     private store: Store<AppState>,
     private variableService: CSSVariableService,
   ) {
     /* See _exposed_variables.scss */
-    this.breakPoints$ = variableService.getAllVariables().pipe(
-      // the variables are missing until the styles of the theme are loaded
+    variableService.getAllVariables().pipe(
+      // the variables are missing until the styles of the theme are loaded and while they are read again
       filter((variables) => hasValue(variables['--bs-xl'])),
-      map((variables) => ({
-        XL_MIN: parseInt(variables['--bs-xl'], 10),
-        LG_MIN: parseInt(variables['--bs-lg'], 10),
-        MD_MIN: parseInt(variables['--bs-md'], 10),
-        SM_MIN: parseInt(variables['--bs-sm'], 10),
-      })),
-    );
+    ).subscribe((variables) => this.breakPoints$.next({
+      XL_MIN: parseInt(variables['--bs-xl'], 10),
+      LG_MIN: parseInt(variables['--bs-lg'], 10),
+      MD_MIN: parseInt(variables['--bs-md'], 10),
+      SM_MIN: parseInt(variables['--bs-sm'], 10),
+    }));
   }
 
   private getWidthObs(): Observable<number> {
@@ -60,6 +60,9 @@ export class HostWindowService {
     );
   }
 
+  /**
+   * The category of the width of the window, the widest one until the breakpoints of the theme are known
+   */
   get widthCategory(): Observable<WidthCategory> {
     return observableCombineLatest([this.getWidthObs(), this.breakPoints$]).pipe(
       map(([width, breakPoints]) => {
