@@ -23,10 +23,13 @@ import {
 import { TranslateModule } from '@ngx-translate/core';
 import { Operation } from 'fast-json-patch';
 import {
+  BehaviorSubject,
   NEVER,
+  Observable,
   of,
   Subject,
 } from 'rxjs';
+import { switchMap } from 'rxjs/operators';
 
 import { DSONameService } from '../../core/breadcrumbs/dso-name.service';
 import { BitstreamDataService } from '../../core/data/bitstream-data.service';
@@ -508,6 +511,28 @@ describe('EditBitstreamPageComponent', () => {
         expect(primaryBitstreamService.create).toHaveBeenCalled();
         setNameAndPrimary('New name', false);
         comp.onSubmit();
+        comp.onSubmit();
+        expect(primaryBitstreamService.delete).toHaveBeenCalledTimes(1);
+      });
+
+      it('should not use an answer about the primary bitstream from before the last save', () => {
+        // the server is not asked again while a request is on its way, unless the request is stale
+        const lateAnswer$ = new Subject<RemoteData<Bitstream>>();
+        const request$ = new BehaviorSubject<Observable<RemoteData<Bitstream>>>(lateAnswer$);
+        bitstreamService.findByHref.and.returnValue(request$.pipe(switchMap((answer$) => answer$)));
+        bitstreamService.patch.and.returnValue(createFailedRemoteDataObject$('Forbidden', 403));
+        (comp as any).primaryBitstreamUUID = null;
+        setNameAndPrimary('New name');
+        comp.onSubmit();
+        (requestService.setStaleByHrefSubstring as jasmine.Spy).withArgs(bundle._links.primaryBitstream.href).and.callFake(() => {
+          request$.next(NEVER);
+          return of(true);
+        });
+        setNameAndPrimary('New name', false);
+        comp.onSubmit();
+        expect(primaryBitstreamService.delete).toHaveBeenCalledTimes(1);
+
+        lateAnswer$.next(createSuccessfulRemoteDataObject(bitstream));
         comp.onSubmit();
         expect(primaryBitstreamService.delete).toHaveBeenCalledTimes(1);
       });
