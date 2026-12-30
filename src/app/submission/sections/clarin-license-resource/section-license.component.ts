@@ -482,12 +482,16 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
   private async maintainLicenseSelection() {
     const verifiedLicenseName = this.selectedLicenseName;
     const selection = ++this.selections;
+    // The next license does not wait for this answer, the server may never send it
+    const isSupported = await this.isLicenseSupported(verifiedLicenseName).catch(() => null);
     this.lastSave = this.lastSave
-      .then(() => this.isLicenseSupported(verifiedLicenseName))
-      .then(isSupported => {
+      .then(() => {
         if (this.selections !== selection) {
           // The user has selected another license, which is verified on its own
           return;
+        }
+        if (isSupported === null) {
+          return this.showSaveError('submission.sections.clarin-license.verify-error', selection);
         }
         // the user has chosen first supported license so the validation errors could be showed
         if (!this.couldShowValidationErrors) {
@@ -501,7 +505,7 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
         }
         return this.sendRequest(selectedLicenseName);
       })
-      .catch(() => this.showSaveError('submission.sections.clarin-license.verify-error', selection));
+      .catch(() => this.showSaveError('submission.sections.general.save_error_notice', selection));
   }
 
   /**
