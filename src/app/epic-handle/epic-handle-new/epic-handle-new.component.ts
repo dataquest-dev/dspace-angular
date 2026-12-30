@@ -12,6 +12,7 @@ import {
   TranslateModule,
   TranslateService,
 } from '@ngx-translate/core';
+import { finalize } from 'rxjs/operators';
 import { EpicHandleDataService } from 'src/app/core/data/epic-handle-data.service';
 import { RemoteData } from 'src/app/core/data/remote-data';
 import { EpicHandle } from 'src/app/core/epicHandle/models/epic-handle.model';
@@ -82,13 +83,15 @@ export class EpicHandleNewComponent implements OnInit {
 
     response$.pipe(getFirstCompletedRemoteData())
       .subscribe((handleResponse: RemoteData<EpicHandle>) => {
+        if (suffix && handleResponse?.statusCode === 422) {
+          this.showExistingHandle(suffix);
+          return;
+        }
         this.isLoading = false;
         this.cdr.markForCheck();
         if (handleResponse?.hasSucceeded) {
           this.notificationService.success('', this.translateService.instant('epic-handle-table.new-handle.notify.successful'));
           this.redirectBack();
-        } else if (suffix && handleResponse?.statusCode === 422) {
-          this.showExistingHandle(suffix);
         } else {
           this.showError(handleResponse?.errorMessage);
         }
@@ -100,14 +103,27 @@ export class EpicHandleNewComponent implements OnInit {
   }
 
   /**
-   * Show the handle that has the chosen suffix, the user can go and edit it. Its URL is loaded for the edit page,
-   * the request fails when the handle has none.
+   * Load the handle that has the chosen suffix and offer its edit page. The form stays locked until the URL is known.
+   * The server answers with 404 when the handle has no URL. After any other error the handle is not offered,
+   * because the edit page would show an empty URL.
    */
   private showExistingHandle(suffix: string) {
-    const existingHandle = Object.assign(new EpicHandle(), { id: `${this.prefix}/${suffix}` });
-    this.existingHandle = existingHandle;
-    this.epicHandleService.findByPrefixAndSuffix(this.prefix, suffix)
-      .subscribe({ next: (handle: EpicHandle) => existingHandle.url = handle.url, error: () => undefined });
+    const id = `${this.prefix}/${suffix}`;
+    this.epicHandleService.findByPrefixAndSuffix(this.prefix, suffix).pipe(
+      finalize(() => {
+        this.isLoading = false;
+        this.cdr.markForCheck();
+      }),
+    ).subscribe({
+      next: (handle: EpicHandle) => this.existingHandle = handle,
+      error: (error: any) => {
+        if (error.status === 404) {
+          this.existingHandle = Object.assign(new EpicHandle(), { id });
+        } else {
+          this.notificationService.error(this.translateService.instant('epic-handle-table.new-handle.exists', { handle: id }), error.error?.message);
+        }
+      },
+    });
   }
 
   private showError(message?: string) {
