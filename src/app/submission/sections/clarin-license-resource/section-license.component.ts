@@ -27,12 +27,12 @@ import {
   distinctUntilChanged,
   filter,
   map,
+  take,
 } from 'rxjs/operators';
 import {
   FindListOptions,
   MAX_PAGE_SIZE,
 } from 'src/app/core/data/find-list-options.model';
-import { hasFailed } from 'src/app/core/data/request-entry-state.model';
 
 import { RemoteDataBuildService } from '../../../core/cache/builders/remote-data-build.service';
 import { RequestParam } from '../../../core/cache/models/request-param.model';
@@ -63,6 +63,7 @@ import {
 } from '../../../shared/empty.util';
 import { ErrorComponent } from '../../../shared/error/error.component';
 import { FormService } from '../../../shared/form/form.service';
+import { NotificationsService } from '../../../shared/notifications/notifications.service';
 import { SubmissionService } from '../../submission.service';
 import parseSectionErrors from '../../utils/parseSectionErrors';
 import { SectionModelComponent } from '../models/section.model';
@@ -179,6 +180,16 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
   protected subs: Subscription[] = [];
 
   /**
+   * The save of the last selected license. The next one waits for it, so the item ends with the license selected last.
+   */
+  private lastSave: Promise<void> = Promise.resolve();
+
+  /**
+   * How many times the user has selected a license. The name is not enough, the same license can be selected again.
+   */
+  private selections = 0;
+
+  /**
    * Initialize instance variables
    *
    * @param {ChangeDetectorRef} changeDetectorRef
@@ -192,6 +203,7 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
    * @param {FormService} formService
    * @param {JsonPatchOperationsBuilder} operationsBuilder
    * @param {SectionsService} sectionService
+   * @param {NotificationsService} notificationsService
    * @param {string} injectedCollectionId
    * @param {SectionDataObject} injectedSectionData
    * @param {string} injectedSubmissionId
@@ -207,6 +219,7 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
               protected formService: FormService,
               protected operationsBuilder: JsonPatchOperationsBuilder,
               protected sectionService: SectionsService,
+              protected notificationsService: NotificationsService,
               @Inject('collectionIdProvider') public injectedCollectionId: string,
               @Inject('sectionDataProvider') public injectedSectionData: SectionDataObject,
               @Inject('submissionIdProvider') public injectedSubmissionId: string) {
@@ -252,7 +265,8 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
         this.itemService.findByHref(submissionItemRD.payload._links.item.href)
           .pipe(getFirstCompletedRemoteData())
           .subscribe((itemRD: RemoteData<Item>) => {
-            if (!itemRD?.hasSucceeded || !itemRD.payload) {
+            // A license that the user has already selected stays
+            if (this.selections > 0 || !itemRD?.hasSucceeded || !itemRD.payload) {
               return;
             }
             // Load the metadata where is store clarin license name (`dc.rights`).
@@ -327,10 +341,11 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
     }
 
     this.updateSectionStatus();
+    const selection = this.selections;
     await this.getActualSubmissionItem()
       .then(submissionItemRD => {
         if (!submissionItemRD?.hasSucceeded || !submissionItemRD.payload?._links?.self?.href) {
-          return;
+          return this.showSaveError('submission.sections.general.save_error_notice', selection);
         }
         const requestId = this.requestService.generateRequestId();
         // Route the PATCH through the `clarin-license` submission step so it
@@ -343,9 +358,13 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
         this.requestService.send(request);
 
         // process the response
-        this.rdbService.buildFromRequestUUID(requestId)
+        return this.rdbService.buildFromRequestUUID(requestId)
           .pipe(getFirstCompletedRemoteData())
-          .subscribe((response: RemoteData<SubmissionObject>) => {
+          .toPromise()
+          .then((response: RemoteData<SubmissionObject>) => {
+            if (!response?.hasSucceeded) {
+              return this.showSaveError('submission.sections.general.save_error_notice', selection);
+            }
 
             // show validation errors in every section
             const workspaceitem = response.payload;
@@ -366,6 +385,25 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
             }
           });
       });
+  }
+
+  /**
+   * Tell the user that the license was not saved and show the one that the item really has.
+   * A license that the user selected in the meantime stays.
+   */
+  private async showSaveError(messageKey: string, notSavedSelection: number) {
+    this.notificationsService.error(null, this.translateService.get(messageKey));
+    // The server may have saved the license even when its answer did not come
+    const submissionItemRD = await this.getActualSubmissionItem();
+    if (this.selections !== notSavedSelection) {
+      return;
+    }
+    const savedLicense: any = submissionItemRD?.hasSucceeded
+      ? submissionItemRD.payload?.sections?.[this.sectionData.id]
+      : await this.sectionService.getSectionData(this.submissionId, this.sectionData.id, this.sectionData.sectionType).pipe(take(1)).toPromise();
+    this.unsupportedLicenseMsgHidden.next(true);
+    await this.selectLicenseOnInit(savedLicense?.name);
+    this.updateSectionStatus();
   }
 
   /**
@@ -442,8 +480,19 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
    * @private
    */
   private async maintainLicenseSelection() {
-    this.isLicenseSupported(this.selectedLicenseName)
-      .then(isSupported => {
+    const verifiedLicenseName = this.selectedLicenseName;
+    const selection = ++this.selections;
+    // The next license does not wait for this answer, the server may never send it
+    const isSupported = await this.isLicenseSupported(verifiedLicenseName).catch(() => null);
+    this.lastSave = this.lastSave
+      .then(() => {
+        if (this.selections !== selection) {
+          // The user has selected another license, which is verified on its own
+          return;
+        }
+        if (isSupported === null) {
+          return this.showSaveError('submission.sections.clarin-license.verify-error', selection);
+        }
         // the user has chosen first supported license so the validation errors could be showed
         if (!this.couldShowValidationErrors) {
           this.couldShowValidationErrors = true;
@@ -451,11 +500,12 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
         this.unsupportedLicenseMsgHidden.next(isSupported);
 
         let selectedLicenseName = '';
-        if (isSupported) {
-          selectedLicenseName = this.selectedLicenseName;
+        if (isSupported && verifiedLicenseName !== this.licenseSelectorDefaultValue) {
+          selectedLicenseName = verifiedLicenseName;
         }
-        this.sendRequest(selectedLicenseName);
-      });
+        return this.sendRequest(selectedLicenseName);
+      })
+      .catch(() => this.showSaveError('submission.sections.general.save_error_notice', selection));
   }
 
   /**
@@ -474,20 +524,18 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
 
   /**
    * Check if the selected license is supported by CLARIN/DSpace, because not every license from the license
-   * selector must be supported by the CLARIN/DSpace.
+   * selector must be supported by the CLARIN/DSpace. Throw an error when the server does not answer.
    * @param licenseName selected license name.
    */
   private async isLicenseSupported(licenseName) {
-    let supported = true;
-    await this.findClarinLicenseByName(licenseName)
-      .then((response: RemoteData<PaginatedList<ClarinLicense>>) => {
-        if (hasFailed(response?.state) || response?.payload?.page?.length === 0) {
-          supported = false;
-        } else {
-          supported = true;
-        }
-      });
-    return supported;
+    if (licenseName === this.licenseSelectorDefaultValue) {
+      return true;
+    }
+    const response = await this.findClarinLicenseByName(licenseName);
+    if (!response?.hasSucceeded) {
+      throw new Error(response?.errorMessage);
+    }
+    return isNotEmpty(response.payload?.page);
   }
 
   /**
@@ -521,10 +569,11 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
   /**
    * Get the current submission item (workspace or workflow) by the submissionId.
    * This method is route-aware and retrieves from the appropriate endpoint based on the current URL.
+   * Returns null when the server does not answer.
    */
   private async getActualSubmissionItem(): Promise<RemoteData<SubmissionObject>> {
     return this.submissionService.retrieveSubmission(this.submissionId)
-      .pipe(getFirstCompletedRemoteData()).toPromise();
+      .pipe(getFirstCompletedRemoteData()).toPromise().catch(() => null);
   }
 
   /**
@@ -595,7 +644,7 @@ export class SubmissionSectionClarinLicenseComponent extends SectionModelCompone
       });
 
     // Sort acaResLicense4SelectorArray by the license label (ACA, RES)
-    acaResLicense4SelectorArray.sort((a, b) => a.licenseLabel.localeCompare(b.licenseLabel));
+    acaResLicense4SelectorArray.sort((a, b) => (a.licenseLabel ?? '').localeCompare(b.licenseLabel ?? ''));
 
     // Concat two array into one.
     this.licenses4Selector = pubLicense4SelectorArray.concat(acaResLicense4SelectorArray);

@@ -6,6 +6,8 @@ import {
 } from '@angular/core';
 import {
   ComponentFixture,
+  fakeAsync,
+  flush,
   inject,
   TestBed,
   waitForAsync,
@@ -21,8 +23,11 @@ import { NgbCollapseConfig } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   concat,
+  EMPTY,
   NEVER,
   of,
+  Subject,
+  throwError,
 } from 'rxjs';
 import { SubmissionFormsConfigDataService } from 'src/app/core/config/submission-forms-config-data.service';
 
@@ -51,7 +56,9 @@ import {
 } from '../../../shared/mocks/submission.mock';
 import { NotificationsService } from '../../../shared/notifications/notifications.service';
 import {
+  createFailedRemoteDataObject,
   createFailedRemoteDataObject$,
+  createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
 } from '../../../shared/remote-data.utils';
 import { NotificationsServiceStub } from '../../../shared/testing/notifications-service.stub';
@@ -508,6 +515,234 @@ describe('SubmissionSectionClarinLicenseComponent', () => {
       expect(focused())
         .withContext(`focus is on ${focused().outerHTML.slice(0, 80)}`)
         .toBe(toggle());
+    });
+  });
+
+  describe('saving of the selected license', () => {
+    let fixture: ComponentFixture<SubmissionSectionClarinLicenseComponent>;
+    let notificationsService: NotificationsServiceStub;
+
+    const licenses = [
+      { id: 7, name: 'Saved License', clarinLicenseLabel: { label: 'PUB' } },
+      { id: 8, name: 'Academic License', clarinLicenseLabel: { label: 'ACA' } },
+      { id: 9, name: 'Restricted License', clarinLicenseLabel: { label: 'RES' } },
+    ].map((license) => Object.assign(new ClarinLicense(), license));
+    const savedSubmission = { sections: {}, errors: [] };
+
+    const select = (licenseId: number): void => {
+      void fixture.componentInstance.selectLicense(licenseId);
+      flush();
+      fixture.detectChanges();
+    };
+    const shownLicense = (): string => fixture.nativeElement.querySelector('#aspect_submission_StepTransformer_field_license').value;
+    const isUnsupportedMessageShown = (): boolean => !fixture.nativeElement.querySelector('.alert-danger.in').hidden;
+    const setLicenseOnServer = (name: string): void => (TestBed.inject(SubmissionService) as any).retrieveSubmission.and.returnValue(
+      createSuccessfulRemoteDataObject$({ sections: { license: { name } }, _links: { self: { href: 'self' }, item: { href: 'item' } } }),
+    );
+    const sentLicenses = (): string[] => mockRequestService.send.calls.allArgs().map(([request]) => request.body[0].value);
+
+    beforeEach(async () => {
+      mockClarinDataService.findAll = jasmine.createSpy('findAll').and.returnValue(createSuccessfulRemoteDataObject$(createPaginatedList(licenses)));
+      mockClarinDataService.searchBy.and.returnValue(createSuccessfulRemoteDataObject$(createPaginatedList([licenses[1]])));
+      mockItemDataService.findByHref.and.returnValue(createSuccessfulRemoteDataObject$({
+        metadata: { 'dc.rights': [{ value: 'Saved License' }] },
+      }));
+      mockRdbService.buildFromRequestUUID.and.returnValue(createSuccessfulRemoteDataObject$(savedSubmission));
+      mockRequestService.send.calls.reset();
+      sectionsServiceStub.isSectionReadOnly.and.returnValue(of(false));
+      sectionsServiceStub.getSectionErrors.and.returnValue(of([]));
+      sectionsServiceStub.getSectionData.and.returnValue(of({ name: 'Saved License' }));
+      setLicenseOnServer('Saved License');
+      notificationsService = TestBed.inject(NotificationsService) as any;
+
+      fixture = TestBed.createComponent(SubmissionSectionClarinLicenseComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    });
+
+    afterEach(() => {
+      fixture.destroy();
+    });
+
+    it('should show the selected license when it is saved', fakeAsync(() => {
+      select(8);
+
+      expect(sentLicenses()).toEqual(['Academic License']);
+      expect(shownLicense()).toBe('Academic License');
+      expect(notificationsService.error).not.toHaveBeenCalled();
+    }));
+
+    it('should show an error and the saved license when the server refuses the selected one', fakeAsync(() => {
+      mockRdbService.buildFromRequestUUID.and.returnValue(createFailedRemoteDataObject$('Refused', 422));
+      select(8);
+
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
+      expect(shownLicense()).toBe('Saved License');
+    }));
+
+    it('should show an error and the saved license when the submission can not be loaded', fakeAsync(() => {
+      (TestBed.inject(SubmissionService) as any).retrieveSubmission.and.returnValue(createFailedRemoteDataObject$('Server error', 500));
+      select(8);
+
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
+      expect(shownLicense()).toBe('Saved License');
+    }));
+
+    it('should show an error and keep the saved license when the selected one can not be verified', fakeAsync(() => {
+      mockClarinDataService.searchBy.and.returnValue(createFailedRemoteDataObject$('Server error', 500));
+      select(8);
+
+      expect(sentLicenses()).toEqual([]);
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
+      expect(isUnsupportedMessageShown()).toBeFalse();
+      expect(shownLicense()).toBe('Saved License');
+    }));
+
+    it('should keep a license selected after the one that the server refuses', fakeAsync(() => {
+      const refused$ = new Subject<any>();
+      mockRdbService.buildFromRequestUUID.and.returnValues(refused$, createSuccessfulRemoteDataObject$(savedSubmission));
+      select(8);
+      select(9);
+      refused$.next(createFailedRemoteDataObject('Refused', 422));
+      flush();
+      fixture.detectChanges();
+
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
+      expect(shownLicense()).toBe('Restricted License');
+    }));
+
+    it('should show an error and save nothing when there is no answer about the selected license', fakeAsync(() => {
+      mockClarinDataService.searchBy.and.returnValue(EMPTY);
+      select(8);
+
+      expect(sentLicenses()).toEqual([]);
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
+      expect(shownLicense()).toBe('Saved License');
+    }));
+
+    it('should not save a license when the one selected before it is verified', fakeAsync(() => {
+      const verified$ = new Subject<any>();
+      mockClarinDataService.searchBy.and.returnValues(verified$, createSuccessfulRemoteDataObject$(createPaginatedList([])));
+      select(8);
+      select(9);
+      verified$.next(createSuccessfulRemoteDataObject(createPaginatedList([licenses[1]])));
+      flush();
+      fixture.detectChanges();
+
+      expect(sentLicenses()).toEqual(['']);
+      expect(isUnsupportedMessageShown()).toBeTrue();
+    }));
+
+    it('should save a license when the server does not answer about the one selected before it', fakeAsync(() => {
+      const verified$ = new Subject<any>();
+      mockClarinDataService.searchBy.and.returnValues(verified$, createSuccessfulRemoteDataObject$(createPaginatedList([licenses[2]])));
+      select(8);
+      select(9);
+      expect(sentLicenses()).toEqual(['Restricted License']);
+
+      verified$.next(createFailedRemoteDataObject('Gateway timeout', 504));
+      flush();
+      fixture.detectChanges();
+      expect(sentLicenses()).toEqual(['Restricted License']);
+      expect(notificationsService.error).not.toHaveBeenCalled();
+      expect(shownLicense()).toBe('Restricted License');
+    }));
+
+    it('should show the selected license when the server saved it but its answer is lost', fakeAsync(() => {
+      mockRdbService.buildFromRequestUUID.and.returnValue(createFailedRemoteDataObject$('Gateway timeout', 504));
+      setLicenseOnServer('Academic License');
+      select(8);
+
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
+      expect(shownLicense()).toBe('Academic License');
+    }));
+
+    it('should save the next license after the previous one and return to it when the next one is refused', fakeAsync(() => {
+      const saved$ = new Subject<any>();
+      mockRdbService.buildFromRequestUUID.and.returnValues(saved$, createFailedRemoteDataObject$('Refused', 422));
+      select(8);
+      select(9);
+      expect(sentLicenses()).toEqual(['Academic License']);
+
+      setLicenseOnServer('Academic License');
+      saved$.next(createSuccessfulRemoteDataObject(savedSubmission));
+      flush();
+      fixture.detectChanges();
+
+      expect(sentLicenses()).toEqual(['Academic License', 'Restricted License']);
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
+      expect(shownLicense()).toBe('Academic License');
+    }));
+
+    it('should save the refused license again when the user selects it once more in the meantime', fakeAsync(() => {
+      const refused$ = new Subject<any>();
+      mockRdbService.buildFromRequestUUID.and.returnValues(refused$, createSuccessfulRemoteDataObject$(savedSubmission));
+      select(8);
+      select(9);
+      select(8);
+      refused$.next(createFailedRemoteDataObject('Refused', 422));
+      flush();
+      fixture.detectChanges();
+
+      expect(sentLicenses()).toEqual(['Academic License', 'Academic License']);
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
+      expect(shownLicense()).toBe('Academic License');
+    }));
+
+    it('should keep a license selected before the saved one is loaded', fakeAsync(() => {
+      const item$ = new Subject<any>();
+      mockItemDataService.findByHref.and.returnValue(item$);
+      fixture.destroy();
+      fixture = TestBed.createComponent(SubmissionSectionClarinLicenseComponent);
+      fixture.detectChanges();
+      flush();
+      select(8);
+      item$.next(createSuccessfulRemoteDataObject({ metadata: { 'dc.rights': [{ value: 'Saved License' }] } }));
+      flush();
+      fixture.detectChanges();
+
+      expect(sentLicenses()).toEqual(['Academic License']);
+      expect(shownLicense()).toBe('Academic License');
+    }));
+
+    it('should show the saved license and save the next one when the server did not answer at all', fakeAsync(() => {
+      (TestBed.inject(SubmissionService) as any).retrieveSubmission.and.returnValue(throwError(() => new Error()));
+      select(8);
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
+      expect(shownLicense()).toBe('Saved License');
+
+      setLicenseOnServer('Saved License');
+      select(9);
+      expect(sentLicenses()).toEqual(['Restricted License']);
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
+      expect(shownLicense()).toBe('Restricted License');
+    }));
+
+    it('should save no license without a message when the default option is selected', fakeAsync(() => {
+      mockClarinDataService.searchBy.and.returnValue(createSuccessfulRemoteDataObject$(createPaginatedList([])));
+      select(0);
+
+      expect(sentLicenses()).toEqual(['']);
+      expect(isUnsupportedMessageShown()).toBeFalse();
+      expect(notificationsService.error).not.toHaveBeenCalled();
+    }));
+
+    it('should show a message and save no license when the selected one is not supported', fakeAsync(() => {
+      mockClarinDataService.searchBy.and.returnValue(createSuccessfulRemoteDataObject$(createPaginatedList([])));
+      select(8);
+
+      expect(sentLicenses()).toEqual(['']);
+      expect(isUnsupportedMessageShown()).toBeTrue();
+    }));
+
+    it('should load the licenses when some of them have no main label', async () => {
+      const withoutLabel = [10, 11].map((id) => Object.assign(new ClarinLicense(), { id, name: `License ${id}`, clarinLicenseLabel: null }));
+      mockClarinDataService.findAll.and.returnValue(createSuccessfulRemoteDataObject$(createPaginatedList([...withoutLabel, ...licenses])));
+
+      await expectAsync(fixture.componentInstance.loadLicenses4Selector()).toBeResolved();
+
+      expect(fixture.componentInstance.licenses4Selector.map(({ id }) => id)).toEqual([7, 10, 11, 8, 9]);
     });
   });
 
