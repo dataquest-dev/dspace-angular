@@ -61,7 +61,8 @@ export class ChartDrawerService {
       .padding(0);
 
     const dataMax = max(data, d => d[activeMetric]) || 0;
-    const yMax = dataMax * 1.2;
+    // without a value above zero the scale would put the zeros in the middle
+    const yMax = dataMax * 1.2 || 1;
 
     const yScale = scaleLinear()
       .domain([0, yMax])
