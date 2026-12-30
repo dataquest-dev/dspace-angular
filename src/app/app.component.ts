@@ -34,6 +34,8 @@ import {
 import {
   delay,
   distinctUntilChanged,
+  filter,
+  skip,
   take,
   withLatestFrom,
 } from 'rxjs/operators';
@@ -109,6 +111,8 @@ export class AppComponent implements OnInit, AfterViewInit {
     this.isThemeLoading$ = this.themeService.isThemeLoading$;
 
     this.storeCSSVariables();
+    // the styles of the theme carry the variables and may be loaded later
+    this.themeService.isThemeCSSLoading$.pipe(skip(1), filter((loading: boolean) => !loading)).subscribe(() => this.storeCSSVariables());
   }
 
   ngOnInit() {

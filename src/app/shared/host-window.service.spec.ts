@@ -7,6 +7,7 @@ import {
   cold,
   hot,
 } from 'jasmine-marbles';
+import { BehaviorSubject } from 'rxjs';
 
 import { AppState } from '../app.reducer';
 import {
@@ -278,4 +279,32 @@ describe('HostWindowService', () => {
 
   });
 
+  describe('when the styles of the theme are loaded later', () => {
+    const breakpoints = { '--bs-sm': '576px', '--bs-md': '768px', '--bs-lg': '992px', '--bs-xl': '1200px' };
+    let variables$: BehaviorSubject<any>;
+    let categories: WidthCategory[];
+
+    beforeEach(() => {
+      variables$ = new BehaviorSubject({});
+      store = createMockStore({ initialState: { hostWindow: { width: 400, height: 770 } } });
+      service = new HostWindowService(store, { getAllVariables: () => variables$ } as any);
+      categories = [];
+      service.widthCategory.subscribe((category: WidthCategory) => categories.push(category));
+    });
+
+    it('should answer at once and correct the answer when the breakpoints are known', () => {
+      expect(categories).toEqual([WidthCategory.XL]);
+
+      variables$.next(breakpoints);
+      expect(categories).toEqual([WidthCategory.XL, WidthCategory.XS]);
+    });
+
+    it('should keep the answer while the variables are read again', () => {
+      variables$.next(breakpoints);
+      variables$.next({});
+      variables$.next(breakpoints);
+
+      expect(categories).toEqual([WidthCategory.XL, WidthCategory.XS]);
+    });
+  });
 });

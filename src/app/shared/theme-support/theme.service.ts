@@ -155,6 +155,13 @@ export class ThemeService {
   }
 
   /**
+   * Whether the styles of the theme are being downloaded, also at the start of the app
+   */
+  get isThemeCSSLoading$(): Observable<boolean> {
+    return this._isThemeCSSLoading$;
+  }
+
+  /**
    * Every time the theme is changed
    *   - if the theme name is valid, load it (CSS + <head> tags)
    *   - otherwise fall back to {@link getDefaultThemeConfig} or {@link BASE_THEME_NAME}
@@ -247,7 +254,8 @@ export class ThemeService {
         });
       }
       // the fact that this callback is used, proves we're on the browser.
-      distinctNext(this._isThemeCSSLoading$, false);
+      // no distinctNext, another theme may have been loaded just before
+      this._isThemeCSSLoading$.next(false);
     };
     head.appendChild(link);
   }

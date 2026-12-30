@@ -5,6 +5,7 @@ import {
   Store,
 } from '@ngrx/store';
 import {
+  BehaviorSubject,
   combineLatest as observableCombineLatest,
   Observable,
 } from 'rxjs';
@@ -34,20 +35,22 @@ const widthSelector = createSelector(hostWindowStateSelector, (hostWindow: HostW
 
 @Injectable({ providedIn: 'root' })
 export class HostWindowService {
-  private breakPoints: { XS_MIN, SM_MIN, MD_MIN, LG_MIN, XL_MIN } = {} as any;
+  private breakPoints$ = new BehaviorSubject({} as { SM_MIN: number, MD_MIN: number, LG_MIN: number, XL_MIN: number });
 
   constructor(
     private store: Store<AppState>,
     private variableService: CSSVariableService,
   ) {
     /* See _exposed_variables.scss */
-    variableService.getAllVariables()
-      .subscribe((variables) => {
-        this.breakPoints.XL_MIN = parseInt(variables['--bs-xl'], 10);
-        this.breakPoints.LG_MIN = parseInt(variables['--bs-lg'], 10);
-        this.breakPoints.MD_MIN = parseInt(variables['--bs-md'], 10);
-        this.breakPoints.SM_MIN = parseInt(variables['--bs-sm'], 10);
-      });
+    variableService.getAllVariables().pipe(
+      // the variables are missing until the styles of the theme are loaded and while they are read again
+      filter((variables) => hasValue(variables['--bs-xl'])),
+    ).subscribe((variables) => this.breakPoints$.next({
+      XL_MIN: parseInt(variables['--bs-xl'], 10),
+      LG_MIN: parseInt(variables['--bs-lg'], 10),
+      MD_MIN: parseInt(variables['--bs-md'], 10),
+      SM_MIN: parseInt(variables['--bs-sm'], 10),
+    }));
   }
 
   private getWidthObs(): Observable<number> {
@@ -57,16 +60,19 @@ export class HostWindowService {
     );
   }
 
+  /**
+   * The category of the width of the window, the widest one until the breakpoints of the theme are known
+   */
   get widthCategory(): Observable<WidthCategory> {
-    return this.getWidthObs().pipe(
-      map((width: number) => {
-        if (width < this.breakPoints.SM_MIN) {
+    return observableCombineLatest([this.getWidthObs(), this.breakPoints$]).pipe(
+      map(([width, breakPoints]) => {
+        if (width < breakPoints.SM_MIN) {
           return WidthCategory.XS;
-        } else if (width >= this.breakPoints.SM_MIN && width < this.breakPoints.MD_MIN) {
+        } else if (width >= breakPoints.SM_MIN && width < breakPoints.MD_MIN) {
           return WidthCategory.SM;
-        } else if (width >= this.breakPoints.MD_MIN && width < this.breakPoints.LG_MIN) {
+        } else if (width >= breakPoints.MD_MIN && width < breakPoints.LG_MIN) {
           return WidthCategory.MD;
-        } else if (width >= this.breakPoints.LG_MIN && width < this.breakPoints.XL_MIN) {
+        } else if (width >= breakPoints.LG_MIN && width < breakPoints.XL_MIN) {
           return WidthCategory.LG;
         } else {
           return WidthCategory.XL;
