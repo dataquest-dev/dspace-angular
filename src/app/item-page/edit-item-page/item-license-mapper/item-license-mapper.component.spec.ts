@@ -312,7 +312,7 @@ describe('ItemLicenseMapperComponent', () => {
 
       clickOn('button.btn-primary');
 
-      expect(clarinLicenseService.findById).toHaveBeenCalledWith('5', false);
+      expect(clarinLicenseService.findById).toHaveBeenCalledWith('5');
       expect(fixture.nativeElement.querySelector('.alert-info a').textContent.trim()).toBe('New license');
     });
 
