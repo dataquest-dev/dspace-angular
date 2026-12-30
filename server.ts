@@ -57,8 +57,8 @@ import {
   REQUEST,
   RESPONSE,
 } from './src/express.tokens';
-import { SsrExcludePatterns } from "./src/config/ssr-config.interface";
 import { getSsrCacheKey } from './src/app/shared/ssr-cache-key.util';
+import { getSsrExcludePatterns } from './src/app/shared/ssr-exclude.util';
 import { getSsrPath } from './src/app/shared/ssr-path.util';
 import { addNameSpaceToRobotsTxt } from './src/app/shared/robots-txt.util';
 
@@ -90,6 +90,18 @@ extendEnvironmentWithAppConfig(environment, appConfig);
 
 // The REST server base URL
 const REST_BASE_URL = environment.rest.ssrBaseUrl || environment.rest.baseUrl;
+
+// Compile SSR exclude patterns only once at startup, as they do not change at runtime
+const SSR_EXCLUDE_PATTERNS = getSsrExcludePatterns(environment.ssr);
+
+// Create CommonEngine only once at startup instead of per request.
+// Its config is derived from environment.*, which is already final at this point and never changes at runtime.
+// "allowedHosts" specifies which hosts are allowed to be rendered via SSR.
+// By default, this is set to the host of the UI's baseUrl.
+const commonEngine = new CommonEngine({
+  enablePerformanceProfiler: environment.ssr.enablePerformanceProfiler,
+  allowedHosts: [ new URL(environment.ui.baseUrl).hostname ],
+});
 
 // The Express app is exported so that it can be used by serverless Functions.
 export function app() {
@@ -238,7 +250,7 @@ export function app() {
  * The callback function to serve server side angular
  */
 function ngApp(req, res, next) {
-  const ssrAllowed = (path: string) => path === '/' || !isExcludedFromSsr(path, environment.ssr.excludePathPatterns);
+  const ssrAllowed = (path: string) => path === '/' || !isExcludedFromSsr(path);
   if (environment.ssr.enabled && req.method === 'GET' && ssrAllowed(req.path) && ssrAllowed(getSsrPath(req, environment.ui.nameSpace))) {
     // Render the page to user via SSR (server side rendering)
     serverSideRender(req, res, next);
@@ -260,11 +272,6 @@ function ngApp(req, res, next) {
  */
 function serverSideRender(req, res, next, sendToUser: boolean = true) {
   const { protocol, originalUrl, baseUrl, headers } = req;
-  // "allowedHosts" specifies which hosts are allowed to be rendered via SSR.
-  // By default, this is set to the host of the UI's baseUrl.
-  const commonEngine = new CommonEngine({ enablePerformanceProfiler: environment.ssr.enablePerformanceProfiler,
-                                          allowedHosts: [ new URL(environment.ui.baseUrl).hostname ],
-                                        });
   // Render the page via SSR (server side rendering)
   commonEngine
     .render({
@@ -272,7 +279,6 @@ function serverSideRender(req, res, next, sendToUser: boolean = true) {
       documentFilePath: indexHtml,
       inlineCriticalCss: environment.ssr.inlineCriticalCss,
       url: `${protocol}://${headers.host}${originalUrl}`,
-      publicPath: DIST_FOLDER,
       providers: [
         { provide: APP_BASE_HREF, useValue: baseUrl },
         {
@@ -505,8 +511,8 @@ function saveToCache(req, page: any) {
     const key = getSsrCacheKey(req);
     // Avoid caching "/reload/[random]" paths (these are hard refreshes after logout)
     if (req.url.startsWith('/reload')) { return; }
-    // Avoid caching not successful responses (status code different from 2XX status)
-    if (hasNotSucceeded(req.res.statusCode)) { return; }
+    // Only cache a fully rendered 200 response.
+    if (req.res.statusCode !== 200) { return; }
     // Avoid caching pages with missing data, because a request to REST failed (see incompletePageInterceptor)
     if (req.res.locals.incompletePage) { return; }
 
@@ -525,15 +531,6 @@ function saveToCache(req, page: any) {
       if (environment.cache.serverSide.debug) { console.log(`CACHE SAVE FOR ${key} in anonymous cache.`); }
     }
   }
-}
-
-/**
- * Check if status code is different from 2XX
- * @param statusCode
- */
-function hasNotSucceeded(statusCode) {
-  const rgx = new RegExp(/^20+/);
-  return !rgx.test(statusCode);
 }
 
 function retrieveHeaders(response) {
@@ -664,15 +661,10 @@ function start() {
  * Check if SSR should be skipped for path
  *
  * @param path
- * @param excludePathPattern
  */
-function isExcludedFromSsr(path: string, excludePathPattern: SsrExcludePatterns[]): boolean {
-  const patterns = excludePathPattern.map(p =>
-    new RegExp(p.pattern, p.flag || '')
-  );
-  return patterns.some((regex) => {
-    return regex.test(path)
-  });
+function isExcludedFromSsr(path: string): boolean {
+  // With the flag g or y test() continues from the last match, search() always starts at the beginning
+  return SSR_EXCLUDE_PATTERNS.some((regex) => path.search(regex) !== -1);
 }
 
 /*
