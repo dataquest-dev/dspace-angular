@@ -16,13 +16,12 @@ import {
 import {
   BehaviorSubject,
   Observable,
+  Subscription,
 } from 'rxjs';
 import {
   map,
-  skip,
   switchMap,
   take,
-  takeUntil,
   tap,
 } from 'rxjs/operators';
 
@@ -48,6 +47,7 @@ import { HALEndpointService } from '../../../core/shared/hal-endpoint.service';
 import { Item } from '../../../core/shared/item.model';
 import { getFirstCompletedRemoteData } from '../../../core/shared/operators';
 import { BtnDisabledDirective } from '../../../shared/btn-disabled.directive';
+import { isEmpty } from '../../../shared/empty.util';
 import { ErrorComponent } from '../../../shared/error/error.component';
 import { NotificationsService } from '../../../shared/notifications/notifications.service';
 import { getItemPageRoute } from '../../item-page-routing-paths';
@@ -100,6 +100,11 @@ export class ItemLicenseMapperComponent implements OnInit {
    * If the list of all licenses could not be loaded.
    */
   allLicensesFailed = new BehaviorSubject<boolean>(false);
+
+  /**
+   * The loading of the current license. A later change of the license cancels it.
+   */
+  private currentLicenseSub: Subscription;
 
   /**
    * The current item UUID.
@@ -169,6 +174,10 @@ export class ItemLicenseMapperComponent implements OnInit {
       licenseName = itemRD.payload.firstMetadataValue('dc.rights');
     });
 
+    if (isEmpty(licenseName)) {
+      return;
+    }
+
     // Create request options - add license name to search params
     const options = {
       searchParams: [
@@ -178,19 +187,18 @@ export class ItemLicenseMapperComponent implements OnInit {
 
 
     // Fetch license by name and set it to currentLicense
-    this.clarinLicenseService.searchBy('byName', options, false)
+    this.currentLicenseSub = this.clarinLicenseService.searchBy('byName', options, false)
       .pipe(
         getFirstCompletedRemoteData(),
         tap((clList: RemoteData<PaginatedList<ClarinLicense>>) => this.currentLicenseFailed.next(clList.hasFailed)),
         switchMap((clList: RemoteData<PaginatedList<ClarinLicense>>) => clList?.payload?.page ?? []),
-        // A late response must not overwrite the license which the user has already changed
-        takeUntil(this.currentLicense.pipe(skip(1))),
       ).subscribe((license) => {
         this.currentLicense.next(license);
       });
   }
 
   removeLicense() {
+    this.currentLicenseSub?.unsubscribe();
     this.licenseRemoved = true;
     this.selectedLicenseId = null;
     this.currentLicense.next(null);
@@ -220,19 +228,17 @@ export class ItemLicenseMapperComponent implements OnInit {
    * @param licenseId `-1` when the license was only detached
    */
   private showLicense(licenseId) {
+    this.currentLicenseSub?.unsubscribe();
     if (licenseId === -1) {
       this.currentLicense.next(null);
       this.currentLicenseFailed.next(false);
       return;
     }
-    this.clarinLicenseService.findById(String(licenseId))
+    this.currentLicenseSub = this.clarinLicenseService.findById(String(licenseId))
       .pipe(getFirstCompletedRemoteData())
       .subscribe((licenseRD: RemoteData<ClarinLicense>) => {
-        // A remove click while the license was loading wins
-        if (!this.licenseRemoved) {
-          this.currentLicense.next(licenseRD.payload);
-          this.currentLicenseFailed.next(licenseRD.hasFailed);
-        }
+        this.currentLicense.next(licenseRD.payload);
+        this.currentLicenseFailed.next(licenseRD.hasFailed);
       });
   }
 
