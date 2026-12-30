@@ -21,9 +21,11 @@ import {
 } from 'rxjs';
 import {
   catchError,
+  defaultIfEmpty,
   filter,
   map,
   mergeMap,
+  shareReplay,
   take,
   tap,
 } from 'rxjs/operators';
@@ -46,6 +48,7 @@ import {
 import { AlertComponent } from '../../../shared/alert/alert.component';
 import { AlertType } from '../../../shared/alert/alert-type';
 import {
+  hasNoValue,
   hasValue,
   isNotEmpty,
 } from '../../../shared/empty.util';
@@ -212,10 +215,18 @@ export class ItemAuthorizationsComponent implements OnInit, OnDestroy {
           bitstreamsShown: this.bitstreamSize,
         };
         bitstreamMapValues.bitstreams = entry.bitstreams.pipe(
+          defaultIfEmpty(null),
           map((b: PaginatedList<Bitstream>) => {
+            if (hasNoValue(b)) {
+              // the server failed, `Load more` asks for the first page again
+              bitstreamMapValues.bitstreamsShown = 0;
+              return [];
+            }
             bitstreamMapValues.allBitstreamsLoaded = b.totalElements <= this.bitstreamSize;
             return b.page;
           }),
+          // the files are shown and used again by `Load more`, without a new request
+          shareReplay({ bufferSize: 1, refCount: false }),
         );
         this.bundleBitstreamsMap.set(entry.id, bitstreamMapValues);
       }),

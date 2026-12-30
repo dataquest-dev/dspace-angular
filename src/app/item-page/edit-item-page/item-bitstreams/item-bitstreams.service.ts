@@ -225,7 +225,8 @@ export class ItemBitstreamsService {
       this.updateSelectionAction({ action: 'Cleared', selectedEntry: selected });
       this.announceClear(selected.bitstream.name);
 
-      if (selected.currentPosition !== selected.originalPosition) {
+      // A running move is reported when the server has done it, see onMoved
+      if (selected.currentPosition !== selected.originalPosition && !this.getPerformingMoveRequest()) {
         this.displaySuccessNotification(MOVE_KEY);
       }
     }
@@ -295,15 +296,19 @@ export class ItemBitstreamsService {
 
   /**
    * Updates the position of the selected bitstream after the server has moved it. When the selection was cleared in the
-   * meantime, only a notification is shown.
+   * meantime, a notification is shown and the table still goes to the page of the bitstream.
    * @param selected    The bitstream which was selected when the move started
    * @param newPosition The position the bitstream has now
    */
   private onMoved(selected: SelectedBitstreamTableEntry, newPosition: number) {
+    const selectedEntry = { ...selected, currentPosition: newPosition };
     this.announceMove(selected.bitstream.name, newPosition);
     if (this.getSelectedBitstream()?.bitstream === selected.bitstream) {
-      this.updateSelectionAction({ action: 'Moved', selectedEntry: { ...selected, currentPosition: newPosition } });
+      this.updateSelectionAction({ action: 'Moved', selectedEntry });
     } else {
+      if (!this.hasSelectedBitstream()) {
+        this.updateSelectionAction({ action: 'Cleared', selectedEntry });
+      }
       this.displaySuccessNotification(MOVE_KEY);
     }
   }
