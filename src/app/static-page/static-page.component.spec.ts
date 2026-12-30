@@ -151,6 +151,15 @@ describe('StaticPageComponent', () => {
       expect(TestBed.inject(TransferState).get(key, null)).toBe('<div>TEST MESSAGE</div>');
     });
 
+    it('should not be handed over with an unresolved variable, so that the browser loads it again', async () => {
+      const { component } = await setupTest('<p>${dspace.name}</p>');
+      (component as any).platformId = 'server';
+
+      await component.ngOnInit();
+
+      expect(TestBed.inject(TransferState).get(key, null)).toBeNull();
+    });
+
     it('should be shown at once, without a loading animation and without a new request', async () => {
       const { component, fixture, htmlContentService } = await setupTest('<div>loaded again</div>');
       TestBed.inject(TransferState).set(key, '<div>from the server</div>');
