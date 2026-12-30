@@ -153,6 +153,44 @@ describe('ItemLicenseMapperComponent', () => {
       fixture.detectChanges();
       expect(errorMessage()).toBeNull();
     });
+
+    it('should disappear when the license that could not be loaded is removed', () => {
+      spyOn(rdbService, 'buildFromRequestUUIDAndAwait').and.returnValue(createSuccessfulRemoteDataObject$<any>({}));
+      (clarinLicenseService.searchBy as jasmine.Spy).and.returnValue(createFailedRemoteDataObject$());
+      init();
+
+      component.removeLicense();
+      component.updateLicense();
+      fixture.detectChanges();
+
+      expect(errorMessage()).toBeNull();
+    });
+
+    it('should disappear when the list of licenses is loaded on the second try', () => {
+      spyOn(rdbService, 'buildFromRequestUUIDAndAwait').and.returnValue(createFailedRemoteDataObject$());
+      (clarinLicenseService.findAll as jasmine.Spy).and.returnValues(createFailedRemoteDataObject$(), createSuccessfulRemoteDataObject$(createPaginatedList([])));
+      init();
+
+      component.removeLicense();
+      component.updateLicense();
+      fixture.detectChanges();
+
+      expect(clarinLicenseService.findAll).toHaveBeenCalledTimes(3);
+      expect(errorMessage()).toBeNull();
+    });
+
+    it('should stay when a license is attached and the list of licenses is not loaded', () => {
+      spyOn(rdbService, 'buildFromRequestUUIDAndAwait').and.returnValue(createSuccessfulRemoteDataObject$<any>({}));
+      (clarinLicenseService.findAll as jasmine.Spy).and.returnValue(createFailedRemoteDataObject$());
+      (clarinLicenseService.findById as jasmine.Spy).and.returnValue(createSuccessfulRemoteDataObject$(new ClarinLicense()));
+      init();
+
+      component.selectedLicenseId = 5;
+      component.updateLicense();
+      fixture.detectChanges();
+
+      expect(errorMessage()).not.toBeNull();
+    });
   });
 
   describe('updateLicense', () => {
@@ -274,7 +312,7 @@ describe('ItemLicenseMapperComponent', () => {
 
       clickOn('button.btn-primary');
 
-      expect(clarinLicenseService.findById).toHaveBeenCalledWith('5');
+      expect(clarinLicenseService.findById).toHaveBeenCalledWith('5', false);
       expect(fixture.nativeElement.querySelector('.alert-info a').textContent.trim()).toBe('New license');
     });
 
