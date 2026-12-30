@@ -32,6 +32,7 @@ import { getMockRemoteDataBuildService } from '../../../shared/mocks/remote-data
 import { getMockRequestService } from '../../../shared/mocks/request.service.mock';
 import { NotificationsService } from '../../../shared/notifications/notifications.service';
 import {
+  createFailedRemoteDataObject,
   createFailedRemoteDataObject$,
   createSuccessfulRemoteDataObject,
   createSuccessfulRemoteDataObject$,
@@ -68,6 +69,9 @@ describe('ItemLicenseMapperComponent', () => {
     metadata: {
       'dspace.entity.type': [
         { value: 'Person' },
+      ],
+      'dc.rights': [
+        { value: 'Current license' },
       ],
     },
     _links: {
@@ -154,6 +158,13 @@ describe('ItemLicenseMapperComponent', () => {
       (clarinLicenseService.searchBy as jasmine.Spy).and.returnValue(createFailedRemoteDataObject$());
       init();
       expect(errorMessage()).not.toBeNull();
+    });
+
+    it('should not be shown for an item without a license', () => {
+      spyOn(mockItem, 'firstMetadataValue').and.returnValue(undefined);
+      (clarinLicenseService.searchBy as jasmine.Spy).and.returnValue(createFailedRemoteDataObject$());
+      init();
+      expect(errorMessage()).toBeNull();
     });
 
     ['findAll', 'searchBy'].forEach((request) => {
@@ -361,6 +372,46 @@ describe('ItemLicenseMapperComponent', () => {
       fixture.detectChanges();
 
       expect(component.currentLicense.value).toBeNull();
+    });
+
+    describe('when the first attached license is loaded after a later change', () => {
+      const newLicense = Object.assign(new ClarinLicense(), { id: 6, name: 'New license' });
+      let response$: Subject<any>;
+
+      beforeEach(() => {
+        response$ = new Subject<any>();
+        (clarinLicenseService.findById as jasmine.Spy).and.returnValues(response$, createSuccessfulRemoteDataObject$(newLicense));
+        initWithCurrentLicense(of(currentLicenseRD));
+        component.selectedLicenseId = 5;
+        fixture.detectChanges();
+        clickOn('button.btn-primary');
+      });
+
+      [
+        { state: 'is loaded', response: createSuccessfulRemoteDataObject(new ClarinLicense()) },
+        { state: 'cannot be loaded', response: createFailedRemoteDataObject() },
+      ].forEach(({ state, response }) => {
+        it(`should keep the item without a license when it was removed and the old one ${state}`, () => {
+          clickOn('button.text-info');
+          clickOn('button.btn-primary');
+          response$.next(response);
+          fixture.detectChanges();
+
+          expect(component.currentLicense.value).toBeNull();
+          expect(fixture.nativeElement.querySelector('ds-error')).toBeNull();
+        });
+
+        it(`should keep the new license when another one was attached and the old one ${state}`, () => {
+          component.selectedLicenseId = 6;
+          fixture.detectChanges();
+          clickOn('button.btn-primary');
+          response$.next(response);
+          fixture.detectChanges();
+
+          expect(component.currentLicense.value).toBe(newLicense);
+          expect(fixture.nativeElement.querySelector('ds-error')).toBeNull();
+        });
+      });
     });
   });
 });
