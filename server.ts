@@ -663,7 +663,8 @@ function start() {
  * @param path
  */
 function isExcludedFromSsr(path: string): boolean {
-  return SSR_EXCLUDE_PATTERNS.some((regex) => regex.test(path));
+  // With the flag g or y test() continues from the last match, search() always starts at the beginning
+  return SSR_EXCLUDE_PATTERNS.some((regex) => path.search(regex) !== -1);
 }
 
 /*

@@ -12,6 +12,5 @@ export function getSsrExcludePatterns(ssr: SSRConfig): RegExp[] {
   if (!ssr.enabled) {
     return [];
   }
-  // With the flags g and y a pattern remembers its last position and would skip every other request
-  return ssr.excludePathPatterns.map((p: SsrExcludePatterns) => new RegExp(p.pattern, (p.flag ?? '').replace(/[gy]/g, '')));
+  return ssr.excludePathPatterns.map((p: SsrExcludePatterns) => new RegExp(p.pattern, p.flag ?? ''));
 }
