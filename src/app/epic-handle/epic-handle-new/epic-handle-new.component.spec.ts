@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   NO_ERRORS_SCHEMA,
 } from '@angular/core';
@@ -542,17 +543,41 @@ describe('EpicNewHandlePageComponent', () => {
       }, 100);
     });
 
-    it('should not show the message again when the address of the old handle comes after the suffix was changed', () => {
+    it('should offer the edit and unlock the form only after the address of the existing handle is loaded', async () => {
       const oldHandle$ = new Subject<any>();
       createWithSuffix.and.returnValue(of({ hasCompleted: true, hasSucceeded: false, hasFailed: true, statusCode: 422 } as any));
       epicHandleService.findByPrefixAndSuffix.and.returnValue(oldHandle$);
+      const host = TestBed.createComponent(OnPushHostComponent);
+      host.detectChanges();
+      const page = host.debugElement.query(By.directive(EpicHandleNewComponent));
+
+      page.componentInstance.onClickSubmit({ url: 'http://example.com', suffix: 'MY-SUFFIX' });
+      page.injector.get(ChangeDetectorRef).markForCheck();
+      host.detectChanges();
+      await host.whenStable();
+
+      expect(page.nativeElement.querySelector('.alert')).toBeNull();
+      expect(page.nativeElement.querySelector('#suffix').disabled).toBeTrue();
+
+      oldHandle$.next({ id: '11148/MY-SUFFIX', url: 'http://old.example.com' });
+      oldHandle$.complete();
+      host.detectChanges();
+      await host.whenStable();
+
+      expect(page.nativeElement.querySelector('.alert button')).not.toBeNull();
+      expect(page.nativeElement.querySelector('#suffix').disabled).toBeFalse();
+    });
+
+    it('should show an error and no edit when the address of the existing handle cannot be loaded', () => {
+      createWithSuffix.and.returnValue(of({ hasCompleted: true, hasSucceeded: false, hasFailed: true, statusCode: 422 } as any));
+      epicHandleService.findByPrefixAndSuffix.and.returnValue(throwError(() => ({ status: 502, error: { message: 'The service does not answer' } })));
 
       component.onClickSubmit({ url: 'http://example.com', suffix: 'MY-SUFFIX' });
-      fixture.debugElement.query(By.css('#suffix')).triggerEventHandler('ngModelChange', 'OTHER');
-      oldHandle$.next({ id: '11148/MY-SUFFIX', url: 'http://old.example.com' });
       fixture.detectChanges();
 
+      expect(notificationService.error).toHaveBeenCalledWith('epic-handle-table.new-handle.exists', 'The service does not answer');
       expect(fixture.nativeElement.querySelector('.alert')).toBeNull();
+      expect(component.isLoading).toBeFalse();
     });
 
     it('should offer to edit the handle that already exists', () => {
