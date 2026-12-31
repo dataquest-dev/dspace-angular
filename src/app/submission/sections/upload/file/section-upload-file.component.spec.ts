@@ -224,12 +224,13 @@ describe('SubmissionSectionUploadFileComponent', () => {
       expect(compAsAny.deleteFile).toHaveBeenCalled();
     });
 
-    it('should delete primary if file we delete is primary', () => {
-      compAsAny.isPrimary = true;
+    it('should have no primary file when the primary one is deleted, the server clears it too', () => {
+      operationsBuilder.remove.calls.reset();
+      uploadService.getFileState.and.returnValue({ fileIndex: '0', isPrimary: true });
       compAsAny.pathCombiner = pathCombiner;
       operationsService.jsonPatchByResourceID.and.returnValue(of({}));
       compAsAny.deleteFile();
-      expect(operationsBuilder.remove).toHaveBeenCalledWith(pathCombiner.getPath('primary'));
+      expect(operationsBuilder.remove).toHaveBeenCalledOnceWith(pathCombiner.getPath(['files', '0']));
       expect(uploadService.updateFilePrimaryBitstream).toHaveBeenCalledWith(submissionId, sectionId, null);
     });
 
@@ -255,7 +256,8 @@ describe('SubmissionSectionUploadFileComponent', () => {
         'workspaceitems',
         submissionId,
         pathCombiner.rootElement,
-        pathCombiner.subRootElement);
+        pathCombiner.subRootElement,
+        true);
     });
 
     it('should open edit modal when edit button is clicked', () => {

@@ -102,7 +102,7 @@ describe('SubmissionSectionUploadFileViewComponent test suite', () => {
     });
 
     it('should init metadata array properly', () => {
-      comp.fileData = fileData;
+      fixture.componentRef.setInput('fileData', fileData);
       const expectMetadataMap = {
         [comp.fileTitleKey]: Metadata.all(fileData.metadata, 'dc.title'),
         [comp.fileDescrKey]: [],
@@ -112,6 +112,18 @@ describe('SubmissionSectionUploadFileViewComponent test suite', () => {
 
       expect(comp.metadata).toEqual(expectMetadataMap);
 
+    });
+
+    it('should show the new title and description when the file is changed', () => {
+      fixture.componentRef.setInput('fileData', fileData);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('fileData', Object.assign({}, fileData, {
+        metadata: { 'dc.title': [{ value: 'new-name.txt' }], 'dc.description': [{ value: 'New description' }] },
+      }));
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain('new-name.txt');
+      expect(fixture.nativeElement.textContent).toContain('New description');
     });
 
   });

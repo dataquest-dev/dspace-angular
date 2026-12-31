@@ -2,7 +2,7 @@
 import {
   Component,
   Input,
-  OnInit,
+  OnChanges,
 } from '@angular/core';
 
 import { DSONameService } from '../../../../core/breadcrumbs/dso-name.service';
@@ -21,7 +21,7 @@ import { isEmpty } from '../../../../shared/empty.util';
   templateUrl: './submission-section-upload-access-conditions.component.html',
   imports: [],
 })
-export class SubmissionSectionUploadAccessConditionsComponent implements OnInit {
+export class SubmissionSectionUploadAccessConditionsComponent implements OnChanges {
 
   /**
    * The list of resource policy
@@ -44,7 +44,10 @@ export class SubmissionSectionUploadAccessConditionsComponent implements OnInit 
   /**
    * Retrieve access conditions list
    */
-  ngOnInit() {
+  ngOnChanges() {
+    // The name of a group may come after the conditions have changed again
+    const accessConditionsList: ResourcePolicy[] = [];
+    this.accessConditionsList = accessConditionsList;
     this.accessConditions.forEach((accessCondition: ResourcePolicy) => {
       if (isEmpty(accessCondition.name)) {
         this.groupService.findByHref(accessCondition._links.group.href).pipe(
@@ -54,11 +57,11 @@ export class SubmissionSectionUploadAccessConditionsComponent implements OnInit 
             const group: Group = rd.payload;
             const accessConditionEntry = Object.assign({}, accessCondition);
             accessConditionEntry.name = this.dsoNameService.getName(group);
-            this.accessConditionsList.push(accessConditionEntry);
+            accessConditionsList.push(accessConditionEntry);
           }
         });
       } else {
-        this.accessConditionsList.push(accessCondition);
+        accessConditionsList.push(accessCondition);
       }
     });
   }

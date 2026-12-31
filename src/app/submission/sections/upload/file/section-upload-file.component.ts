@@ -17,6 +17,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import {
   BehaviorSubject,
   Observable,
+  of,
   Subscription,
 } from 'rxjs';
 import { filter } from 'rxjs/operators';
@@ -312,23 +313,35 @@ export class SubmissionSectionUploadFileComponent implements OnChanges, OnInit, 
    * Delete bitstream from submission
    */
   protected deleteFile() {
-    this.operationsBuilder.remove(this.pathCombiner.getPath(['files', this.fileIndex]));
-    if (this.isPrimary) {
-      this.operationsBuilder.remove(this.pathCombiner.getPath('primary'));
-    }
+    // The list of files may be drawn again before the answer comes, so do not unsubscribe with this component
+    this.operationsService.inQueue(this.submissionId, () => {
+      const { fileIndex } = this.uploadService.getFileState(this.submissionId, this.sectionId, this.fileId);
+      // The file is already deleted
+      if (fileIndex === '-1') {
+        return of(null);
+      }
+      // The server clears the primary file with it. A remove of the primary file here could clear one that was chosen in the meantime
+      this.operationsBuilder.remove(this.pathCombiner.getPath(['files', fileIndex]));
 
-    this.subscriptions.push(this.operationsService.jsonPatchByResourceID(
-      this.submissionService.getSubmissionObjectLinkName(),
-      this.submissionId,
-      this.pathCombiner.rootElement,
-      this.pathCombiner.subRootElement)
-      .subscribe(() => {
-        if (this.isPrimary) {
+      return this.operationsService.jsonPatchByResourceID(
+        this.submissionService.getSubmissionObjectLinkName(),
+        this.submissionId,
+        this.pathCombiner.rootElement,
+        this.pathCombiner.subRootElement,
+        true);
+    }, { failIfLeft: true }).subscribe({
+      next: () => {
+        if (this.uploadService.getFileState(this.submissionId, this.sectionId, this.fileId).isPrimary) {
           this.uploadService.updateFilePrimaryBitstream(this.submissionId, this.sectionId, null);
         }
         this.uploadService.removeUploadedFile(this.submissionId, this.sectionId, this.fileId);
         this.processingDelete$.next(false);
-      }));
+      },
+      error: () => {
+        this.submissionService.notifySaveError();
+        this.processingDelete$.next(false);
+      },
+    });
   }
 
 }

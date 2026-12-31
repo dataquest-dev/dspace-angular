@@ -5,6 +5,7 @@ import {
   distinctUntilChanged,
   filter,
   map,
+  take,
 } from 'rxjs/operators';
 import { JsonPatchOperationPathObject } from 'src/app/core/json-patch/builder/json-patch-operation-path-combiner';
 import { JsonPatchOperationsBuilder } from 'src/app/core/json-patch/builder/json-patch-operations-builder';
@@ -97,6 +98,26 @@ export class SectionUploadService {
     return this.store.select(submissionUploadedFilesFromIdSelector(submissionId, sectionId)).pipe(
       map((state) => state),
       distinctUntilChanged());
+  }
+
+  /**
+   * Return the current position of a file in the section and if it is the primary one, null when no file is.
+   * They may change while a save of the file waits for another one
+   *
+   * @param submissionId
+   *    The submission id
+   * @param sectionId
+   *    The section id
+   * @param fileUUID
+   *    The bitstream UUID
+   */
+  public getFileState(submissionId: string, sectionId: string, fileUUID: string): { fileIndex: string, isPrimary: boolean | null } {
+    let fileState: { fileIndex: string, isPrimary: boolean | null };
+    this.getUploadedFilesData(submissionId, sectionId).pipe(take(1)).subscribe(({ primary, files }) => fileState = {
+      fileIndex: `${files.findIndex(({ uuid }) => uuid === fileUUID)}`,
+      isPrimary: primary ? primary === fileUUID : null,
+    });
+    return fileState;
   }
 
   /**

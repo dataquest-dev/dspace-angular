@@ -1,4 +1,7 @@
-import { Store } from '@ngrx/store';
+import {
+  Action,
+  Store,
+} from '@ngrx/store';
 import {
   merge as observableMerge,
   Observable,
@@ -51,6 +54,11 @@ export abstract class JsonPatchOperationsService<ResponseDefinitionDomain, Patch
   protected abstract patchRequestConstructor: any;
 
   /**
+   * How many times the pending operations were deleted, that is when the user leaves a submission
+   */
+  deletions = 0;
+
+  /**
    * Submit a new JSON Patch request with all operations stored in the state that are ready to be dispatched
    *
    * @param hrefObs
@@ -59,12 +67,21 @@ export abstract class JsonPatchOperationsService<ResponseDefinitionDomain, Patch
    *    The resource type value
    * @param resourceId
    *    The resource id value
+   * @param dropIfRefused
+   *    True to forget the operations that the server refused, false to send them again with the next patch
    * @return Observable<ResponseDefinitionDomain>
    *    observable of response
    */
-  protected submitJsonPatchOperations(hrefObs: Observable<string>, resourceType: string, resourceId?: string): Observable<ResponseDefinitionDomain> {
+  protected submitJsonPatchOperations(hrefObs: Observable<string>, resourceType: string, resourceId?: string, dropIfRefused = false): Observable<ResponseDefinitionDomain> {
     const requestId = this.requestService.generateRequestId();
     let startTransactionTime = null;
+    const deletionsBefore = this.deletions;
+    // The operations in the store are not the ones of this patch any more when they were deleted in the meantime
+    const finishTransaction = (action: Action) => {
+      if (this.deletions === deletionsBefore) {
+        this.store.dispatch(action);
+      }
+    };
     const [patchRequest$, emptyRequest$] = partition((request: PatchRequestDefinition) => isNotEmpty(request.body))(hrefObs.pipe(
       mergeMap((endpointURL: string) => {
         return this.store.select(jsonPatchOperationsByResourceType(resourceType)).pipe(
@@ -111,10 +128,12 @@ export abstract class JsonPatchOperationsService<ResponseDefinitionDomain, Patch
             find((rd: RemoteData<any>) => startTransactionTime < rd.timeCompleted),
             map((rd: RemoteData<any>) => {
               if (rd.hasFailed) {
-                this.store.dispatch(new RollbacktPatchOperationsAction(resourceType, resourceId));
+                finishTransaction(dropIfRefused
+                  ? new CommitPatchOperationsAction(resourceType, resourceId)
+                  : new RollbacktPatchOperationsAction(resourceType, resourceId));
                 throw new Error(rd.errorMessage);
               } else if (hasValue(rd.payload) && isNotEmpty(rd.payload.dataDefinition)) {
-                this.store.dispatch(new CommitPatchOperationsAction(resourceType, resourceId));
+                finishTransaction(new CommitPatchOperationsAction(resourceType, resourceId));
                 return rd.payload.dataDefinition;
               }
             }),
@@ -128,6 +147,7 @@ export abstract class JsonPatchOperationsService<ResponseDefinitionDomain, Patch
    * Dispatch an action to delete all pending JSON patch Operations.
    */
   public deletePendingJsonPatchOperations() {
+    this.deletions++;
     this.store.dispatch(new DeletePendingJsonPatchOperationsAction());
   }
 
@@ -206,15 +226,17 @@ export abstract class JsonPatchOperationsService<ResponseDefinitionDomain, Patch
    *    The resource type value
    * @param resourceId
    *    The resource id value
+   * @param dropIfRefused
+   *    True to forget the operations that the server refused, false to send them again with the next patch
    * @return Observable<ResponseDefinitionDomain>
    *    observable of response
    */
-  public jsonPatchByResourceID(linkPath: string, scopeId: string, resourceType: string, resourceId: string): Observable<ResponseDefinitionDomain> {
+  public jsonPatchByResourceID(linkPath: string, scopeId: string, resourceType: string, resourceId: string, dropIfRefused = false): Observable<ResponseDefinitionDomain> {
     const hrefObs = this.halService.getEndpoint(linkPath).pipe(
       filter((href: string) => isNotEmpty(href)),
       distinctUntilChanged(),
       map((endpointURL: string) => this.getEndpointByIDHref(endpointURL, scopeId)));
 
-    return this.submitJsonPatchOperations(hrefObs, resourceType, resourceId);
+    return this.submitJsonPatchOperations(hrefObs, resourceType, resourceId, dropIfRefused);
   }
 }

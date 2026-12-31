@@ -47,7 +47,10 @@ import {
 } from '../../shared/mocks/submission.mock';
 import { TranslateLoaderMock } from '../../shared/mocks/translate-loader.mock';
 import { NotificationsService } from '../../shared/notifications/notifications.service';
-import { createFailedRemoteDataObject$ } from '../../shared/remote-data.utils';
+import {
+  createFailedRemoteDataObject$,
+  createSuccessfulRemoteDataObject$,
+} from '../../shared/remote-data.utils';
 import { NotificationsServiceStub } from '../../shared/testing/notifications-service.stub';
 import { SectionsServiceStub } from '../../shared/testing/sections-service.stub';
 import { StoreMock } from '../../shared/testing/store.mock';
@@ -137,6 +140,8 @@ describe('SubmissionObjectEffects test suite', () => {
 
     submissionObjectEffects = TestBed.inject(SubmissionObjectEffects);
     store = TestBed.inject(Store as any);
+    const operationsService = new SubmissionJsonPatchOperationsService(null, store as any, null, null);
+    submissionJsonPatchOperationsServiceStub.inQueue = operationsService.inQueue.bind(operationsService);
   });
 
   describe('loadForm$', () => {
@@ -930,7 +935,7 @@ describe('SubmissionObjectEffects test suite', () => {
       expect(submissionObjectEffects.saveSection$).toBeObservable(cold('-----s-', { s: success }));
     });
 
-    it('should use the answer of the first save when it sent the changes of both', () => {
+    it('should load the submission when the first save sent the changes of both', () => {
       const save = () => ({
         type: SubmissionObjectActionTypes.SAVE_SUBMISSION_SECTION_FORM,
         payload: { submissionId, sectionId: 'traditionalpageone' },
@@ -938,12 +943,14 @@ describe('SubmissionObjectEffects test suite', () => {
       actions = hot('-ab----', { a: save(), b: save() });
       submissionJsonPatchOperationsServiceStub.jsonPatchByResourceID.and.returnValues(
         cold('--(r|)', { r: mockSubmissionRestResponse }), cold('(n|)', { n: null }));
+      const loaded: any = { id: 'loaded' };
+      submissionServiceStub.retrieveSubmission.and.returnValue(createSuccessfulRemoteDataObject$(loaded));
 
-      const success = new SaveSubmissionSectionFormSuccessAction(submissionId, mockSubmissionRestResponse as any);
+      const success = new SaveSubmissionSectionFormSuccessAction(submissionId, [loaded]);
       expect(submissionObjectEffects.saveSection$).toBeObservable(cold('---s---', { s: success }));
     });
 
-    it('should not use the answer of another submission', () => {
+    it('should not load the submission after a save of another one', () => {
       const save = (id: string) => ({
         type: SubmissionObjectActionTypes.SAVE_SUBMISSION_SECTION_FORM,
         payload: { submissionId: id, sectionId: 'traditionalpageone' },
@@ -953,7 +960,7 @@ describe('SubmissionObjectEffects test suite', () => {
         cold('--(r|)', { r: mockSubmissionRestResponse }), cold('(n|)', { n: null }));
 
       const success = new SaveSubmissionSectionFormSuccessAction(submissionId, null);
-      expect(submissionObjectEffects.saveSection$).toBeObservable(cold('---s---', { s: success }));
+      expect(submissionObjectEffects.saveSection$).toBeObservable(cold('--s----', { s: success }));
     });
 
     it('should not send a save of a submission that the user has left', () => {
@@ -1049,9 +1056,11 @@ describe('SubmissionObjectEffects test suite', () => {
       { effect: 'saveForLaterSubmission$', type: SubmissionObjectActionTypes.SAVE_FOR_LATER_SUBMISSION_FORM },
       { effect: 'saveAndDeposit$', type: SubmissionObjectActionTypes.SAVE_AND_DEPOSIT_SUBMISSION },
     ].forEach(({ effect, type }) => {
-      it(`should give the answer of ${effect} to a later save of a section that has nothing left to send`, () => {
+      it(`should load the submission for a save of a section that has nothing left to send after ${effect}`, () => {
         const older = [{ ...mockSubmissionRestResponse[0], id: 'older' }];
         const newer = [{ ...mockSubmissionRestResponse[0], id: 'newer' }];
+        const loaded = { ...mockSubmissionRestResponse[0], id: 'loaded' };
+        submissionServiceStub.retrieveSubmission.and.returnValue(createSuccessfulRemoteDataObject$(loaded));
         const firstSection$ = new Subject<any>();
         submissionJsonPatchOperationsServiceStub.jsonPatchByResourceID.and.returnValues(firstSection$, of(null));
         submissionJsonPatchOperationsServiceStub.jsonPatchByResourceType.and.returnValue(of(newer));
@@ -1069,7 +1078,7 @@ describe('SubmissionObjectEffects test suite', () => {
         firstSection$.next(older);
         firstSection$.complete();
 
-        expect(answers).toEqual([newer]);
+        expect(answers).toEqual([[loaded]]);
       });
     });
 
@@ -1239,6 +1248,7 @@ describe('SubmissionObjectEffects test suite', () => {
 
   describe('saveForLaterSubmissionSuccess$', () => {
     it('should display a new success notification and redirect to mydspace', () => {
+      store.nextState({ submission: { objects: submissionState } } as any);
       actions = hot('--a-', {
         a: {
           type: SubmissionObjectActionTypes.SAVE_FOR_LATER_SUBMISSION_FORM_SUCCESS,

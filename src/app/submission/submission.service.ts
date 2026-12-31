@@ -588,6 +588,13 @@ export class SubmissionService {
   }
 
   /**
+   * Show a notification that a change could not be saved
+   */
+  notifySaveError() {
+    this.notificationsService.error(null, this.translate.get('submission.sections.general.save_error_notice'));
+  }
+
+  /**
    * Redirect to MyDspace page
    */
   redirectToMyDSpace() {
@@ -645,11 +652,15 @@ export class SubmissionService {
   /**
    * Perform a REST call to retrieve an existing workspaceitem/workflowitem and return response
    *
+   * @param submissionId
+   *    The submission id
+   * @param linkName
+   *    The link name of the submission, by default the one of the current page
    * @return Observable<RemoteData<SubmissionObject>>
    *    observable of RemoteData<SubmissionObject>
    */
-  retrieveSubmission(submissionId): Observable<RemoteData<SubmissionObject>> {
-    return this.restService.getDataById(this.getSubmissionObjectLinkName(), submissionId).pipe(
+  retrieveSubmission(submissionId, linkName = this.getSubmissionObjectLinkName()): Observable<RemoteData<SubmissionObject>> {
+    return this.restService.getDataById(linkName, submissionId).pipe(
       find((submissionObjects: SubmissionObject[]) => isNotUndefined(submissionObjects)),
       map((submissionObjects: SubmissionObject[]) => createSuccessfulRemoteDataObject(
         submissionObjects[0])),

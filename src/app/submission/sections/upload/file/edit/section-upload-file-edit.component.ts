@@ -1,7 +1,6 @@
 import {
   ChangeDetectorRef,
   Component,
-  OnDestroy,
   OnInit,
   ViewChild,
 } from '@angular/core';
@@ -21,11 +20,14 @@ import {
   OR_OPERATOR,
 } from '@ng-dynamic-forms/core';
 import { TranslateModule } from '@ngx-translate/core';
-import { Subscription } from 'rxjs';
+import { throwError } from 'rxjs';
 import {
   filter,
+  finalize,
+  map,
   mergeMap,
   take,
+  tap,
 } from 'rxjs/operators';
 import { SubmissionObject } from 'src/app/core/submission/models/submission-object.model';
 import { WorkspaceitemSectionUploadObject } from 'src/app/core/submission/models/workspaceitem-section-upload.model';
@@ -41,7 +43,6 @@ import { BtnDisabledDirective } from '../../../../../shared/btn-disabled.directi
 import { dateToISOFormat } from '../../../../../shared/date.util';
 import {
   hasNoValue,
-  hasValue,
   isNotEmpty,
   isNotNull,
 } from '../../../../../shared/empty.util';
@@ -83,7 +84,7 @@ import {
   ],
 })
 export class SubmissionSectionUploadFileEditComponent
-implements OnInit, OnDestroy {
+implements OnInit {
 
   /**
    * The FormComponent reference
@@ -180,8 +181,6 @@ implements OnInit, OnDestroy {
    * @type {JsonPatchOperationPathCombiner}
    */
   protected pathCombiner: JsonPatchOperationPathCombiner;
-
-  protected subscriptions: Subscription[] = [];
 
   /**
    * Initialize instance variables
@@ -294,10 +293,6 @@ implements OnInit, OnDestroy {
       this.formModel = this.buildFileEditForm();
       this.cdr.detectChanges();
     }
-  }
-
-  ngOnDestroy(): void {
-    this.unsubscribeAll();
   }
 
   protected retrieveValueFromField(field: any) {
@@ -421,18 +416,24 @@ implements OnInit, OnDestroy {
    * Save bitstream metadata
    */
   saveBitstreamData() {
-
-    const pathFragment = ['files', this.fileIndex];
-
     // validate form
     this.formService.validateAllFormFields(this.formRef.formGroup);
-    const saveBitstreamDataSubscription = this.formService.isValid(this.formId).pipe(
+    // The user may close this dialog with Escape before the answer comes, so do not unsubscribe with it
+    this.formService.isValid(this.formId).pipe(
       take(1),
       filter((isValid) => isValid),
       mergeMap(() => this.formService.getFormData(this.formId)),
       take(1),
-      mergeMap((formData: any) => {
-        this.uploadService.updatePrimaryBitstreamOperation(this.pathCombiner.getPath('primary'), this.isPrimary, formData.primary[0], this.fileId);
+      mergeMap((formData: any) => this.operationsService.inQueue(this.submissionId, () => {
+        const { fileIndex, isPrimary } = this.uploadService.getFileState(this.submissionId, this.sectionId, this.fileId);
+        if (fileIndex === '-1') {
+          return throwError(() => new Error('The file is deleted'));
+        }
+        const pathFragment = ['files', fileIndex];
+        // Another change may have set the primary file since this dialog was opened
+        if (formData.primary[0] !== !!this.isPrimary) {
+          this.uploadService.updatePrimaryBitstreamOperation(this.pathCombiner.getPath('primary'), isPrimary, formData.primary[0], this.fileId);
+        }
 
         // collect bitstream metadata
         Object.keys((formData.metadata))
@@ -512,30 +513,32 @@ implements OnInit, OnDestroy {
           this.submissionService.getSubmissionObjectLinkName(),
           this.submissionId,
           this.pathCombiner.rootElement,
-          this.pathCombiner.subRootElement);
-      }),
-    ).subscribe((result: SubmissionObject[]) => {
-      const section = result[0].sections[this.sectionId];
-      if (!section) {
-        return;
-      }
-      const uploadSection = (section as WorkspaceitemSectionUploadObject);
+          this.pathCombiner.subRootElement,
+          true);
+      }, { failIfLeft: true }).pipe(
+        map((result: SubmissionObject[]) => {
+          const section = result?.[0]?.sections[this.sectionId];
+          if (!section) {
+            throw new Error('The answer has no files');
+          }
+          return section as WorkspaceitemSectionUploadObject;
+        }),
+        // There is no answer when the user leaves the submission after the data are sent
+        tap({ complete: () => this.activeModal.close() }),
+      )),
+      finalize(() => this.isSaving = false),
+    ).subscribe({
+      next: (uploadSection: WorkspaceitemSectionUploadObject) => {
+        this.uploadService.updateFilePrimaryBitstream(this.submissionId, this.sectionId, uploadSection.primary);
 
-      this.uploadService.updateFilePrimaryBitstream(this.submissionId, this.sectionId, uploadSection.primary);
-
-      Object.keys(uploadSection.files)
-        .filter((key) => uploadSection.files[key].uuid === this.fileId)
-        .forEach((key) => this.uploadService.updateFileData(
-          this.submissionId, this.sectionId, this.fileId, uploadSection.files[key]),
-        );
-      this.isSaving = false;
-      this.activeModal.close();
+        Object.keys(uploadSection.files)
+          .filter((key) => uploadSection.files[key].uuid === this.fileId)
+          .forEach((key) => this.uploadService.updateFileData(
+            this.submissionId, this.sectionId, this.fileId, uploadSection.files[key]),
+          );
+      },
+      error: () => this.submissionService.notifySaveError(),
     });
-    this.subscriptions.push(saveBitstreamDataSubscription);
-  }
-
-  private unsubscribeAll() {
-    this.subscriptions.filter((sub) => hasValue(sub)).forEach((sub) => sub.unsubscribe());
   }
 
 }

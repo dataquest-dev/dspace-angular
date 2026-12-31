@@ -29,7 +29,7 @@
       <hr/>
     </div>
   </div>
-  @for (fileEntry of fileList; track fileEntry; let i = $index) {
+  @for (fileEntry of fileList; track fileEntry.uuid; let i = $index) {
     <ds-submission-upload-section-file
       [isPrimary]="primaryBitstreamUUID ? primaryBitstreamUUID === fileEntry.uuid : null"
       [availableAccessConditionOptions]="availableAccessConditionOptions"
