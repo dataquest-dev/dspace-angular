@@ -44,6 +44,7 @@ import { SubmissionJsonPatchOperationsService } from '../../core/submission/subm
 import { SubmissionObjectDataService } from '../../core/submission/submission-object-data.service';
 import { WorkspaceitemDataService } from '../../core/submission/workspaceitem-data.service';
 import {
+  hasValue,
   isEmpty,
   isNotEmpty,
   isNotUndefined,
@@ -166,7 +167,7 @@ export class SubmissionObjectEffects {
       return this.operationsService.inQueue(action.payload.submissionId, () => this.operationsService.jsonPatchByResourceType(
         this.submissionService.getSubmissionObjectLinkName(),
         action.payload.submissionId,
-        'sections'), { load: action.payload.isManual ? () => this.loadSubmission(action.payload.submissionId) : null }).pipe(
+        'sections'), { isManual: action.payload.isManual, load: action.payload.isManual ? () => this.loadSubmission(action.payload.submissionId) : null }).pipe(
         map((response: SubmissionObject[]) => new SaveSubmissionFormSuccessAction(action.payload.submissionId, response, action.payload.isManual, action.payload.isManual)),
         catchError(() => of(new SaveSubmissionFormErrorAction(action.payload.submissionId))));
     })));
@@ -180,7 +181,7 @@ export class SubmissionObjectEffects {
       return this.operationsService.inQueue(action.payload.submissionId, () => this.operationsService.jsonPatchByResourceType(
         this.submissionService.getSubmissionObjectLinkName(),
         action.payload.submissionId,
-        'sections'), { needsPrevious: true }).pipe(
+        'sections'), { needsPrevious: true, isManual: true }).pipe(
         map((response: SubmissionObject[]) => new SaveForLaterSubmissionFormSuccessAction(action.payload.submissionId, response)),
         catchError(() => of(new SaveSubmissionFormErrorAction(action.payload.submissionId))));
     })));
@@ -242,8 +243,8 @@ export class SubmissionObjectEffects {
    */
   saveAndDeposit$ = createEffect(() => this.actions$.pipe(
     ofType(SubmissionObjectActionTypes.SAVE_AND_DEPOSIT_SUBMISSION),
-    groupBy((action: SaveAndDepositSubmissionAction) => action.payload.submissionId),
-    // Another click on Deposit is ignored while the first one is in progress
+    // Another click on Deposit is ignored while the first one is in progress, unless the user has opened the submission again
+    groupBy((action: SaveAndDepositSubmissionAction) => `${action.payload.submissionId}-${this.operationsService.deletions}`),
     mergeMap((deposits$) => deposits$.pipe(exhaustMap((action: SaveAndDepositSubmissionAction) => {
       return this.operationsService.inQueue(action.payload.submissionId, () => this.submissionService.hasUnsavedModification().pipe(
         take(1),
@@ -264,8 +265,11 @@ export class SubmissionObjectEffects {
             }),
           );
         }),
-      ), { needsPrevious: true }).pipe(
-        map((response: SubmissionObject[]) => {
+      ), { needsPrevious: true, isManual: true }).pipe(
+        withLatestFrom(this.store$),
+        // Nothing is deposited when the user has left the submission in the meantime
+        filter(([response, state]: [SubmissionObject[], any]) => !this.canDeposit(response) || hasValue(state.submission.objects[action.payload.submissionId])),
+        map(([response]) => {
           if (this.canDeposit(response)) {
             return new DepositSubmissionAction(action.payload.submissionId);
           } else {
@@ -294,11 +298,13 @@ export class SubmissionObjectEffects {
     })));
 
   /**
-   * Show a notification on success and redirect to MyDSpace page
+   * Show a notification on success and redirect to MyDSpace page, unless the user has left the submission in the meantime
    */
   saveForLaterSubmissionSuccess$ = createEffect(() => this.actions$.pipe(
     ofType(SubmissionObjectActionTypes.SAVE_FOR_LATER_SUBMISSION_FORM_SUCCESS),
     tap(() => this.notificationsService.success(null, this.translate.get('submission.sections.general.save_success_notice'))),
+    withLatestFrom(this.store$),
+    filter(([action, state]: [SaveForLaterSubmissionFormSuccessAction, any]) => hasValue(state.submission.objects[action.payload.submissionId])),
     tap(() => this.submissionService.redirectToMyDSpace())), { dispatch: false });
 
   /**
@@ -474,6 +480,10 @@ export class SubmissionObjectEffects {
           if (showNotifications) {
             this.notificationsService.warning(null, this.translate.get('submission.sections.general.sections_not_valid'));
           }
+        }
+        // The user has left the submission in the meantime
+        if (isEmpty(currentState)) {
+          return;
         }
 
         const sections: WorkspaceitemSectionsObject = (item.sections && isNotEmpty(item.sections)) ? item.sections : {};

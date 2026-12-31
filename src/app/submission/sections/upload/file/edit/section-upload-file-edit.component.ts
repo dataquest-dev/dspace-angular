@@ -20,16 +20,14 @@ import {
   OR_OPERATOR,
 } from '@ng-dynamic-forms/core';
 import { TranslateModule } from '@ngx-translate/core';
+import { throwError } from 'rxjs';
 import {
-  of,
-  throwError,
-} from 'rxjs';
-import {
-  catchError,
-  defaultIfEmpty,
   filter,
+  finalize,
+  map,
   mergeMap,
   take,
+  tap,
 } from 'rxjs/operators';
 import { SubmissionObject } from 'src/app/core/submission/models/submission-object.model';
 import { WorkspaceitemSectionUploadObject } from 'src/app/core/submission/models/workspaceitem-section-upload.model';
@@ -517,25 +515,29 @@ implements OnInit {
           this.pathCombiner.rootElement,
           this.pathCombiner.subRootElement,
           true);
-      }).pipe(defaultIfEmpty(null))),
-      catchError(() => of(null)),
-    ).subscribe((result: SubmissionObject[]) => {
-      this.isSaving = false;
-      const section = result?.[0]?.sections[this.sectionId];
-      if (!section) {
-        this.submissionService.notifySaveError();
-        return;
-      }
-      const uploadSection = (section as WorkspaceitemSectionUploadObject);
+      }, { failIfLeft: true }).pipe(
+        map((result: SubmissionObject[]) => {
+          const section = result?.[0]?.sections[this.sectionId];
+          if (!section) {
+            throw new Error('The answer has no files');
+          }
+          return section as WorkspaceitemSectionUploadObject;
+        }),
+        // There is no answer when the user leaves the submission after the data are sent
+        tap({ complete: () => this.activeModal.close() }),
+      )),
+      finalize(() => this.isSaving = false),
+    ).subscribe({
+      next: (uploadSection: WorkspaceitemSectionUploadObject) => {
+        this.uploadService.updateFilePrimaryBitstream(this.submissionId, this.sectionId, uploadSection.primary);
 
-      this.uploadService.updateFilePrimaryBitstream(this.submissionId, this.sectionId, uploadSection.primary);
-
-      Object.keys(uploadSection.files)
-        .filter((key) => uploadSection.files[key].uuid === this.fileId)
-        .forEach((key) => this.uploadService.updateFileData(
-          this.submissionId, this.sectionId, this.fileId, uploadSection.files[key]),
-        );
-      this.activeModal.close();
+        Object.keys(uploadSection.files)
+          .filter((key) => uploadSection.files[key].uuid === this.fileId)
+          .forEach((key) => this.uploadService.updateFileData(
+            this.submissionId, this.sectionId, this.fileId, uploadSection.files[key]),
+          );
+      },
+      error: () => this.submissionService.notifySaveError(),
     });
   }
 
