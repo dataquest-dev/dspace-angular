@@ -47,6 +47,9 @@ import {
 /** The longest time in ms a file waits for the page which replaces the download page. */
 const MAX_PAGE_LOAD_TIME = 5000;
 
+/** The longest time in ms a file waits for the link of the previous one. */
+const MAX_LINK_REQUEST_TIME = 10000;
+
 /** The longest time in ms the link of a file waits. It expires in one to two seconds. */
 const MAX_LINK_WAIT_TIME = 500;
 
@@ -128,10 +131,11 @@ export class DownloadReturnService {
   private waitForPreviousFile(): Observable<unknown> {
     const waitTime = this.nextFileTime - Date.now();
     if (waitTime > 0) {
-      // the previous file may be opened later, so check the time again
-      return timer(waitTime, this.outsideZone).pipe(switchMap(() => this.waitForPreviousFile()));
+      // the time changes when the previous file is opened, so check it again
+      return timer(Math.min(waitTime, 500), this.outsideZone).pipe(switchMap(() => this.waitForPreviousFile()));
     }
-    this.delayNextFile();
+    // openFile() makes it shorter
+    this.nextFileTime = Date.now() + MAX_LINK_REQUEST_TIME;
     return of(true);
   }
 
@@ -185,7 +189,7 @@ export class DownloadReturnService {
   }
 
   private delayNextFile() {
-    this.nextFileTime = Math.max(this.nextFileTime, Date.now() + FILE_INTERVAL);
+    this.nextFileTime = Date.now() + FILE_INTERVAL;
   }
 
   /**
