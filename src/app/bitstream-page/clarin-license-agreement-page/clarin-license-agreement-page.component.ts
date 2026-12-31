@@ -308,7 +308,7 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
         if (isEqual(responseStringValue, 'checkEmail')) {
           this.notificationService.info(
             this.translateService.instant('clarin.license.agreement.notification.check.email'));
-          this.navigateToItemPage();
+          void this.navigateToItemPage();
           return;
         } else {
           // Or just download the bitstream by download token
@@ -318,9 +318,13 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
       });
   }
 
-  private navigateToItemPage() {
-    void this.router.navigate([getItemPageRoute(this.item$?.value)],
-      { queryParams: isNotEmpty(this.accessToken) ? { accessToken: this.accessToken } : {} });
+  private async navigateToItemPage(): Promise<void> {
+    try {
+      await this.router.navigate([getItemPageRoute(this.item$?.value)],
+        { queryParams: isNotEmpty(this.accessToken) ? { accessToken: this.accessToken } : {} });
+    } finally {
+      this.isLoading.next(false);
+    }
   }
 
   private isDownloadingZIP() {
