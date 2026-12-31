@@ -82,16 +82,15 @@ export class SubmissionJsonPatchOperationsService extends JsonPatchOperationsSer
    * @param failIfLeft
    *    True to fail when the user leaves the submission before the save is sent, false to skip it.
    *    It is the same when they have opened the submission again
-   * @param isManual
-   *    True when the user asked for this save. They get the answer also after leaving the submission,
-   *    and an error when the submission is deposited before the save is sent
+   * @param answerIfLeft
+   *    True to give the answer also when the user leaves the submission after the save is sent
    * @param load
    *    The function that loads the answer when a save before this one has sent its changes too
    */
   inQueue<T>(
     submissionId: string,
     save: () => Observable<T>,
-    { needsPrevious = false, failIfLeft = false, isManual = false, load = null }: { needsPrevious?: boolean, failIfLeft?: boolean, isManual?: boolean, load?: () => Observable<T> } = {},
+    { needsPrevious = false, failIfLeft = false, answerIfLeft = false, load = null }: { needsPrevious?: boolean, failIfLeft?: boolean, answerIfLeft?: boolean, load?: () => Observable<T> } = {},
   ): Observable<T> {
     const getSubmission = (state: any) => state.submission?.objects?.[submissionId];
     const isOpen = (state: any) => hasValue(getSubmission(state));
@@ -114,7 +113,7 @@ export class SubmissionJsonPatchOperationsService extends JsonPatchOperationsSer
       // The answer of the previous save gets into the sections one update later
       observeOn(queueScheduler),
       // The user may have left this submission in the meantime. The changes that wait now belong to another one
-      filter((state) => failIfLeft || (!hasLeft() && (isManual || isOpen(state)))),
+      filter((state) => failIfLeft || (!hasLeft() && isOpen(state))),
       // The save has to read the store after the operations it adds
       mergeMap((state) => hasLeft() || !isOpen(state) || (needsPrevious && this.failures[submissionId] !== failuresBefore)
         ? throwError(() => new Error('The save was not sent'))
@@ -130,7 +129,7 @@ export class SubmissionJsonPatchOperationsService extends JsonPatchOperationsSer
       mergeMap((answer) => !answer && load && this.answers[submissionId] !== answersBefore ? load() : of(answer)),
       tap((answer) => this.answers[submissionId] = (this.answers[submissionId] ?? 0) + (answer ? 1 : 0)),
       withLatestFrom(this.store),
-      filter(([, state]) => isManual || isOpen(state)),
+      filter(([, state]) => answerIfLeft || isOpen(state)),
       map(([answer]) => answer),
     ).subscribe(answer$);
 

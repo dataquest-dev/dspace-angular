@@ -167,7 +167,7 @@ export class SubmissionObjectEffects {
       return this.operationsService.inQueue(action.payload.submissionId, () => this.operationsService.jsonPatchByResourceType(
         this.submissionService.getSubmissionObjectLinkName(),
         action.payload.submissionId,
-        'sections'), { isManual: action.payload.isManual, load: action.payload.isManual ? () => this.loadSubmission(action.payload.submissionId) : null }).pipe(
+        'sections'), { failIfLeft: action.payload.isManual, answerIfLeft: action.payload.isManual, load: action.payload.isManual ? () => this.loadSubmission(action.payload.submissionId) : null }).pipe(
         map((response: SubmissionObject[]) => new SaveSubmissionFormSuccessAction(action.payload.submissionId, response, action.payload.isManual, action.payload.isManual)),
         catchError(() => of(new SaveSubmissionFormErrorAction(action.payload.submissionId))));
     })));
@@ -181,7 +181,7 @@ export class SubmissionObjectEffects {
       return this.operationsService.inQueue(action.payload.submissionId, () => this.operationsService.jsonPatchByResourceType(
         this.submissionService.getSubmissionObjectLinkName(),
         action.payload.submissionId,
-        'sections'), { needsPrevious: true, isManual: true }).pipe(
+        'sections'), { needsPrevious: true, failIfLeft: true, answerIfLeft: true }).pipe(
         map((response: SubmissionObject[]) => new SaveForLaterSubmissionFormSuccessAction(action.payload.submissionId, response)),
         catchError(() => of(new SaveSubmissionFormErrorAction(action.payload.submissionId))));
     })));
@@ -265,7 +265,7 @@ export class SubmissionObjectEffects {
             }),
           );
         }),
-      ), { needsPrevious: true, isManual: true }).pipe(
+      ), { needsPrevious: true, failIfLeft: true, answerIfLeft: true }).pipe(
         withLatestFrom(this.store$),
         // Nothing is deposited when the user has left the submission in the meantime
         filter(([response, state]: [SubmissionObject[], any]) => !this.canDeposit(response) || hasValue(state.submission.objects[action.payload.submissionId])),
