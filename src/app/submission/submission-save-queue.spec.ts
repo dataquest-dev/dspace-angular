@@ -557,6 +557,34 @@ describe('Changes of a file and of the collection while the submission is being 
     expect(notificationsService.error).toHaveBeenCalledTimes(1);
   });
 
+  [
+    { name: 'Save', action: new SaveSubmissionFormAction(submissionId, true) },
+    { name: 'Save for later', action: new SaveForLaterSubmissionFormAction(submissionId) },
+    { name: 'Deposit', action: new SaveAndDepositSubmissionAction(submissionId) },
+  ].forEach(({ name, action }) => {
+    it(`should show an error when the user leaves while ${name} waits for another save`, () => {
+      deleteFile(0);
+      operationsBuilder.replace(titlePath, 'New title', true);
+      store.dispatch(action);
+      leave();
+
+      accept(0);
+      expect(sentOperations()).toEqual([deleteOfFile(0)]);
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('should not show an error when the user leaves while an automatic save waits for another save', () => {
+    deleteFile(0);
+    operationsBuilder.replace(titlePath, 'New title', true);
+    store.dispatch(new SaveSubmissionFormAction(submissionId));
+    leave();
+
+    accept(0);
+    expect(sentOperations()).toEqual([deleteOfFile(0)]);
+    expect(notificationsService.error).not.toHaveBeenCalled();
+  });
+
   it('should close the file dialog without an error when the user leaves after its data are sent', () => {
     saveDescription(0);
     store.dispatch(new CancelSubmissionFormAction());
@@ -627,7 +655,7 @@ describe('Changes of a file and of the collection while the submission is being 
       { name: 'Save for later', action: new SaveForLaterSubmissionFormAction(submissionId) },
       { name: 'Deposit', action: new SaveAndDepositSubmissionAction(submissionId) },
     ].forEach(({ name, action }) => {
-      it(`should not go on with ${name} that waited for another save, its changes are lost`, () => {
+      it(`should show an error and not go on with ${name} that waited for another save, its changes are lost`, () => {
         deleteFile(0);
         operationsBuilder.replace(titlePath, 'New title', true);
         store.dispatch(action);
@@ -639,6 +667,19 @@ describe('Changes of a file and of the collection while the submission is being 
         expect(deposit).not.toHaveBeenCalled();
         expect(redirect).not.toHaveBeenCalled();
         expect(notificationsService.success).not.toHaveBeenCalled();
+        expect(notificationsService.error).toHaveBeenCalledTimes(1);
+      });
+
+      it(`should show an error when the user clicks on ${name} after the return and leaves again too early`, () => {
+        deleteFile(0);
+        leaveAndReturn();
+        operationsBuilder.replace(titlePath, 'New title', true);
+        store.dispatch(action);
+        leave();
+
+        accept(0);
+        expect(sentOperations()).toEqual([deleteOfFile(0)]);
+        expect(notificationsService.error).toHaveBeenCalledTimes(1);
       });
     });
 
