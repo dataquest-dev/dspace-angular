@@ -110,6 +110,7 @@ describe('DownloadReturnService', () => {
     leaveDownloadPage('imperative', '/items/item-uuid');
     router.events.next(new NavigationEnd(3, '/items/item-uuid', '/items/item-uuid'));
     flushMicrotasks();
+    service.openFile('file-link');
 
     leaveDownloadPage('imperative', '/items/item-uuid');
 
@@ -117,11 +118,14 @@ describe('DownloadReturnService', () => {
     expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/items/item-uuid', { replaceUrl: true });
 
     tick(2000);
+    service.openFile('file-link');
     leaveDownloadPage('imperative', '/items/item-uuid');
 
     expect(location.back).toHaveBeenCalledTimes(1);
 
-    tick(4000);
+    tick(2000);
+    service.openFile('file-link');
+    tick(2000);
     leaveDownloadPage('imperative', '/items/item-uuid');
 
     expect(location.back).toHaveBeenCalledTimes(2);
@@ -171,6 +175,8 @@ describe('DownloadReturnService', () => {
     service.leaveDownloadPage(of(item)).subscribe();
     service.leaveDownloadPage(of(item)).subscribe(left);
     service.leaveDownloadPage(of(item)).subscribe(thirdLeft);
+    flushMicrotasks();
+    service.openFile('file-link');
 
     tick(2000);
     expect(left).toHaveBeenCalledTimes(1);
@@ -185,6 +191,34 @@ describe('DownloadReturnService', () => {
     expect(thirdLeft).toHaveBeenCalledTimes(1);
   }));
 
+  it('should wait until the server gives the link of the previous file', fakeAsync(() => {
+    router.lastSuccessfulNavigation = { previousNavigation: null };
+    service.leaveDownloadPage(of(item)).subscribe();
+    service.leaveDownloadPage(of(item)).subscribe(left);
+
+    tick(7000);
+    expect(left).not.toHaveBeenCalled();
+
+    service.openFile('file-link');
+    tick(1900);
+    expect(left).not.toHaveBeenCalled();
+
+    tick(600);
+    expect(left).toHaveBeenCalledTimes(1);
+  }));
+
+  it('should not wait longer than ten seconds for the link of the previous file', fakeAsync(() => {
+    router.lastSuccessfulNavigation = { previousNavigation: null };
+    service.leaveDownloadPage(of(item)).subscribe();
+    service.leaveDownloadPage(of(item)).subscribe(left);
+
+    tick(9900);
+    expect(left).not.toHaveBeenCalled();
+
+    tick(600);
+    expect(left).toHaveBeenCalledTimes(1);
+  }));
+
   it('should not keep the page from being stable while a file waits for another one', fakeAsync(() => {
     const zone = TestBed.inject(NgZone);
     router.lastSuccessfulNavigation = { previousNavigation: null };
@@ -193,6 +227,7 @@ describe('DownloadReturnService', () => {
       service.leaveDownloadPage(of(item)).subscribe(left);
     });
     flushMicrotasks();
+    service.openFile('file-link');
 
     expect(left).not.toHaveBeenCalled();
     expect(zone.hasPendingMacrotasks).toBeFalse();
@@ -283,6 +318,7 @@ describe('DownloadReturnService', () => {
       expect(left).toHaveBeenCalledTimes(1);
       expect(nextLeft).not.toHaveBeenCalled();
 
+      service.openFile('file-link');
       tick(2000);
       expect(nextLeft).toHaveBeenCalledTimes(1);
     }));
