@@ -2,9 +2,11 @@ import { isPlatformServer } from '@angular/common';
 import {
   Inject,
   Injectable,
+  NgZone,
   PLATFORM_ID,
 } from '@angular/core';
 import {
+  asyncScheduler,
   BehaviorSubject,
   map,
   Observable,
@@ -16,6 +18,7 @@ import {
 import { environment } from '../../../environments/environment';
 import { AccessibilitySettingsService } from '../../accessibility/accessibility-settings.service';
 import { UUIDService } from '../../core/shared/uuid.service';
+import { LeaveZoneScheduler } from '../../core/utilities/leave-zone.scheduler';
 
 export const MIN_MESSAGE_DURATION = 200;
 
@@ -32,6 +35,7 @@ export class LiveRegionService {
     protected uuidService: UUIDService,
     protected accessibilitySettingsService: AccessibilitySettingsService,
     @Inject(PLATFORM_ID) protected platformId: string,
+    protected zone: NgZone,
   ) {
   }
 
@@ -93,8 +97,9 @@ export class LiveRegionService {
 
     this.getConfiguredMessageTimeOutMs().pipe(
       take(1),
-      switchMap(timeOut => timer(timeOut)),
-    ).subscribe(() => this.clearMessageByUUID(uuid));
+      // a timer in the zone would keep the page from being stable
+      switchMap(timeOut => timer(timeOut, new LeaveZoneScheduler(this.zone, asyncScheduler))),
+    ).subscribe(() => this.zone.run(() => this.clearMessageByUUID(uuid)));
 
     this.emitCurrentMessages();
     return uuid;

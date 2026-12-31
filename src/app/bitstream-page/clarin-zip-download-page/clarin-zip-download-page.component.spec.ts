@@ -1,7 +1,14 @@
-import { CommonModule } from '@angular/common';
+import {
+  CommonModule,
+  Location,
+} from '@angular/common';
+import { ApplicationRef } from '@angular/core';
 import {
   ComponentFixture,
+  fakeAsync,
+  flushMicrotasks,
   TestBed,
+  tick,
 } from '@angular/core/testing';
 import {
   ActivatedRoute,
@@ -11,6 +18,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import {
   EMPTY,
   of,
+  Subject,
 } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -96,7 +104,7 @@ describe('ClarinZipDownloadPageComponent', () => {
       }),
     };
 
-    router = jasmine.createSpyObj('router', ['navigateByUrl']);
+    router = jasmine.createSpyObj('router', { navigateByUrl: Promise.resolve(true), currentNavigation: null });
 
     requestService = getMockRequestService();
     halService = Object.assign(new HALEndpointServiceStub(url));
@@ -166,7 +174,7 @@ describe('ClarinZipDownloadPageComponent', () => {
 
     const openPage = (queryParams = {}) => {
       activatedRoute.data = of({
-        dso: createSuccessfulRemoteDataObject(Object.assign(new Item(), { uuid: 'item-uuid', handle: '123456789/1' })),
+        dso: createSuccessfulRemoteDataObject(Object.assign(new Item(), { uuid: 'item-uuid', handle: '123456789/1', metadata: {} })),
       });
       activatedRoute.snapshot = { queryParams };
       component.ngOnInit();
@@ -186,11 +194,37 @@ describe('ClarinZipDownloadPageComponent', () => {
       spyOn(component, 'redirectToContent');
     });
 
-    it('should download the ZIP when all files are allowed', () => {
+    it('should download the ZIP when all files are allowed', fakeAsync(() => {
       openPage();
+      tick();
 
       expect(requests.map((request: RestRequest) => request.href)).toEqual([zipLink, `${url}/authrn/first`]);
       expect(component.redirectToContent).toHaveBeenCalledOnceWith(`${zipLink}&content-url-with-headers`);
+    }));
+
+    it('should open the item when the link was opened directly', fakeAsync(() => {
+      openPage();
+      flushMicrotasks();
+
+      expect(router.navigateByUrl).toHaveBeenCalledOnceWith('/items/item-uuid', { replaceUrl: true });
+    }));
+
+    it('should not take the user back when they went to another page before the answer of the server', () => {
+      const files$ = new Subject();
+      (bitstreamService.findAllByItemAndBundleName as jasmine.Spy).and.returnValue(files$);
+      spyOnProperty(TestBed.inject(ApplicationRef), 'isStable').and.returnValue(of(true));
+      const goBack = spyOn(TestBed.inject(Location), 'back');
+      router.events = new Subject();
+      router.lastSuccessfulNavigation = { id: 1, trigger: 'imperative', previousNavigation: {} };
+      component = TestBed.createComponent(ClarinZipDownloadPageComponent).componentInstance;
+      spyOn(component, 'redirectToContent');
+
+      openPage();
+      router.currentNavigation.and.returnValue({ id: 2, trigger: 'imperative', previousNavigation: {} });
+      files$.next(createSuccessfulRemoteDataObject(createPaginatedList(files)));
+
+      expect(goBack).not.toHaveBeenCalled();
+      expect(component.redirectToContent).toHaveBeenCalledTimes(1);
     });
 
     it('should show the license of the second file when only that one is not agreed', (done) => {

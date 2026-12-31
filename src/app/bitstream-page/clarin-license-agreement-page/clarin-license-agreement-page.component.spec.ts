@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import {
   provideHttpClient,
   withInterceptorsFromDi,
@@ -9,12 +10,18 @@ import {
   flushMicrotasks,
   TestBed,
 } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import {
+  NavigationEnd,
+  Router,
+} from '@angular/router';
 import {
   TranslateModule,
   TranslateService,
 } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import {
+  of,
+  Subject,
+} from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
 import { RemoteDataBuildService } from '../../core/cache/builders/remote-data-build.service';
@@ -27,6 +34,7 @@ import { ItemDataService } from '../../core/data/item-data.service';
 import { buildPaginatedList } from '../../core/data/paginated-list.model';
 import { RequestService } from '../../core/data/request.service';
 import { HardRedirectService } from '../../core/services/hard-redirect.service';
+import { NativeWindowService } from '../../core/services/window.service';
 import { Bitstream } from '../../core/shared/bitstream.model';
 import { ClarinLicense } from '../../core/shared/clarin/clarin-license.model';
 import { ClarinLicenseRequiredInfo } from '../../core/shared/clarin/clarin-license.resource-type';
@@ -83,7 +91,9 @@ describe('ClarinLicenseAgreementPageComponent', () => {
         { provide: RequestService, useValue: getMockRequestService() },
         { provide: RemoteDataBuildService, useValue: getMockRemoteDataBuildService() },
         { provide: HALEndpointService, useValue: new HALEndpointServiceStub('root-url') },
-        { provide: Router, useValue: jasmine.createSpyObj('router', ['navigate', 'navigateByUrl']) },
+        { provide: Router, useValue: jasmine.createSpyObj('router', { navigate: Promise.resolve(true), navigateByUrl: Promise.resolve(true), currentNavigation: null }) },
+        { provide: Location, useValue: jasmine.createSpyObj('location', ['back']) },
+        { provide: NativeWindowService, useValue: { nativeWindow: { location: { href: '' } } } },
         provideHttpClient(withInterceptorsFromDi()),
         provideHttpClientTesting(),
       ],
@@ -226,6 +236,69 @@ describe('ClarinLicenseAgreementPageComponent', () => {
       expect(manageUrl()).toEqual('root-url/core/clarinusermetadata/manage?bitstreamUUID=bitstream-uuid');
       expect(hardRedirectService.redirect).toHaveBeenCalledOnceWith('file-link?dtoken=download-token');
     }));
+
+    describe('when the user came from a page of this app', () => {
+      let router;
+      let location;
+      let nativeWindow;
+
+      beforeEach(() => {
+        router = TestBed.inject(Router);
+        router.lastSuccessfulNavigation = { id: 1, trigger: 'imperative', previousNavigation: {} };
+        router.events = new Subject();
+        location = TestBed.inject(Location);
+        nativeWindow = TestBed.inject(NativeWindowService).nativeWindow;
+        component.item$.next(Object.assign(new Item(), { uuid: 'item-uuid', metadata: {} }));
+      });
+
+      const goBackAndDownload = () => {
+        component.accept();
+        flushMicrotasks();
+        expect(location.back).toHaveBeenCalledTimes(1);
+        router.events.next(new NavigationEnd(3, '/items/item-uuid', '/items/item-uuid'));
+        flushMicrotasks();
+      };
+
+      it('should go back to that page and download the signed file', fakeAsync(() => {
+        goBackAndDownload();
+
+        expect(nativeWindow.location.href).toEqual('file-link?dtoken=download-token');
+      }));
+
+      it('should not let the user agree again before the page is left', fakeAsync(() => {
+        component.accept();
+        flushMicrotasks();
+        expect(component.isLoading.value).toBeTrue();
+
+        router.events.next(new NavigationEnd(3, '/items/item-uuid', '/items/item-uuid'));
+        flushMicrotasks();
+        expect(component.isLoading.value).toBeFalse();
+      }));
+
+      it('should not take the user back when they went to another page before the answer of the server', fakeAsync(() => {
+        const answer$ = new Subject<any>();
+        (TestBed.inject(RemoteDataBuildService).buildFromRequestUUID as jasmine.Spy).and.returnValue(answer$);
+
+        component.accept();
+        router.currentNavigation.and.returnValue({ id: 2, trigger: 'imperative', previousNavigation: {} });
+        router.routerState = { snapshot: { url: '/home' } };
+        answer$.next(createSuccessfulRemoteDataObject('download-token'));
+        flushMicrotasks();
+
+        expect(location.back).not.toHaveBeenCalled();
+        expect(nativeWindow.location.href).toEqual('file-link?dtoken=download-token');
+      }));
+
+      it('should go back to that page and download all signed files', fakeAsync(() => {
+        router.routerState = { snapshot: { url: '/items/item-uuid/download/zip' } };
+        (hardRedirectService.getCurrentRoute as jasmine.Spy).and.returnValue('/repository/items/item-uuid/download/zip');
+
+        goBackAndDownload();
+
+        // in place of the item, so Back does not open the item twice
+        expect(hardRedirectService.redirect).toHaveBeenCalledOnceWith('/repository/items/item-uuid/download/zip?dtoken=download-token');
+      }));
+    });
 
     /**
      * The body of the request that stored the user metadata.
@@ -394,6 +467,11 @@ describe('ClarinLicenseAgreementPageComponent', () => {
         expect(failWith(400, 'SEND_TOKEN')).toHaveBeenCalledOnceWith('clarin.license.agreement.notification.cannot.send.email');
       }));
 
+      it('should let the user agree again', fakeAsync(() => {
+        failWith(500, 'NAME');
+        expect(component.isLoading.value).toBeFalse();
+      }));
+
       it('should not mention an e-mail when the user may not download', fakeAsync(() => {
         expect(failWith(401, 'SEND_TOKEN')).toHaveBeenCalledOnceWith('clarin-license-agreement-page.download-error');
       }));
@@ -428,6 +506,16 @@ describe('ClarinLicenseAgreementPageComponent', () => {
         flushMicrotasks();
 
         expect(router.navigate).toHaveBeenCalledWith(['/items/item-uuid'], { queryParams: {} });
+      }));
+
+      it('should let the user agree again when the item page does not open', fakeAsync(() => {
+        router.navigate.and.resolveTo(false);
+
+        component.accept();
+        expect(component.isLoading.value).toBeTrue();
+
+        flushMicrotasks();
+        expect(component.isLoading.value).toBeFalse();
       }));
     });
   });

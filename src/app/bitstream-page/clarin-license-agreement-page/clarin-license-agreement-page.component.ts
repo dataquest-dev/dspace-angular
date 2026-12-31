@@ -6,7 +6,10 @@ import {
   Input,
   OnInit,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import {
+  Navigation,
+  Router,
+} from '@angular/router';
 import {
   TranslateModule,
   TranslateService,
@@ -21,7 +24,6 @@ import {
 } from 'rxjs';
 import {
   filter,
-  finalize,
   switchMap,
   take,
 } from 'rxjs/operators';
@@ -79,6 +81,7 @@ import { ClarinSafeHtmlPipe } from '../../shared/utils/clarin-safehtml.pipe';
 import { followLink } from '../../shared/utils/follow-link-config.model';
 import { VarDirective } from '../../shared/utils/var.directive';
 import { MatomoService } from '../../statistics/matomo.service';
+import { DownloadReturnService } from '../download-return.service';
 
 /**
  * The component shows the user's filled in user metadata and the user can fill in other required user metadata.
@@ -183,6 +186,7 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
   isLoading: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
 
   private matomoService = inject(MatomoService);
+  private downloadReturnService = inject(DownloadReturnService);
 
   constructor(
     protected clarinLicenseResourceMappingService: ClarinLicenseResourceMappingService,
@@ -252,6 +256,7 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
 
     this.isLoading.next(true);
 
+    const navigation = this.downloadReturnService.getNavigation();
     const requestId = this.requestService.generateRequestId();
     // Response type must be `text` because it throws response as error byd status code is 200 (Success).
     const requestOptions: HttpOptions = Object.create({
@@ -262,6 +267,8 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
     // `/core/clarinusermetadatavalues/manage/zip?itemUUID=<ITEM_UUID>`
     let url = this.halService.getRootHref() + '/core/' + ClarinUserMetadata.type.value + '/' +
       CLARIN_USER_METADATA_MANAGE;
+    // the page of an item downloads all files when it gets the token
+    const zipLink = this.isDownloadingZIP() ? this.hardRedirectService.getCurrentRoute().split('?')[0] : undefined;
     url += this.isDownloadingZIP() ? '/zip?itemUUID=' + this.item$.value.uuid : '?bitstreamUUID=' +
       this.getBitstreamUUID();
     if (!this.isDownloadingZIP() && isNotEmpty(this.accessToken)) {
@@ -284,7 +291,7 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
     const response = this.rdbService.buildFromRequestUUID(requestId);
     // Process response
     response
-      .pipe(getFirstCompletedRemoteData(), finalize(() => this.isLoading.next(false)))
+      .pipe(getFirstCompletedRemoteData())
       .subscribe(responseRD$ => {
         if (hasFailed(responseRD$.state)) {
           // A failed mail server answers with 500, a missing e-mail address with 400
@@ -293,6 +300,7 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
             'clarin.license.agreement.notification.cannot.send.email' : 'clarin-license-agreement-page.download-error'));
         }
         if (isEmpty(responseRD$?.payload)) {
+          this.isLoading.next(false);
           return;
         }
         const responseStringValue = Object.values(responseRD$.payload).join('');
@@ -300,19 +308,23 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
         if (isEqual(responseStringValue, 'checkEmail')) {
           this.notificationService.info(
             this.translateService.instant('clarin.license.agreement.notification.check.email'));
-          this.navigateToItemPage();
+          void this.navigateToItemPage();
           return;
         } else {
           // Or just download the bitstream by download token
           const downloadToken = Object.values(responseRD$?.payload).join('');
-          void this.redirectToDownload(downloadToken);
+          void this.redirectToDownload(navigation, downloadToken, zipLink);
         }
       });
   }
 
-  private navigateToItemPage() {
-    void this.router.navigate([getItemPageRoute(this.item$?.value)],
-      { queryParams: isNotEmpty(this.accessToken) ? { accessToken: this.accessToken } : {} });
+  private async navigateToItemPage(): Promise<void> {
+    try {
+      await this.router.navigate([getItemPageRoute(this.item$?.value)],
+        { queryParams: isNotEmpty(this.accessToken) ? { accessToken: this.accessToken } : {} });
+    } finally {
+      this.isLoading.next(false);
+    }
   }
 
   private isDownloadingZIP() {
@@ -324,15 +336,16 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
    * Redirects to the download link of the bitstream.
    * The download token and the request-a-copy access token, when there are any, go as query parameters.
    *
+   * @param navigation the navigation which opened this page
    * @param downloadToken
+   * @param zipLink the page which downloads all files of the item, not set for a single file
    * @private
    */
-  private async redirectToDownload(downloadToken?: string): Promise<void> {
+  private async redirectToDownload(navigation: Navigation, downloadToken?: string, zipLink?: string): Promise<void> {
     try {
-      // the page of an item downloads all files when it gets the token
-      const fileLink = this.isDownloadingZIP()
-        ? this.hardRedirectService.getCurrentRoute().split('?')[0]
-        : await this.getFileLink();
+      // The link of a file expires in seconds, so the page is left before the link is requested
+      await firstValueFrom(this.downloadReturnService.leaveDownloadPage(this.item$, navigation));
+      const fileLink = zipLink ?? await this.getFileLink();
 
       const params: string[] = [];
       if (downloadToken) {
@@ -344,9 +357,16 @@ export class ClarinLicenseAgreementPageComponent implements OnInit {
       // Determine whether the URL already contains query parameters
       const separator = fileLink.includes('?') ? '&' : '?';
       const redirectUrl = isEmpty(params) ? fileLink : fileLink + separator + params.join('&');
-      this.hardRedirectService.redirect(await firstValueFrom(this.matomoService.appendVisitorIdToDownload(redirectUrl)));
+      const url = await firstValueFrom(this.matomoService.appendVisitorIdToDownload(redirectUrl));
+      if (zipLink) {
+        this.hardRedirectService.redirect(url);
+      } else {
+        this.downloadReturnService.openFile(url);
+      }
     } catch (error) {
       this.notificationsService.error(this.translateService.instant('clarin-license-agreement-page.download-error'));
+    } finally {
+      this.isLoading.next(false);
     }
   }
 
