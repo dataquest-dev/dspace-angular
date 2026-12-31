@@ -960,7 +960,7 @@ describe('SubmissionObjectEffects test suite', () => {
         cold('--(r|)', { r: mockSubmissionRestResponse }), cold('(n|)', { n: null }));
 
       const success = new SaveSubmissionSectionFormSuccessAction(submissionId, null);
-      expect(submissionObjectEffects.saveSection$).toBeObservable(cold('---s---', { s: success }));
+      expect(submissionObjectEffects.saveSection$).toBeObservable(cold('--s----', { s: success }));
     });
 
     it('should not send a save of a submission that the user has left', () => {
@@ -1248,6 +1248,7 @@ describe('SubmissionObjectEffects test suite', () => {
 
   describe('saveForLaterSubmissionSuccess$', () => {
     it('should display a new success notification and redirect to mydspace', () => {
+      store.nextState({ submission: { objects: submissionState } } as any);
       actions = hot('--a-', {
         a: {
           type: SubmissionObjectActionTypes.SAVE_FOR_LATER_SUBMISSION_FORM_SUCCESS,

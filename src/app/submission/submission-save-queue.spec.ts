@@ -1,3 +1,4 @@
+import { ErrorHandler } from '@angular/core';
 import {
   ComponentFixture,
   TestBed,
@@ -56,6 +57,7 @@ import { NotificationsServiceStub } from '../shared/testing/notifications-servic
 import { SubmissionFormCollectionComponent } from './form/collection/submission-form-collection.component';
 import {
   CancelSubmissionFormAction,
+  InitSubmissionFormAction,
   SaveAndDepositSubmissionAction,
   SaveForLaterSubmissionFormAction,
   SaveSubmissionFormAction,
@@ -165,6 +167,11 @@ describe('Changes of a file and of the collection while the submission is being 
 
   function refuse(request: number) {
     answer(request, createFailedRemoteDataObject('Refused', 422, Date.now() + 1000));
+  }
+
+  function leave() {
+    store.dispatch(new CancelSubmissionFormAction());
+    operationsService.deletePendingJsonPatchOperations();
   }
 
   function sentOperations() {
@@ -469,6 +476,7 @@ describe('Changes of a file and of the collection while the submission is being 
 
   [
     { name: 'the delete of a file', change: () => deleteFile(0) },
+    { name: 'the new description of a file', change: () => saveDescription(0) },
     { name: 'the change of the collection', change: () => changeCollection() },
   ].forEach(({ name, change }) => {
     it(`should show an error when the user leaves before ${name} is sent`, () => {
@@ -490,6 +498,245 @@ describe('Changes of a file and of the collection while the submission is being 
       accept(0);
       submission$.next(createSuccessfulRemoteDataObject({ id: submissionId }));
       expect(notificationsService.error).not.toHaveBeenCalled();
+    });
+  });
+
+  [
+    { name: 'Save', action: new SaveSubmissionFormAction(submissionId, true) },
+    { name: 'Save for later', action: new SaveForLaterSubmissionFormAction(submissionId) },
+  ].forEach(({ name, action }) => {
+    it(`should tell the user that ${name} is done and stay on the page they went to`, () => {
+      const redirect = spyOn(TestBed.inject(SubmissionService), 'redirectToMyDSpace');
+      operationsBuilder.replace(titlePath, 'New title', true);
+      store.dispatch(action);
+      store.dispatch(new CancelSubmissionFormAction());
+
+      accept(0, { id: submissionId, sections: { upload: { files } } });
+      expect(notificationsService.success).toHaveBeenCalledTimes(1);
+      expect(redirect).not.toHaveBeenCalled();
+    });
+  });
+
+  [
+    { name: 'Save', action: new SaveSubmissionFormAction(submissionId, true) },
+    { name: 'Deposit', action: new SaveAndDepositSubmissionAction(submissionId) },
+  ].forEach(({ name, action }) => {
+    it(`should tell the user that the form is not complete when they leave after ${name} is sent`, () => {
+      const deposit = spyOn(TestBed.inject(SubmissionService), 'depositSubmission');
+      operationsBuilder.replace(titlePath, 'New title', true);
+      store.dispatch(action);
+      store.dispatch(new CancelSubmissionFormAction());
+
+      accept(0, { id: submissionId, sections: {}, errors: [{ message: 'error.validation.required', paths: ['/sections/license'] }] });
+      expect(notificationsService.warning).toHaveBeenCalledTimes(1);
+      expect(deposit).not.toHaveBeenCalled();
+    });
+  });
+
+  it('should not deposit when the user leaves after Deposit is sent', () => {
+    const deposit = spyOn(TestBed.inject(SubmissionService), 'depositSubmission');
+    const handleError = spyOn(TestBed.inject(ErrorHandler), 'handleError');
+    operationsBuilder.replace(titlePath, 'New title', true);
+    store.dispatch(new SaveAndDepositSubmissionAction(submissionId));
+    store.dispatch(new CancelSubmissionFormAction());
+
+    accept(0);
+    expect(deposit).not.toHaveBeenCalled();
+    expect(handleError).not.toHaveBeenCalled();
+    expect(notificationsService.success).not.toHaveBeenCalled();
+  });
+
+  it('should not deposit when a change before Deposit fails before it is sent', () => {
+    const deposit = spyOn(TestBed.inject(SubmissionService), 'depositSubmission');
+    deleteFile(0);
+    operationsService.inQueue(submissionId, () => { throw new Error('No files'); }).subscribe({ error: () => null });
+    store.dispatch(new SaveAndDepositSubmissionAction(submissionId));
+
+    accept(0);
+    expect(deposit).not.toHaveBeenCalled();
+    expect(notificationsService.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('should close the file dialog without an error when the user leaves after its data are sent', () => {
+    saveDescription(0);
+    store.dispatch(new CancelSubmissionFormAction());
+
+    accept(0, { id: submissionId, sections: { upload: { files } } });
+    expect(activeModal.close).toHaveBeenCalled();
+    expect(notificationsService.error).not.toHaveBeenCalled();
+  });
+
+  it('should save another submission at once, also when the user leaves it before the change of the first one is done', () => {
+    deleteFile(0);
+    leave();
+    store.dispatch(new InitSubmissionFormAction('collection', nextSubmissionId, 'self', mockSubmissionDefinition, {}, { metadata: {} } as any, null));
+    operationsBuilder.replace(titlePath, 'New title', true);
+    store.dispatch(new SaveSubmissionFormAction(nextSubmissionId, true));
+    expect(sentOperations()).toEqual([deleteOfFile(0), saveOfTitle]);
+
+    leave();
+    accept(0);
+    accept(1, { id: nextSubmissionId, sections: {} });
+    expect(notificationsService.success).toHaveBeenCalledTimes(1);
+  });
+
+  it('should keep the refused changes of another submission when the older ones of the first one are saved later', () => {
+    operationsBuilder.replace(titlePath, 'First title', true);
+    store.dispatch(new SaveSubmissionFormAction(submissionId, true));
+    leave();
+    store.dispatch(new InitSubmissionFormAction('collection', nextSubmissionId, 'self', mockSubmissionDefinition, {}, { metadata: {} } as any, null));
+    operationsBuilder.replace(titlePath, 'New title', true);
+    store.dispatch(new SaveSubmissionFormAction(nextSubmissionId, true));
+
+    accept(0);
+    refuse(1);
+    store.dispatch(new SaveSubmissionFormAction(nextSubmissionId, true));
+    expect(sentOperations()).toEqual([saveOfTitle, saveOfTitle, saveOfTitle]);
+  });
+
+  it('should not send the changes of another submission again when the older ones of the first one are refused', () => {
+    operationsBuilder.replace(titlePath, 'First title', true);
+    store.dispatch(new SaveSubmissionFormAction(submissionId, true));
+    leave();
+    store.dispatch(new InitSubmissionFormAction('collection', nextSubmissionId, 'self', mockSubmissionDefinition, {}, { metadata: {} } as any, null));
+    operationsBuilder.replace(titlePath, 'New title', true);
+    store.dispatch(new SaveSubmissionFormAction(nextSubmissionId, true));
+
+    refuse(0);
+    accept(1, { id: nextSubmissionId, sections: {} });
+    store.dispatch(new SaveSubmissionFormAction(nextSubmissionId, true));
+    expect(sentOperations()).toEqual([saveOfTitle, saveOfTitle]);
+  });
+
+  describe('when the user leaves the submission and opens it again', () => {
+    let deposit: jasmine.Spy;
+    let redirect: jasmine.Spy;
+
+    beforeEach(() => {
+      deposit = spyOn(TestBed.inject(SubmissionService), 'depositSubmission').and.returnValue(new Subject<any>());
+      redirect = spyOn(TestBed.inject(SubmissionService), 'redirectToMyDSpace');
+    });
+
+    function leaveAndReturn() {
+      leave();
+      store.dispatch(new InitSubmissionFormAction('collection', submissionId, 'self', mockSubmissionDefinition, { upload: { files } } as any, { metadata: {} } as any, null));
+    }
+
+    [
+      { name: 'Save', action: new SaveSubmissionFormAction(submissionId, true) },
+      { name: 'Save for later', action: new SaveForLaterSubmissionFormAction(submissionId) },
+      { name: 'Deposit', action: new SaveAndDepositSubmissionAction(submissionId) },
+    ].forEach(({ name, action }) => {
+      it(`should not go on with ${name} that waited for another save, its changes are lost`, () => {
+        deleteFile(0);
+        operationsBuilder.replace(titlePath, 'New title', true);
+        store.dispatch(action);
+        leaveAndReturn();
+
+        accept(0);
+        submission$.next(createSuccessfulRemoteDataObject({ id: submissionId, sections: {} }));
+        expect(sentOperations()).toEqual([deleteOfFile(0)]);
+        expect(deposit).not.toHaveBeenCalled();
+        expect(redirect).not.toHaveBeenCalled();
+        expect(notificationsService.success).not.toHaveBeenCalled();
+      });
+    });
+
+    [
+      { name: 'the delete of a file', change: () => deleteFile(1) },
+      { name: 'the new description of a file', change: () => saveDescription(1) },
+      { name: 'the change of the collection', change: () => changeCollection() },
+    ].forEach(({ name, change }) => {
+      it(`should show an error when ${name} waited for another save`, () => {
+        deleteFile(0);
+        change();
+        leaveAndReturn();
+
+        accept(0);
+        expect(sentOperations()).toEqual([deleteOfFile(0)]);
+        expect(notificationsService.error).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('should deposit the changes made after the return when an earlier Deposit still waited', () => {
+      deleteFile(0);
+      store.dispatch(new SaveAndDepositSubmissionAction(submissionId));
+      leaveAndReturn();
+      operationsBuilder.replace(titlePath, 'New title', true);
+      store.dispatch(new SaveAndDepositSubmissionAction(submissionId));
+
+      accept(0);
+      accept(1);
+      expect(sentOperations()).toEqual([deleteOfFile(0), saveOfTitle]);
+      expect(deposit).toHaveBeenCalledTimes(1);
+    });
+
+    it('should go on with Save for later after the return when a change that waited before is dropped', () => {
+      deleteFile(0);
+      deleteFile(1);
+      leaveAndReturn();
+      operationsBuilder.replace(titlePath, 'New title', true);
+      store.dispatch(new SaveForLaterSubmissionFormAction(submissionId));
+
+      accept(0);
+      accept(1);
+      expect(sentOperations()).toEqual([deleteOfFile(0), saveOfTitle]);
+      expect(redirect).toHaveBeenCalledTimes(1);
+    });
+
+    [
+      { name: 'Save for later', action: new SaveForLaterSubmissionFormAction(submissionId), next: () => redirect },
+      { name: 'Deposit', action: new SaveAndDepositSubmissionAction(submissionId), next: () => deposit },
+    ].forEach(({ name, action, next }) => {
+      it(`should go on with ${name} after the return when a change that was sent before is refused`, () => {
+        deleteFile(0);
+        leaveAndReturn();
+        operationsBuilder.replace(titlePath, 'New title', true);
+        store.dispatch(action);
+
+        refuse(0);
+        accept(1);
+        expect(sentOperations()).toEqual([deleteOfFile(0), saveOfTitle]);
+        expect(next()).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('should show an error when the submission is deposited before a new Save is sent', () => {
+      const deposit$ = new Subject<any>();
+      deposit.and.returnValue(deposit$);
+      operationsBuilder.replace(titlePath, 'New title', true);
+      store.dispatch(new SaveAndDepositSubmissionAction(submissionId));
+      leaveAndReturn();
+      operationsBuilder.replace(titlePath, 'Newer title', true);
+      store.dispatch(new SaveSubmissionFormAction(submissionId, true));
+
+      accept(0);
+      queueScheduler.schedule(() => deposit$.next({}));
+      expect(sentOperations()).toEqual([saveOfTitle]);
+      expect(notificationsService.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('should tell the user about Save that was already sent', () => {
+      operationsBuilder.replace(titlePath, 'New title', true);
+      store.dispatch(new SaveSubmissionFormAction(submissionId, true));
+      leaveAndReturn();
+
+      accept(0);
+      expect(notificationsService.success).toHaveBeenCalledTimes(1);
+    });
+
+    it('should save the changes made after the return', () => {
+      deleteFile(0);
+      operationsBuilder.replace(titlePath, 'New title', true);
+      store.dispatch(new SaveSubmissionFormAction(submissionId, true));
+      leaveAndReturn();
+      operationsBuilder.replace(titlePath, 'Newer title', true);
+      store.dispatch(new SaveSubmissionFormAction(submissionId, true));
+
+      accept(0);
+      accept(1);
+      expect(sentOperations()).toEqual([deleteOfFile(0), saveOfTitle]);
+      expect(notificationsService.success).toHaveBeenCalledTimes(1);
     });
   });
 
