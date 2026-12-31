@@ -91,7 +91,7 @@ describe('ClarinLicenseAgreementPageComponent', () => {
         { provide: RequestService, useValue: getMockRequestService() },
         { provide: RemoteDataBuildService, useValue: getMockRemoteDataBuildService() },
         { provide: HALEndpointService, useValue: new HALEndpointServiceStub('root-url') },
-        { provide: Router, useValue: jasmine.createSpyObj('router', { navigate: undefined, navigateByUrl: Promise.resolve(true), currentNavigation: null }) },
+        { provide: Router, useValue: jasmine.createSpyObj('router', { navigate: Promise.resolve(true), navigateByUrl: Promise.resolve(true), currentNavigation: null }) },
         { provide: Location, useValue: jasmine.createSpyObj('location', ['back']) },
         { provide: NativeWindowService, useValue: { nativeWindow: { location: { href: '' } } } },
         provideHttpClient(withInterceptorsFromDi()),
@@ -506,6 +506,16 @@ describe('ClarinLicenseAgreementPageComponent', () => {
         flushMicrotasks();
 
         expect(router.navigate).toHaveBeenCalledWith(['/items/item-uuid'], { queryParams: {} });
+      }));
+
+      it('should let the user agree again when the item page does not open', fakeAsync(() => {
+        router.navigate.and.resolveTo(false);
+
+        component.accept();
+        expect(component.isLoading.value).toBeTrue();
+
+        flushMicrotasks();
+        expect(component.isLoading.value).toBeFalse();
       }));
     });
   });
